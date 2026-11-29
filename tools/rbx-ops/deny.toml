@@ -27,6 +27,7 @@ version = 2
 ignore = [
     { id = "RUSTSEC-2026-0543", reason = "an unmaintained notice, not a vulnerability, and no patched release exists; replacing chrono is a change of its own; revisit by 2027-02-23" },
     { id = "RUSTSEC-2026-0594", reason = "cookie comes in through rbx_cookie, which only parses a Cookie; the advisory is in PrivateJar, which nothing here calls, and rbx_cookie has no release on a patched cookie; revisit by 2027-02-23" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 comes in through crypto_box in rbx-secret; the bug is in the AVX-512 backend only, which 4.x selects on nightly builds alone, and every build here is stable; no 4.x release is patched; revisit by 2027-02-28" },
 ]
 
 [licenses]
