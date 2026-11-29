@@ -61,14 +61,16 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 # rustls over the OS trust store rather than native-tls: on Linux native-tls is
 # OpenSSL linked dynamically, and a precompiled binary would then need the
 # exact libssl the build machine had. The OS trust store keeps trusting a
-# corporate proxy's CA, which webpki's baked-in roots would not.
-reqwest = { version = "0.12", default-features = false, features = [
+# corporate proxy's CA, which webpki's baked-in roots would not: reqwest
+# 0.13's `rustls` checks certificates with the OS verifier
+# (rustls-platform-verifier). `system-proxy` stays off, as in 0.12.
+reqwest = { version = "0.13", default-features = false, features = [
     "json",
     "multipart",
     "gzip",
     "charset",
     "http2",
-    "rustls-tls-native-roots",
+    "rustls",
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -89,4 +91,4 @@ base64 = "0.23"
 # `rbxplace.toml` resolution, user lookup and the Studio cookie consent. A
 # branch rather than a rev: Cargo.lock pins the exact commit, and
 # `cargo update -p rbx-core` is how a fix arrives.
-rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.2.0" }
+rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.3.0" }
