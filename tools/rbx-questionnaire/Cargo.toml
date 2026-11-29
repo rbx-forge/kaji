@@ -41,17 +41,17 @@ toml = "1.2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 # TLS is rustls rather than the platform default so a published Linux binary
 # does not need the exact libssl the build runner had.
-reqwest = { version = "0.12", default-features = false, features = [
+reqwest = { version = "0.13", default-features = false, features = [
     "json",
     "gzip",
     "charset",
     "http2",
-    "rustls-tls-native-roots",
+    "rustls",
 ] }
 # The library the rbx-forge tools share, for one thing here: the cookie chain,
 # so a signed-in Studio is used only after the same yes every other tool asks
 # for, with the same notice.
-rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.2.0" }
+rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.3.0" }
 dialoguer = "0.12"
 
 [dev-dependencies]
