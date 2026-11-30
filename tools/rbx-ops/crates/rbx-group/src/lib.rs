@@ -248,9 +248,11 @@ impl Api {
             url.push_str("&cursor=");
             url.push_str(&encode_query_value(cursor));
         }
-        let header = rbx_core::session::cookie_header(cookie);
         execute_json(|| {
-            let request = self.client.get(&url).header("Cookie", &header);
+            // Built per attempt: a value Roblox rotated during the run is the
+            // one sent (`rbx_core::cookie`).
+            let header = rbx_core::session::cookie_header(cookie);
+            let request = self.client.get(&url).header("Cookie", header);
             async move { request.send().await.map_err(Into::into) }
         })
         .await
