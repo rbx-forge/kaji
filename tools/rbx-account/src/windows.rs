@@ -376,38 +376,55 @@ impl OpenStore {
 
         // Read again: the store was checked before the ticket was fetched and
         // the Player closed, and a Player may have rewritten it since. The
-        // store on disk now is the one that takes the session, unless it can
-        // no longer be read: a Player killed while writing it can leave it
-        // torn. The copy checked before is then the one written, rather than
-        // the switch failing with the Player closed and the store broken.
-        let current = fs::read_to_string(&access.path)
-            .with_context(|| format!("Could not read {}", access.path.display()));
-        let reread = match &current {
-            Ok(current) if *current == raw => Ok(None),
-            Ok(current) => parse_store(&access, current).map(Some),
-            Err(error) => Err(anyhow!("{error:#}")),
+        // store on disk now is the one that takes the session, and the backup
+        // then holds it. Two other cases:
+        //
+        // - It is torn, not JSON or not base64 any more, or cannot be read: a
+        //   Player killed while writing it can leave it so. The copy checked
+        //   before is then the one written, rather than the switch failing
+        //   with the Player closed and the store broken, and the backup keeps
+        //   that copy, since copying a torn store back would undo nothing.
+        // - It is whole but signed out, or no longer decrypts: the Player
+        //   signed out, or the store is not one this tool can read. Writing
+        //   the copy checked before would undo that, so the switch stops here,
+        //   before anything is written.
+        let fallback = |what: &str, error: anyhow::Error| {
+            println!(
+                "{}",
+                format!(
+                    "The Player's cookie store changed during the switch and {what} \
+                     ({error:#}). The session goes into the store as it was checked."
+                )
+                .dimmed()
+            );
         };
-        // The newer store, when there is one that could be read: the backup
-        // then holds it. A torn store is never backed up, since copying it
-        // back would undo nothing.
-        let newer_raw = match (&reread, &current) {
-            (Ok(Some(_)), Ok(current)) => Some(current.clone()),
-            _ => None,
-        };
-        let (file, cookies) = match reread {
-            Ok(None) => (file, cookies),
-            Ok(Some(newer)) => newer,
-            Err(error) => {
-                println!(
-                    "{}",
-                    format!(
+        let (file, cookies, newer_raw) = match fs::read_to_string(&access.path) {
+            Ok(current) if current == raw => (file, cookies, None),
+            Ok(current) => match decode_store(&access, &current) {
+                Ok((newer_file, sealed)) => {
+                    let newer_cookies = unseal_cookies(&access, &sealed).context(
                         "The Player's cookie store changed during the switch and can no \
-                         longer be read ({error:#}). The session goes into the store as \
-                         it was checked."
-                    )
-                    .dimmed()
-                );
-                (file, cookies)
+                         longer be decrypted. Nothing was written",
+                    )?;
+                    if !crate::player::holds_session(&newer_cookies) {
+                        bail!(
+                            "The Roblox Player signed out during the switch, so its cookie \
+                             store no longer holds a session to replace. Nothing was \
+                             written. {SIGN_IN_ONCE}."
+                        );
+                    }
+                    (newer_file, newer_cookies, Some(current))
+                }
+                Err(error) => {
+                    fallback("is torn", error);
+                    (file, cookies, None)
+                }
+            },
+            Err(error) => {
+                let error =
+                    anyhow!(error).context(format!("Could not read {}", access.path.display()));
+                fallback("can no longer be read", error);
+                (file, cookies, None)
             }
         };
 
@@ -449,20 +466,31 @@ impl OpenStore {
 /// Reads a store file down to its cookies, refusing anything this tool could
 /// not write a session into.
 fn parse_store(access: &StoreAccess, raw: &str) -> Result<(StoreFile, String)> {
-    let path = access.path.display();
-    let file: StoreFile = serde_json::from_str(raw)
-        .with_context(|| format!("{path} is not in the expected format"))?;
-    let sealed = BASE64
-        .decode(file.cookies_data.trim())
-        .with_context(|| format!("{path} is not in the expected format"))?;
-    let cookies = String::from_utf8((access.unseal)(&sealed)?)
-        .context("The Player's cookie store is not text")?;
+    let (file, sealed) = decode_store(access, raw)?;
+    let cookies = unseal_cookies(access, &sealed)?;
     if !crate::player::holds_session(&cookies) {
         bail!(
             "The Roblox Player is signed out, so it holds no session to replace. {SIGN_IN_ONCE}."
         );
     }
     Ok((file, cookies))
+}
+
+/// The JSON and base64 layers of a store file. A failure here is a file that
+/// is not whole, the way a torn write leaves it.
+fn decode_store(access: &StoreAccess, raw: &str) -> Result<(StoreFile, Vec<u8>)> {
+    let path = access.path.display();
+    let file: StoreFile = serde_json::from_str(raw)
+        .with_context(|| format!("{path} is not in the expected format"))?;
+    let sealed = BASE64
+        .decode(file.cookies_data.trim())
+        .with_context(|| format!("{path} is not in the expected format"))?;
+    Ok((file, sealed))
+}
+
+/// The cookies inside a decoded store.
+fn unseal_cookies(access: &StoreAccess, sealed: &[u8]) -> Result<String> {
+    String::from_utf8((access.unseal)(sealed)?).context("The Player's cookie store is not text")
 }
 
 /// Replaces `path` with `contents` through a temp file of its own in the same
@@ -493,9 +521,9 @@ fn temp_beside(path: &Path) -> PathBuf {
 }
 
 /// How old a temp file must be before it counts as left by a run that died.
-/// A live run's backup waits through the ticket exchange (three requests of
-/// up to 30 seconds) and the close of every Player (10 seconds each), so the
-/// bound sits well above that.
+/// A live run's backup waits through the ticket exchange (up to five requests
+/// of up to 30 seconds each, two and a half minutes at worst) and the close of
+/// every Player (10 seconds each), so the bound sits above that.
 const STRAY_AFTER: Duration = Duration::from_secs(5 * 60);
 
 /// Removes the temp files a run that died left beside the store. Each holds
@@ -703,7 +731,7 @@ impl OpenPlayers for Players {
         Ok(())
     }
 
-    fn close(self: Box<Self>) -> Result<bool> {
+    fn close(self: Box<Self>) -> Result<Vec<u32>> {
         terminate_players(&self.0)
     }
 }
@@ -751,8 +779,8 @@ fn confirm_players<P: Process>(opened: Vec<(u32, std::io::Result<P>)>) -> Result
     Ok(players)
 }
 
-/// Terminates every confirmed Player, then waits for each to exit. `false`
-/// when every one had exited on its own.
+/// Terminates every confirmed Player, then waits for each to exit. The
+/// process ids it terminated: empty when every one had exited on its own.
 ///
 /// Terminated rather than asked to close: a Player that exits normally writes
 /// its cookie store first, and that write could land after the new session.
@@ -760,11 +788,11 @@ fn confirm_players<P: Process>(opened: Vec<(u32, std::io::Result<P>)>) -> Result
 /// Each was opened with the rights this takes, so a refusal here is rare. If
 /// one still fails, the rest are left alone and the error names every process:
 /// the ones closed and the ones still open.
-fn terminate_players<P: Process>(players: &[(u32, P)]) -> Result<bool> {
-    let mut terminated = false;
+fn terminate_players<P: Process>(players: &[(u32, P)]) -> Result<Vec<u32>> {
+    let mut terminated = Vec::new();
     for (index, (pid, process)) in players.iter().enumerate() {
         match process.terminate() {
-            Ok(()) => terminated = true,
+            Ok(()) => terminated.push(*pid),
             // TerminateProcess refuses a process that is already exiting.
             Err(_) if process.has_exited() => {}
             Err(error) => {
@@ -1365,6 +1393,49 @@ mod tests {
         assert!(cookies.contains("\t.ROBLOSECURITY\t_|WARNING:-new-session"));
     }
 
+    /// A store that is whole but signed out, or that no longer decrypts, is
+    /// not torn: writing the checked copy back would undo it, so the switch
+    /// stops with nothing written and the previous backup kept.
+    #[test]
+    fn a_store_signed_out_or_undecryptable_after_the_check_stops_the_switch() {
+        let signed_out = store_json(
+            "x.com\tTRUE\t/\tFALSE\t0\tGuestData\tUserID=-1",
+            fake_seal,
+            "",
+        );
+        let not_sealed = store_json(COOKIES, |data| Ok(data.to_vec()), "");
+        let cases = [
+            ("signed out", signed_out, "signed out during the switch"),
+            ("not sealed", not_sealed, "can no longer be decrypted"),
+        ];
+
+        for (case, changed, expected) in cases {
+            let (dir, access) = fake_store(&store_json(COOKIES, fake_seal, ""), player_closed);
+            let path = access.path.clone();
+            let backup = dir.path().join("RobloxCookies.dat.rbx-account.bak");
+            fs::write(&backup, "previous backup").unwrap();
+            let store = OpenStore::open(access).unwrap();
+            store.back_up().unwrap();
+
+            fs::write(&path, &changed).unwrap();
+            let error = format!("{:#}", store.write(&new_session()).unwrap_err());
+
+            assert!(error.contains(expected), "{case}: {error}");
+            assert!(error.contains("Nothing was written"), "{case}: {error}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), changed, "{case}");
+            assert_eq!(
+                fs::read_to_string(&backup).unwrap(),
+                "previous backup",
+                "{case}"
+            );
+            assert!(
+                no_temp_files(dir.path()),
+                "{case}: {:?}",
+                files_in(dir.path())
+            );
+        }
+    }
+
     #[test]
     fn a_failed_replace_leaves_no_temp_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -1573,7 +1644,7 @@ mod tests {
             (1, FakeProcess::running(PLAYER_IMAGE)),
             (2, FakeProcess::running(PLAYER_IMAGE)),
         ];
-        assert!(terminate_players(&players).unwrap());
+        assert_eq!(terminate_players(&players).unwrap(), [1, 2]);
         assert!(players.iter().all(|(_, p)| p.terminated.get()));
     }
 
@@ -1586,7 +1657,7 @@ mod tests {
             ..FakeProcess::running(PLAYER_IMAGE)
         };
         exiting.exited.set(true);
-        assert!(!terminate_players(&[(1, exiting)]).unwrap());
+        assert!(terminate_players(&[(1, exiting)]).unwrap().is_empty());
     }
 
     #[test]

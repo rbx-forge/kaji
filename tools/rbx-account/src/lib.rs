@@ -355,12 +355,30 @@ fn switch_with(
 ) -> Result<()> {
     if targets.player {
         let prepared = player_prepare(store, account, targets.force, exchange)?;
-        if let Some(players) = prepared.players {
-            if players.close()? {
-                println!("{}", "Closed the Roblox Player".yellow());
-            }
+        let closed = match prepared.players {
+            Some(players) => players.close()?,
+            None => Vec::new(),
+        };
+        if !closed.is_empty() {
+            println!("{}", "Closed the Roblox Player".yellow());
         }
-        prepared.store.write_session(&prepared.session)?;
+        // The write can still stop the switch, for instance on a Player
+        // started since the newcomers were added. The Players closed by then
+        // stay closed, so the error says which.
+        prepared
+            .store
+            .write_session(&prepared.session)
+            .map_err(|error| match closed.as_slice() {
+                [] => error,
+                pids => {
+                    let pids: Vec<String> = pids.iter().map(u32::to_string).collect();
+                    error.context(format!(
+                        "The switch stopped after closing the Roblox Player (process {}), \
+                         which was not reopened",
+                        pids.join(", ")
+                    ))
+                }
+            })?;
         println!(
             "{} {} ({}) {}",
             "Switched the Player to".green(),
@@ -707,9 +725,9 @@ mod tests {
             self.0.take("add_newcomers")
         }
 
-        fn close(self: Box<Self>) -> Result<bool> {
+        fn close(self: Box<Self>) -> Result<Vec<u32>> {
             self.0.take("close_players")?;
-            Ok(true)
+            Ok(vec![11, 22])
         }
     }
 
@@ -822,6 +840,16 @@ mod tests {
         let (result, steps) = switch_fake(BOTH_FORCED, Some("write_session"));
         assert!(result.is_err());
         assert!(!steps.contains(&"set_user_id"), "{steps:?}");
+    }
+
+    /// With `--force`, the write runs after the close: when it stops the
+    /// switch, the error names the Players already closed.
+    #[test]
+    fn a_store_write_that_fails_after_the_close_names_the_closed_players() {
+        let (result, _) = switch_fake(BOTH_FORCED, Some("write_session"));
+        let error = format!("{:#}", result.unwrap_err());
+        assert!(error.contains("process 11, 22"), "{error}");
+        assert!(error.contains("write_session failed"), "{error}");
     }
 
     #[test]

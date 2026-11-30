@@ -35,8 +35,9 @@ being backported.
 In scope:
 
 - A session or a ticket printed, logged, written anywhere other than the
-  Player's cookie store, or sent anywhere other than the Roblox hosts the
-  README names, including through a redirect.
+  Player's cookie store and the files the README documents beside it, or sent
+  anywhere other than the Roblox hosts the README names, including through a
+  redirect.
 - The Player's cookie store left readable by anyone but your Windows user, or
   changed beyond the one session `--player` writes.
 - A switch that signs Studio or the Player in as an account other than the one
@@ -49,6 +50,9 @@ Out of scope:
 - Anything requiring an attacker who already runs code as your Windows user:
   that user can read Credential Manager and the cookie store without this
   tool.
+- The backup `RobloxCookies.dat.rbx-account.bak` and the temp files written
+  beside the store while it is replaced. They hold a session by design,
+  encrypted for your Windows user like the store itself.
 - Rate limits and Roblox-side behavior. Report those to Roblox.
 
 ## Verifying a download

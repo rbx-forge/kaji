@@ -55,8 +55,9 @@ pub trait OpenPlayers {
     fn add_newcomers(&mut self) -> Result<()>;
 
     /// Close them all, game in progress included, and wait for them to exit.
-    /// `false` when none was left to close.
-    fn close(self: Box<Self>) -> Result<bool>;
+    /// The process ids of the ones it closed: empty when none was left to
+    /// close.
+    fn close(self: Box<Self>) -> Result<Vec<u32>>;
 }
 
 /// The Player's cookie store, read and checked by

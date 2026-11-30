@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--player` stops when the Player's cookie store is signed out or no longer decrypts during the switch**, before anything is written, instead of writing the store as it was checked over it. A store left torn (no longer JSON or base64), or one that can no longer be read, still gets the session written into the copy checked before, and the message now says which of the two it was.
+- **`--force` names the Players it closed when the switch stops after the close**, for instance on a Player started just before the write. They are not reopened, and the error used to leave that out.
+- **A redeem refused with HTTP 403 and no CSRF token says so**, as the ticket request already did, instead of a bare "HTTP 403".
+- The security policy no longer lists the documented backup and temp files beside the Player's cookie store as a leak of the session: they hold one by design. A session written anywhere else is still in scope.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

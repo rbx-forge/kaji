@@ -106,8 +106,10 @@ pub fn request_ticket(
     }
 }
 
-/// The real transport. Blocking, because the whole command is two requests
-/// in a row and nothing else.
+/// The real transport. Blocking, because the whole exchange is a few requests
+/// in a row and nothing else: up to five, since the ticket and the redeem may
+/// each be retried once for their CSRF token, then the check of whose the
+/// new session is.
 #[derive(Debug)]
 pub struct HttpTransport {
     agent: ureq::Agent,
@@ -273,9 +275,10 @@ pub fn redeem_ticket(transport: &dyn RedeemTransport, ticket: &str) -> Result<Se
     let mut response = transport.redeem(ticket, None)?;
 
     if response.status == 403 {
-        if let Some(token) = response.csrf_token.take() {
-            response = transport.redeem(ticket, Some(&token))?;
-        }
+        let Some(token) = response.csrf_token.take() else {
+            bail!("Roblox refused to redeem the sign-in ticket (HTTP 403) without a CSRF token");
+        };
+        response = transport.redeem(ticket, Some(&token))?;
     }
 
     match response.status {
@@ -536,6 +539,17 @@ mod tests {
             },
         ]));
         assert!(redeem_ticket(&transport, "ticket-abc").is_ok());
+    }
+
+    #[test]
+    fn a_redeem_refused_without_a_token_says_so_and_is_not_retried() {
+        let transport = Redeems(RefCell::new(vec![RedeemResponse {
+            status: 403,
+            ..Default::default()
+        }]));
+        let error = redeem_ticket(&transport, "ticket-abc").unwrap_err();
+        assert!(error.to_string().contains("CSRF"), "{error}");
+        assert!(transport.0.borrow().is_empty());
     }
 
     #[test]
