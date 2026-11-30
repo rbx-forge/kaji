@@ -249,7 +249,8 @@ impl Api {
             let mut request = self.http.request(method.clone(), url);
 
             if credentials == Credentials::Cookie {
-                request = request.header("Cookie", format!(".ROBLOSECURITY={}", self.cookie));
+                // With the value Roblox last rotated it to (`rbx_core::cookie`).
+                request = request.header("Cookie", rbx_core::session::cookie_header(&self.cookie));
                 if let Some(token) = self.csrf.lock().expect("csrf mutex").as_ref() {
                     request = request.header("x-csrf-token", token);
                 }
@@ -262,6 +263,9 @@ impl Api {
                 .send()
                 .await
                 .with_context(|| format!("calling {url}"))?;
+            if credentials == Credentials::Cookie {
+                rbx_core::cookie::observe(&response);
+            }
 
             if response.status().is_redirection() {
                 bail!(
