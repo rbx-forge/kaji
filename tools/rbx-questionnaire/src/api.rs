@@ -46,8 +46,20 @@ impl std::fmt::Debug for Api {
 }
 
 impl Api {
+    /// A client that sends `cookie`, and follows it when Roblox rotates it.
+    ///
+    /// The cookie is held for the run (`rbx_core::cookie::hold`): only the
+    /// held cookie's rotation is taken. `resolve_cookie` already holds what it
+    /// resolves, and holding the same cookie again changes nothing, so this
+    /// matters for a cookie passed here straight, which was otherwise sent
+    /// as given after a rotation and then refused.
     pub fn new(cookie: String) -> Result<Self> {
-        Self::with_base(cookie, BASE)
+        Self::holding(cookie, BASE)
+    }
+
+    fn holding(cookie: String, base: &str) -> Result<Self> {
+        rbx_core::cookie::hold(&cookie, rbx_core::cookie::CookieSource::Explicit);
+        Self::with_base(cookie, base)
     }
 
     fn with_base(cookie: String, base: &str) -> Result<Self> {
@@ -597,6 +609,8 @@ mod tests {
     /// an error or a log line, carried the account.
     #[test]
     fn debug_never_shows_the_cookie_or_the_csrf_token() {
+        // `new` holds the cookie process-wide, as the rotation tests do.
+        let _lock = rbx_core::cookie::test_lock();
         let api = Api::new("cookie-value-that-must-not-show".to_string()).unwrap();
         *api.csrf.lock().unwrap() = Some("csrf-value-that-must-not-show".to_string());
 
@@ -621,6 +635,32 @@ mod tests {
     /// run sends the new value, not the one the client was built with.
     #[tokio::test]
     async fn a_rotated_cookie_is_sent_by_the_next_request() {
+        let roblox = rotating_server().await;
+
+        // Resolution holds the run's cookie, process-wide: the lock keeps the
+        // other test that holds one out, and releases it at the end.
+        let _lock = rbx_core::cookie::test_lock();
+        let cookie = resolve_cookie(Some("before-rotation"), true, false).unwrap();
+        let api = Api::with_base(cookie, &roblox.uri()).unwrap();
+        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q1");
+        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q2");
+    }
+
+    /// A cookie handed to the client straight, without `resolve_cookie`, is
+    /// held too, so its rotation is followed the same way.
+    #[tokio::test]
+    async fn a_cookie_passed_straight_to_the_client_is_followed_too() {
+        let roblox = rotating_server().await;
+
+        let _lock = rbx_core::cookie::test_lock();
+        let api = Api::holding("before-rotation".to_string(), &roblox.uri()).unwrap();
+        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q1");
+        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q2");
+    }
+
+    /// Answers `latest` once with a rotation to `after-rotation`, then only to
+    /// the rotated value.
+    async fn rotating_server() -> MockServer {
         let roblox = MockServer::start().await;
         let latest = format!("/questionnaires/{UNIVERSE}/latest");
         Mock::given(method("GET"))
@@ -643,14 +683,7 @@ mod tests {
             .expect(1)
             .mount(&roblox)
             .await;
-
-        // Resolution holds the run's cookie, process-wide: the lock keeps the
-        // other test that holds one out, and releases it at the end.
-        let _lock = rbx_core::cookie::test_lock();
-        let cookie = resolve_cookie(Some("before-rotation"), true, false).unwrap();
-        let api = Api::with_base(cookie, &roblox.uri()).unwrap();
-        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q1");
-        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q2");
+        roblox
     }
 
     /// `RBX_COOKIE=` means "no cookie": it stops the chain rather than falling
