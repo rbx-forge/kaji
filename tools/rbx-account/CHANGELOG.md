@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-30
+
 ### Fixed
 
 - **`--player` stops when the Player's cookie store is signed out or no longer decrypts during the switch**, before anything is written, instead of writing the store as it was checked over it. A store left torn (no longer JSON or base64), or one that can no longer be read, still gets the session written into the copy checked before, and the message now says which of the two it was.
