@@ -6,6 +6,10 @@
 
 - Built on rbx-core 0.5.1. `Api::new` holds the cookie it is given, so a cookie passed to it straight, without `resolve_cookie`, is followed when Roblox rotates it too. The command line already did.
 
+### Fixed
+
+- A blank `RBX_COOKIE` (only spaces) or a bare `.ROBLOSECURITY=` is no cookie, like an empty one, instead of a value sent to Roblox. Built on rbx-core 0.5.2. The error for `RBX_COOKIE=` now says that it means "no cookie" and keeps Roblox Studio out, instead of suggesting to sign in to Studio.
+
 ## [0.5.0] - 2026-11-30
 
 ### Changed

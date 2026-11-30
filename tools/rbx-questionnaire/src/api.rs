@@ -393,12 +393,16 @@ fn truncate(text: &str) -> String {
 /// A session cookie is a whole account, so finding one on the machine is not
 /// the same as being allowed to send it. rbx-core holds the chain every
 /// rbx-forge tool uses: asked once on a terminal, refused where nobody can
-/// answer, `auto` the standing yes and `no_auto` the standing no. An empty
-/// explicit value means "no cookie" and stops there.
+/// answer, `auto` the standing yes and `no_auto` the standing no. An empty or
+/// blank explicit value means "no cookie" and stops there, Studio included, so
+/// its error says that rather than sending the reader to Studio.
 pub fn resolve_cookie(explicit: Option<&str>, no_auto: bool, auto: bool) -> Result<String> {
     match rbx_core::env::resolve_cookie(explicit, no_auto, auto) {
-        Some(cookie) if !cookie.is_empty() => Ok(cookie),
-        _ => bail!(
+        Some(cookie) => Ok(cookie),
+        None if rbx_core::env::cookie_refused(explicit) => {
+            bail!(rbx_core::session::EMPTY_COOKIE)
+        }
+        None => bail!(
             "no cookie: pass --cookie or set RBX_COOKIE, or sign in to Roblox Studio and \
              answer yes when asked (--auto-cookie answers in advance)"
         ),
@@ -690,7 +694,13 @@ mod tests {
     /// through to Studio, and is refused here rather than sent empty.
     #[test]
     fn an_empty_explicit_cookie_is_no_cookie() {
-        assert!(resolve_cookie(Some(""), false, true).is_err());
+        let _lock = rbx_core::cookie::test_lock();
+        for blank in ["", "   ", ".ROBLOSECURITY="] {
+            let err = resolve_cookie(Some(blank), false, true)
+                .unwrap_err()
+                .to_string();
+            assert_eq!(err, rbx_core::session::EMPTY_COOKIE, "{blank:?}");
+        }
     }
 
     /// `--no-auto-cookie` with nothing explicit never reaches Studio.

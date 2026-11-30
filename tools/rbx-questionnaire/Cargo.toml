@@ -52,7 +52,7 @@ reqwest = { version = "0.13", default-features = false, features = [
 # so a signed-in Studio is used only after the same yes every other tool asks
 # for, with the same notice; and the run's cookie, kept current when Roblox
 # rotates it.
-rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.5.1" }
+rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.5.2" }
 dialoguer = "0.12"
 
 [dev-dependencies]
