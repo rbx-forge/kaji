@@ -761,6 +761,9 @@ fn cli_with_groups(
 
 #[tokio::test]
 async fn with_a_session_a_role_is_listed_directly_and_open_cloud_is_not_walked() {
+    // The session is held process-wide (`rbx_core::cookie`): the lock keeps
+    // the other tests that hold one out, and releases it at the end.
+    let _lock = rbx_core::cookie::test_lock();
     let dir = tempfile::tempdir().unwrap();
     let api = MockServer::start().await;
     let users = MockServer::start().await;
@@ -814,6 +817,9 @@ async fn with_a_session_a_role_is_listed_directly_and_open_cloud_is_not_walked()
 
 #[tokio::test]
 async fn a_session_cursor_resumes_on_the_session_route_and_skips_what_was_returned() {
+    // The session is held process-wide (`rbx_core::cookie`): the lock keeps
+    // the other tests that hold one out, and releases it at the end.
+    let _lock = rbx_core::cookie::test_lock();
     let dir = tempfile::tempdir().unwrap();
     let api = MockServer::start().await;
     let users = MockServer::start().await;
@@ -857,6 +863,9 @@ async fn a_session_cursor_resumes_on_the_session_route_and_skips_what_was_return
 
 #[tokio::test]
 async fn a_cursor_is_refused_on_the_route_it_did_not_come_from() {
+    // The session is held process-wide (`rbx_core::cookie`): the lock keeps
+    // the other tests that hold one out, and releases it at the end.
+    let _lock = rbx_core::cookie::test_lock();
     let dir = tempfile::tempdir().unwrap();
     let api = MockServer::start().await;
     let users = MockServer::start().await;
@@ -1001,6 +1010,63 @@ async fn a_role_already_held_is_not_given_again_even_with_apply() {
             &users,
         ),
         &flags(&no_file(dir.path())),
+    )
+    .await
+    .unwrap();
+}
+
+/// Roblox may rotate the cookie on any answer. The next page of the same
+/// listing sends the new value, not the one the run started with.
+#[tokio::test]
+async fn a_cookie_rotated_on_one_page_is_sent_for_the_next() {
+    // The session is held process-wide (`rbx_core::cookie`): the lock keeps
+    // the other tests that hold one out, and releases it at the end.
+    let _lock = rbx_core::cookie::test_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let api = MockServer::start().await;
+    let users = MockServer::start().await;
+    let groups = MockServer::start().await;
+    mount_roles(&api, vec![role("7", "Tester", 10)]).await;
+
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/groups/{GROUP}/roles/7/users")))
+        .and(query_param_is_missing("cursor"))
+        .and(header("Cookie", ".ROBLOSECURITY=before-rotation"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({
+                    "nextPageCursor": "page-b",
+                    "data": [{"userId": 1001, "username": "first", "displayName": "first"}],
+                }))
+                .append_header("set-cookie", ".ROBLOSECURITY=after-rotation; path=/"),
+        )
+        .expect(1)
+        .mount(&groups)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/groups/{GROUP}/roles/7/users")))
+        .and(query_param("cursor", "page-b"))
+        .and(header("Cookie", ".ROBLOSECURITY=after-rotation"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "nextPageCursor": null,
+            "data": [{"userId": 1002, "username": "second", "displayName": "second"}],
+        })))
+        .expect(1)
+        .mount(&groups)
+        .await;
+
+    let group = GROUP.to_string();
+    run(
+        cli_with_groups(
+            &["--group", &group, "members", "Tester"],
+            &api,
+            &users,
+            &groups,
+        ),
+        &GlobalFlags {
+            cookie: Some("before-rotation".into()),
+            ..flags(&no_file(dir.path()))
+        },
     )
     .await
     .unwrap();

@@ -253,7 +253,8 @@ impl Api {
             // one sent (`rbx_core::cookie`).
             let header = rbx_core::session::cookie_header(cookie);
             let request = self.client.get(&url).header("Cookie", header);
-            async move { request.send().await.map_err(Into::into) }
+            // Through rbx-core, which takes a rotated cookie from the answer.
+            async move { rbx_core::cookie::send(request).await.map_err(Into::into) }
         })
         .await
         .context(
