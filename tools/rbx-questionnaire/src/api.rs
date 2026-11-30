@@ -249,7 +249,8 @@ impl Api {
             let mut request = self.http.request(method.clone(), url);
 
             if credentials == Credentials::Cookie {
-                // With the value Roblox last rotated it to (`rbx_core::cookie`).
+                // Built per attempt, with the value Roblox last rotated it to
+                // (`rbx_core::cookie`), so the CSRF retry carries it too.
                 request = request.header("Cookie", rbx_core::session::cookie_header(&self.cookie));
                 if let Some(token) = self.csrf.lock().expect("csrf mutex").as_ref() {
                     request = request.header("x-csrf-token", token);
@@ -259,13 +260,11 @@ impl Api {
                 request = request.json(json);
             }
 
-            let response = request
-                .send()
+            // Through rbx-core, which takes a rotated cookie from the answer
+            // when this request carried the run's cookie.
+            let response = rbx_core::cookie::send(request)
                 .await
                 .with_context(|| format!("calling {url}"))?;
-            if credentials == Credentials::Cookie {
-                rbx_core::cookie::observe(&response);
-            }
 
             if response.status().is_redirection() {
                 bail!(
@@ -613,7 +612,45 @@ mod tests {
     /// A cookie passed on purpose is used as given, whatever the Studio flags.
     #[test]
     fn an_explicit_cookie_wins() {
+        // Resolution holds the cookie process-wide: see the rotation test.
+        let _lock = rbx_core::cookie::test_lock();
         assert_eq!(resolve_cookie(Some("abc"), true, false).unwrap(), "abc");
+    }
+
+    /// Roblox may rotate the cookie on any answer. The next request of the
+    /// run sends the new value, not the one the client was built with.
+    #[tokio::test]
+    async fn a_rotated_cookie_is_sent_by_the_next_request() {
+        let roblox = MockServer::start().await;
+        let latest = format!("/questionnaires/{UNIVERSE}/latest");
+        Mock::given(method("GET"))
+            .and(path(latest.as_str()))
+            .and(header("Cookie", ".ROBLOSECURITY=before-rotation"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "questionnaireId": "q1" }))
+                    .append_header("set-cookie", ".ROBLOSECURITY=after-rotation; path=/"),
+            )
+            .expect(1)
+            .mount(&roblox)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(latest.as_str()))
+            .and(header("Cookie", ".ROBLOSECURITY=after-rotation"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({ "questionnaireId": "q2" })),
+            )
+            .expect(1)
+            .mount(&roblox)
+            .await;
+
+        // Resolution holds the run's cookie, process-wide: the lock keeps the
+        // other test that holds one out, and releases it at the end.
+        let _lock = rbx_core::cookie::test_lock();
+        let cookie = resolve_cookie(Some("before-rotation"), true, false).unwrap();
+        let api = Api::with_base(cookie, &roblox.uri()).unwrap();
+        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q1");
+        assert_eq!(api.latest_id(UNIVERSE).await.unwrap(), "q2");
     }
 
     /// `RBX_COOKIE=` means "no cookie": it stops the chain rather than falling
