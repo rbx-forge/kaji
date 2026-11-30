@@ -1071,3 +1071,57 @@ async fn a_cookie_rotated_on_one_page_is_sent_for_the_next() {
     .await
     .unwrap();
 }
+
+/// A rotation can come on an answer that is then retried. The retry of the
+/// same page sends the new value: the header is built per attempt, not once
+/// per page.
+#[tokio::test]
+async fn a_retry_after_a_503_that_rotated_the_cookie_sends_the_new_value() {
+    // As above: the session is held process-wide.
+    let _lock = rbx_core::cookie::test_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let api = MockServer::start().await;
+    let users = MockServer::start().await;
+    let groups = MockServer::start().await;
+    mount_roles(&api, vec![role("7", "Tester", 10)]).await;
+
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/groups/{GROUP}/roles/7/users")))
+        .and(header("Cookie", ".ROBLOSECURITY=before-rotation"))
+        .respond_with(
+            ResponseTemplate::new(503)
+                // No wait before the retry.
+                .append_header("retry-after", "0")
+                .append_header("set-cookie", ".ROBLOSECURITY=after-rotation; path=/"),
+        )
+        .expect(1)
+        .mount(&groups)
+        .await;
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/groups/{GROUP}/roles/7/users")))
+        .and(query_param_is_missing("cursor"))
+        .and(header("Cookie", ".ROBLOSECURITY=after-rotation"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "nextPageCursor": null,
+            "data": [{"userId": 1001, "username": "first", "displayName": "first"}],
+        })))
+        .expect(1)
+        .mount(&groups)
+        .await;
+
+    let group = GROUP.to_string();
+    run(
+        cli_with_groups(
+            &["--group", &group, "members", "Tester"],
+            &api,
+            &users,
+            &groups,
+        ),
+        &GlobalFlags {
+            cookie: Some("before-rotation".into()),
+            ..flags(&no_file(dir.path()))
+        },
+    )
+    .await
+    .unwrap();
+}

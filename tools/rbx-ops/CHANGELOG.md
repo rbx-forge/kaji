@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`RBX_API_KEY` set but empty, or only whitespace, is no key.** Every command that needs one now stops with "API key required" instead of sending a request with an empty key, which Roblox refused with a 401. Built on rbx-core 0.5.1.
+- Built on rbx-core 0.5.1: in `rbx-group`, a `Set-Cookie` that deletes the session cookie with its expiry time glued to the zone (`00:00:00GMT`) is no longer taken for a rotation.
+
 ## [0.4.0] - 2026-11-30
 
 ### Changed
