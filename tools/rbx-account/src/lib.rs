@@ -446,7 +446,7 @@ fn player_prepare(
     if let Some(players) = &mut players {
         players.add_newcomers().context(
             "A Player was opened during the switch and cannot be closed. Nothing was \
-             closed or written, and the new Player session was discarded",
+             closed or written, and the new Player session was not used",
         )?;
     }
     Ok(Prepared {
@@ -787,7 +787,7 @@ mod tests {
     fn a_player_opened_during_the_exchange_that_cannot_be_closed_closes_nothing() {
         let (result, steps) = switch_fake(BOTH_FORCED, Some("add_newcomers"));
         let error = format!("{:#}", result.unwrap_err());
-        assert!(error.contains("discarded"), "{error}");
+        assert!(error.contains("was not used"), "{error}");
         assert_eq!(steps.last(), Some(&"add_newcomers"));
         assert!(!steps.contains(&"close_players"), "{steps:?}");
     }

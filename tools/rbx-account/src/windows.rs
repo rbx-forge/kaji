@@ -387,6 +387,13 @@ impl OpenStore {
             Ok(current) => parse_store(&access, current).map(Some),
             Err(error) => Err(anyhow!("{error:#}")),
         };
+        // The newer store, when there is one that could be read: the backup
+        // then holds it. A torn store is never backed up, since copying it
+        // back would undo nothing.
+        let newer_raw = match (&reread, &current) {
+            (Ok(Some(_)), Ok(current)) => Some(current.clone()),
+            _ => None,
+        };
         let (file, cookies) = match reread {
             Ok(None) => (file, cookies),
             Ok(Some(newer)) => newer,
@@ -418,14 +425,14 @@ impl OpenStore {
         }
 
         if let Some(pending) = backup.take() {
-            // The backup holds the bytes this write replaces: when the store
-            // changed since it was read, the newer content.
-            let pending = match &current {
-                Ok(current) if *current != raw => {
-                    PendingFile::write(&access.path, current.as_bytes())
-                        .context("Could not keep a backup of the Player's cookie store")?
-                }
-                _ => pending,
+            // The backup holds the store this write replaces: when the store
+            // changed since it was read, the newer content. When the newer
+            // content is torn, it keeps the copy checked before, the last one
+            // the Player could read.
+            let pending = match newer_raw {
+                Some(newer) => PendingFile::write(&access.path, newer.as_bytes())
+                    .context("Could not keep a backup of the Player's cookie store")?,
+                None => pending,
             };
             let target = beside(&access.path, BACKUP_SUFFIX);
             pending
@@ -1341,7 +1348,12 @@ mod tests {
         store.write(&new_session()).unwrap();
 
         let backup = fs::read_to_string(dir.path().join("RobloxCookies.dat.rbx-account.bak"));
-        assert_eq!(backup.unwrap(), torn, "the backup is what was replaced");
+        assert_eq!(
+            backup.unwrap(),
+            before,
+            "the backup is the last store the Player could read, not the torn one"
+        );
+        assert!(no_temp_files(dir.path()), "{:?}", files_in(dir.path()));
 
         let after: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
