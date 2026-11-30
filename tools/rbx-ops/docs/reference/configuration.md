@@ -42,6 +42,6 @@ Accepted before or after the command name.
 
 ## The Studio cookie
 
-A `.ROBLOSECURITY` cookie is a whole account session, more powerful than any key. Only `group members`, given a role, uses one, to list that role's holders directly. It comes from `--cookie` or `RBX_COOKIE`, or from a signed-in Studio **if you say yes**: an interactive run asks once, a run with nobody to ask refuses, and `--auto-cookie` / `--no-auto-cookie` are the standing answers. Everything else uses the API key only.
+A `.ROBLOSECURITY` cookie is a whole account session, more powerful than any key. Only `group members`, given a role, uses one, to list that role's holders directly. It comes from `--cookie` or `RBX_COOKIE`, or from a signed-in Studio **if you say yes**: an interactive run asks once, a run with nobody to ask refuses, and `--auto-cookie` / `--no-auto-cookie` are the standing answers. An empty `RBX_COOKIE=` is no cookie and keeps Studio out too: the role is then listed through Open Cloud. Everything else uses the API key only.
 
 When Roblox rotates the cookie during a run, the rest of the run sends the new value and one warning on stderr says what to do: a cookie passed with `--cookie` / `RBX_COOKIE` will expire and has to be replaced, and one read from Studio may expire, so sign in to Studio again if requests start failing.

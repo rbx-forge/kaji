@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-ads"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1805,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-analytics"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1822,7 +1822,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-ban"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1838,8 +1838,8 @@ dependencies = [
 
 [[package]]
 name = "rbx-core"
-version = "0.5.1"
-source = "git+https://github.com/rbx-forge/rbx-core?tag=v0.5.1#cb2d24dac441c60f06b033a41f99d3fd211083b6"
+version = "0.5.2"
+source = "git+https://github.com/rbx-forge/rbx-core?tag=v0.5.2#87291ee04841c02055071ca62d1a8eefbaeabaa2"
 dependencies = [
  "anyhow",
  "aws-lc-rs",
@@ -1859,7 +1859,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-data"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1876,7 +1876,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-group"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1892,7 +1892,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-memorystore"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1908,7 +1908,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-message"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1924,7 +1924,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-ops"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -1949,7 +1949,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-restart"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1965,7 +1965,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-secret"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-servers"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -1998,7 +1998,7 @@ dependencies = [
 
 [[package]]
 name = "rbx-user"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "anyhow",
  "clap",

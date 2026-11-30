@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-30
+
+### Fixed
+
+- **`RBX_COOKIE=` (or `--cookie ""`) is no cookie in `rbx-group members --role`.** Built on rbx-core 0.5.2: an empty or blank value used to be taken for a session, and the role listing sent it as a `.ROBLOSECURITY=` header with no value. It now lists the role through Open Cloud, as with no cookie at all, and still keeps a signed-in Studio out.
+
 ## [0.4.1] - 2026-11-30
 
 ### Fixed
