@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-30
+
 ### Changed
 
 - Built on rbx-core 0.5.1. `Api::new` holds the cookie it is given, so a cookie passed to it straight, without `resolve_cookie`, is followed when Roblox rotates it too. The command line already did.
