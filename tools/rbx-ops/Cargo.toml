@@ -89,6 +89,6 @@ crypto_box = { version = "0.9", features = ["seal"] }
 base64 = "0.23"
 # The Open Cloud HTTP client with its retry policy, the global flags,
 # `rbxplace.toml` resolution, user lookup and the Studio cookie consent. A
-# branch rather than a rev: Cargo.lock pins the exact commit, and
-# `cargo update -p rbx-core` is how a fix arrives.
+# release tag: Cargo.lock pins the commit it names, and a fix arrives by moving
+# the tag here, then `cargo update -p rbx-core`.
 rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.5.0" }
