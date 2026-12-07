@@ -22,6 +22,12 @@ updates:
       cargo-patch:
         patterns: ["*"]
         update-types: [patch]
+    ignore:
+      # windows-sys is shared with clap, colored, dialoguer, dirs and tempfile,
+      # which still use 0.52 or 0.61. Moving it alone replaces neither copy, it
+      # adds a third one next to 0.52 and 0.61. Lift this once they move.
+      - dependency-name: windows-sys
+        versions: [">= 0.62"]
     commit-message:
       prefix: chore
       include: scope
