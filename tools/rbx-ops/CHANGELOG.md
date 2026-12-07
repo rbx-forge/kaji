@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`rbx-ops sessions`: player sessions and their client logs.** Built on the two endpoints Roblox added on 2026-12-05, which take an API key with `universe:read`.
+  - `sessions query` finds sessions newest first, by time window (`--since 1h`, `--until`), place version, server job, device, OS, exit (`--exit crashed`), custom event, funnel step, lowest frame rate (`--fps-below 20`), peak memory, device RAM, duration and support requests. Roblox returns at most 500 per query and says how many matched.
+  - `sessions logs <session>` shows what the client logged, oldest first, with `--severity` and a case-insensitive `--search` that Roblox matches over the whole log. It takes the session id alone and finds the place and the server from the session, then prints the `servers logs` command for the server side.
+  - `sessions places` lists the places with sessions in the last 30 days and their played versions.
+  - `--csv` and `--json` on all three, documented in `docs/sessions.md`.
+
 ## [0.4.2] - 2026-11-30
 
 ### Fixed

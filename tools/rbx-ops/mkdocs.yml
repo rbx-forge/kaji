@@ -97,6 +97,7 @@ nav:
   - Quick start: quickstart.md
   - Commands:
       - servers: servers.md
+      - sessions: sessions.md
       - analytics: analytics.md
       - ban: ban.md
       - group: group.md

@@ -37,6 +37,7 @@ cargo install --git https://github.com/rbx-forge/rbx-ops rbx-ops --locked
 | Command | What it does |
 | --- | --- |
 | [`servers`](./docs/servers.md) | Live and terminated servers, and a crashed server's logs |
+| [`sessions`](./docs/sessions.md) | Player sessions by device, frame rate, memory or crash, and their client logs |
 | [`analytics`](./docs/analytics.md) | Players, retention, revenue, funnels. CSV for charting |
 | [`ban`](./docs/ban.md) | Inspect and change player restrictions |
 | [`group`](./docs/group.md) | A group's roles and members, and moving members between roles |
@@ -52,12 +53,13 @@ Every write is a dry run until `--apply`, and `--env all` is refused: see the [s
 
 ## Testing
 
-The `servers` and `analytics` clients are tested against recorded production responses, in `crates/rbx-servers/tests/fixtures/` and `crates/rbx-analytics/tests/fixtures/`. They are byte for byte what Roblox sent, except `playerIds`, `jobId`, pagination tokens and analytics operation paths, which are replaced with synthetic values; every figure in `docs/` is invented. Recordings rather than hand-written JSON, because the specification is wrong or silent about several fields:
+The `servers`, `sessions` and `analytics` clients are tested against recorded production responses, in `crates/rbx-servers/tests/fixtures/`, `crates/rbx-sessions/tests/fixtures/` and `crates/rbx-analytics/tests/fixtures/`. They are byte for byte what Roblox sent, except `playerIds`, `jobId`, session, place and universe ids, account names inside log messages, pagination tokens and analytics operation paths, which are replaced with synthetic values; every figure in `docs/` is invented. Recordings rather than hand-written JSON, because the specification is wrong or silent about several fields:
 
 - `nextPageToken` is `""` on `cloud/v2` and `null` on `server-management`. Reading `""` as a token requests the same page forever.
 - `uptime` is a .NET `TimeSpan`, `[d.]hh:mm:ss[.fffffff]`, not an ISO 8601 duration.
 - `frameRate` is `null` on a new server and `0` on a stopped one.
 - `dataPoints` needs camelCase renaming; without it every analytics query returns an empty series.
+- `clientUsedMemoryPercentage` is a fraction (`0.08` for 8 %), and client logs come newest first unless `OrderBy` says otherwise.
 
 ## License
 

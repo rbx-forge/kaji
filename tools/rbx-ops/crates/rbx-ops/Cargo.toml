@@ -22,6 +22,7 @@ tokio.workspace = true
 
 rbx-core.workspace = true
 rbx-servers = { path = "../rbx-servers" }
+rbx-sessions = { path = "../rbx-sessions" }
 rbx-analytics = { path = "../rbx-analytics" }
 rbx-ban = { path = "../rbx-ban" }
 rbx-group = { path = "../rbx-group" }

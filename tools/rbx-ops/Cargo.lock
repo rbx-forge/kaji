@@ -1940,6 +1940,7 @@ dependencies = [
  "rbx-restart",
  "rbx-secret",
  "rbx-servers",
+ "rbx-sessions",
  "rbx-user",
  "serde_json",
  "tempfile",
@@ -1986,6 +1987,22 @@ name = "rbx-servers"
 version = "0.4.2"
 dependencies = [
  "anyhow",
+ "clap",
+ "colored",
+ "rbx-core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
+name = "rbx-sessions"
+version = "0.4.2"
+dependencies = [
+ "anyhow",
+ "chrono",
  "clap",
  "colored",
  "rbx-core",

@@ -37,6 +37,7 @@ Archives for every platform are on the [releases page](https://github.com/rbx-fo
 | Command | What it does |
 | --- | --- |
 | [`servers`](servers.md) | Live and terminated servers, and a crashed server's logs |
+| [`sessions`](sessions.md) | Player sessions by device, frame rate, memory or crash, and their client logs |
 | [`analytics`](analytics.md) | Players, retention, revenue, funnels. CSV for charting |
 | [`ban`](ban.md) | Inspect and change player restrictions |
 | [`group`](group.md) | List a group's roles and members, move members between roles |

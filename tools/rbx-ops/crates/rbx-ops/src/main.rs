@@ -31,6 +31,11 @@ struct Cli {
 enum Command {
     /// Servers currently up, and how the stopped ones ended
     Servers(rbx_servers::ServersCli),
+    /// Player sessions, and what each client logged
+    ///
+    /// Beside `servers` because it is the same investigation from the other
+    /// end: a session names the server it ran on, and `servers logs` takes it.
+    Sessions(rbx_sessions::SessionsCli),
     /// Query the experience's own analytics metrics
     Analytics(rbx_analytics::AnalyticsCli),
     /// Inspect and change player restrictions
@@ -91,6 +96,7 @@ async fn dispatch() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Command::Servers(c) => rbx_servers::run(c, &cli.global).await,
+        Command::Sessions(c) => rbx_sessions::run(c, &cli.global).await,
         Command::Analytics(c) => rbx_analytics::run(c, &cli.global).await,
         Command::Ban(c) => rbx_ban::run(c, &cli.global).await,
         Command::Group(c) => rbx_group::run(c, &cli.global).await,
@@ -110,7 +116,7 @@ mod tests {
     use clap::CommandFactory;
 
     /// clap checks a command tree only when it is built, and panics on a
-    /// clash at that moment: on a user's machine, at the first run. Eleven
+    /// clash at that moment: on a user's machine, at the first run. Twelve
     /// crates contribute arguments under one set of global flags, which is
     /// exactly where two of them end up answering to the same name.
     #[test]
