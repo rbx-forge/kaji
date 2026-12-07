@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-07
+
+### Security
+
+- `serde_json` 1.0.157, for RUSTSEC-2026-0649 (a `RawValue` deserialized from a map skipped JSON
+  validation) and RUSTSEC-2026-0650 (parsing untrusted input could overflow the stack).
+- `url` 2.5.9, for RUSTSEC-2026-0592 (stack overflow in `Url::origin()` on nested `blob:` URLs).
+
 ## [0.3.2] - 2026-11-11
 
 ### Security
@@ -128,7 +136,8 @@ First release. Installable through Rokit.
   workflow on annotated tags, Dependabot for Actions, contribution and security
   files, issue and PR templates, DCO sign-off from the first commit.
 
-[Unreleased]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/rbx-forge/rbx-observe/compare/v0.2.0...v0.3.0
