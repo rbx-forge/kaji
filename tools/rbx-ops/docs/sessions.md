@@ -41,7 +41,7 @@ STARTED (UTC)        SESSION     VER  DURATION  MIN FPS   MEMORY  DEVICE        
 
 | Flag | Meaning |
 | --- | --- |
-| `--since <when>` | Started after: `30m`, `6h`, `2d`, `1w` back from now, or an RFC 3339 time. Default 31 days |
+| `--since <when>` | Started after: `30m`, `6h`, `2d`, `1w` back from now, or an RFC 3339 time. Default and maximum 31 days; `31d` is moved a minute inside the edge, which Roblox would otherwise refuse |
 | `--until <when>` | Started before, same forms |
 | `--version <n>` | Place version. Repeatable |
 | `--session <id>` | Whole session id. Repeatable |
@@ -142,18 +142,18 @@ What the client logged during one session, oldest first. The session id is all i
 11:20:14  warn     A new version of TopbarPlus (v3.5.0) is available
 
 2 lines for session 0f6c1a52-7b1e-4c55-9a43-1d2e3f4a5b6c
-server side: rbx-ops servers logs aba9aeae-bc55-49c8-bb0e-6363ee6ba820 --place-id 234567890123456 --version 5
+server side: rbx-ops servers logs aba9aeae-bc55-49c8-bb0e-6363ee6ba820 --universe-id 9876543210 --place-id 234567890123456 --version 5
 ```
 
 | Flag | Meaning |
 | --- | --- |
 | `--severity <s>` | `output`, `info`, `warn`, `error` |
 | `--search <text>` | Lines containing this text, case-insensitive. Matched by Roblox over the whole log |
-| `--limit <n>` | Lines (default 200) |
+| `--limit <n>` | Lines (default 200, at least 1) |
 | `--csv` | CSV, stack traces quoted |
 | `--json` | One JSON document. Not with `--csv` |
 
-A truncated id, as the table prints it, is refused: pass the whole one from `query --full`. A session from another universe is an error rather than an empty log, so check `--env` when it says the session is not found.
+A truncated id, as the table prints it, is refused here and in `query --session` and `--job`: pass the whole one from `query --full`. A session from another universe is an error rather than an empty log, so check `--env` when it says the session is not found.
 
 #### `--json`
 
@@ -181,4 +181,4 @@ A truncated id, as the table prints it, is refused: pass the whole one from `que
 }
 ```
 
-`severity_filter` and `search` appear when given. `stack_trace` is absent when the line had none, `repeated` when Roblox folded no duplicates into it, `rate_limited` when it dropped no lines after it. No logs gives an empty `lines` and exit 0.
+`severity_filter` and `search` appear when given. `limit_reached` is true only when the log goes on past `--limit`. `stack_trace` is absent when the line had none, `repeated` when Roblox folded no duplicates into it, `rate_limited` when it dropped no lines after it. No logs gives an empty `lines` and exit 0.

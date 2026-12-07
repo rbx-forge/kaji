@@ -225,7 +225,8 @@ pub struct ClientLogsDocument {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub search: Option<String>,
     pub limit: u32,
-    /// True when the run stopped at `--limit` rather than at the end of the log.
+    /// True when the log goes on past `--limit`. A log that ends at exactly
+    /// `--limit` lines is complete, and this is false.
     pub limit_reached: bool,
     pub totals: ClientLogTotals,
     /// Oldest first.
@@ -294,6 +295,7 @@ impl ClientLogsDocument {
         severity: Option<i32>,
         search: Option<String>,
         limit: u32,
+        limit_reached: bool,
     ) -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
@@ -304,7 +306,7 @@ impl ClientLogsDocument {
             severity_filter: severity.map(|code| severity_label(Some(code))),
             search,
             limit,
-            limit_reached: lines.len() as u32 >= limit,
+            limit_reached,
             totals: ClientLogTotals {
                 returned: lines.len(),
                 errors: lines.iter().filter(|line| line.is_error()).count(),
@@ -394,6 +396,7 @@ mod tests {
             Some(3),
             Some("boom".into()),
             200,
+            false,
         ));
 
         assert_eq!(doc["session_id"], "s1");

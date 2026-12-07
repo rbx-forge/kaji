@@ -118,6 +118,9 @@ async fn client_logs_ask_for_oldest_first_and_pass_the_filter_through() {
         .unwrap();
 
     assert_eq!(page.client_logs.len(), 2);
+    // Recorded with the same `OrderBy`: oldest first. Without it Roblox sent
+    // these two the other way round.
+    assert!(page.client_logs[0].message_timestamp_ms < page.client_logs[1].message_timestamp_ms);
     assert_eq!(page.next_token(), None);
     let error = page.client_logs.iter().find(|l| l.is_error()).unwrap();
     assert_eq!(error.place_version.as_deref(), Some("5"));

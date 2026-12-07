@@ -77,7 +77,7 @@ enum Command {
         search: Option<String>,
 
         /// Maximum lines to fetch.
-        #[arg(long, default_value_t = 200)]
+        #[arg(long, default_value_t = 200, value_parser = clap::value_parser!(u32).range(1..))]
         limit: u32,
 
         /// Emit CSV instead of formatted lines.
@@ -269,11 +269,14 @@ pub async fn run(cli: SessionsCli, global: &GlobalFlags) -> Result<()> {
                 })?),
                 None => None,
             };
+            let filter = log_filter(wanted, search.as_deref())?;
             let target = find_session(&api, universe_id, &session_id).await?;
-            let filter = log_filter(wanted, search.as_deref());
 
             let mut lines: Vec<ClientLog> = Vec::new();
             let mut token: Option<String> = None;
+            // Whether Roblox offered another page when the walk stopped. A log
+            // that ends at exactly `--limit` lines is complete, not cut.
+            let mut more = false;
             // The three pagination rules `servers` documents on `walk_servers`:
             // a fixed page size, a truncate after, and an empty page ends it.
             let page_size = 1u32.max(limit.min(MAX_PAGE_SIZE));
@@ -293,25 +296,43 @@ pub async fn run(cli: SessionsCli, global: &GlobalFlags) -> Result<()> {
                 let page_was_empty = page.client_logs.is_empty();
                 lines.extend(page.client_logs);
                 match next {
-                    Some(value) if !page_was_empty => token = Some(value),
-                    _ => break,
+                    Some(value) if !page_was_empty => {
+                        token = Some(value);
+                        more = true;
+                    }
+                    _ => {
+                        more = false;
+                        break;
+                    }
                 }
             }
+            let fetched = lines.len() as u32;
+            let limit_reached = fetched > limit || (fetched == limit && more);
             lines.truncate(limit as usize);
 
             if lines.is_empty() {
-                format.note(
-                    "No client logs for that session, or none matching the filters.".dimmed(),
-                );
+                // stderr under `--csv` too: a sentence above the header is a
+                // file whose first row is prose.
+                let note = "No client logs for that session, or none matching the filters.";
+                if csv {
+                    eprintln!("{}", note.dimmed());
+                } else {
+                    format.note(note.dimmed());
+                }
             }
             if format.is_json() {
                 output::emit(&ClientLogsDocument::new(
-                    &lines, target, wanted, search, limit,
+                    &lines,
+                    target,
+                    wanted,
+                    search,
+                    limit,
+                    limit_reached,
                 ))?;
             } else if csv {
                 render_logs_csv(&lines);
             } else if !lines.is_empty() {
-                render_logs(&lines, &target, limit);
+                render_logs(&lines, &target, universe_id, limit, limit_reached);
             }
         }
     }
@@ -360,14 +381,33 @@ fn build_query(
         .transpose()?;
 
     // Checked here because Roblox's own refusal is a bare 400.
-    if let Some(start) = start {
-        if start < oldest {
-            bail!("--since reaches past the {RETENTION_DAYS} days Roblox keeps sessions for");
+    //
+    // `--since 31d` is the natural way to ask for the whole window, and it
+    // lands exactly on the edge: Roblox measures its 31 days when the request
+    // arrives, a moment later, and refuses it. So a start within an hour past
+    // the edge is moved just inside it, and only a start further back is an
+    // error.
+    let start = match start {
+        Some(start) if start < oldest - Duration::hours(1) => {
+            bail!("--since reaches past the {RETENTION_DAYS} days Roblox keeps sessions for")
         }
+        Some(start) if start < oldest + Duration::minutes(1) => Some(oldest + Duration::minutes(1)),
+        other => other,
+    };
+    if end.is_some_and(|end| end < oldest) {
+        bail!("--until is older than the {RETENTION_DAYS} days Roblox keeps sessions for");
     }
     if let (Some(start), Some(end)) = (start, end) {
         if start > end {
             bail!("--since is after --until");
+        }
+    }
+    for (flag, ids) in [("--session", &args.sessions), ("--job", &args.jobs)] {
+        if let Some(bad) = ids.iter().find(|id| !is_whole_uuid(id)) {
+            bail!(
+                "{flag} `{bad}` is not a whole id. Ids are 36-character UUIDs, and the table \
+                 shortens them: `--full` prints them whole."
+            );
         }
     }
     for (flag, value) in [
@@ -470,7 +510,7 @@ async fn find_session(
     session_id: &str,
 ) -> Result<SessionTarget> {
     let session_id = session_id.trim();
-    if session_id.len() != 36 || session_id.matches('-').count() != 4 {
+    if !is_whole_uuid(session_id) {
         bail!(
             "`{session_id}` is not a whole session id. Session ids are 36-character UUIDs; \
              `sessions query --full` prints them whole."
@@ -498,17 +538,41 @@ async fn find_session(
     })
 }
 
+/// A whole session or job id: a hyphenated UUID, as Roblox requires. The
+/// table prints the first eight characters, which match nothing.
+fn is_whole_uuid(id: &str) -> bool {
+    id.len() == 36
+        && id.char_indices().all(|(index, c)| match index {
+            8 | 13 | 18 | 23 => c == '-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
 /// The CEL filter for the log endpoint, or `None` for no filter.
-fn log_filter(severity: Option<i32>, search: Option<&str>) -> Option<String> {
+fn log_filter(severity: Option<i32>, search: Option<&str>) -> Result<Option<String>> {
     let mut clauses = Vec::new();
     if let Some(code) = severity {
         clauses.push(format!("severity == {code}"));
     }
     if let Some(text) = search {
-        let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
+        // A CEL string literal: backslash and quote escaped, and the control
+        // characters a pasted fragment carries written as escapes, since a
+        // raw newline makes the whole filter invalid.
+        let mut escaped = String::with_capacity(text.len());
+        for c in text.chars() {
+            match c {
+                '\\' => escaped.push_str("\\\\"),
+                '"' => escaped.push_str("\\\""),
+                '\n' => escaped.push_str("\\n"),
+                '\r' => escaped.push_str("\\r"),
+                '\t' => escaped.push_str("\\t"),
+                c if c.is_control() => bail!("--search cannot contain control characters"),
+                c => escaped.push(c),
+            }
+        }
         clauses.push(format!("search == \"{escaped}\""));
     }
-    (!clauses.is_empty()).then(|| clauses.join(" && "))
+    Ok((!clauses.is_empty()).then(|| clauses.join(" && ")))
 }
 
 /// `2026-11-09T11:20:11.385+00:00` as `2026-11-09 11:20:11`, in UTC.
@@ -747,7 +811,13 @@ fn render_logs_csv(lines: &[ClientLog]) {
     }
 }
 
-fn render_logs(lines: &[ClientLog], target: &SessionTarget, limit: u32) {
+fn render_logs(
+    lines: &[ClientLog],
+    target: &SessionTarget,
+    universe_id: u64,
+    limit: u32,
+    limit_reached: bool,
+) {
     for line in lines {
         let severity = severity_label(line.severity);
         let padded = format!("{severity:<7}");
@@ -756,13 +826,15 @@ fn render_logs(lines: &[ClientLog], target: &SessionTarget, limit: u32) {
             "warn" => padded.yellow(),
             _ => padded.dimmed(),
         };
+        // Parsed rather than cut out of the text: Roblox sends `Z` with and
+        // without a fraction, and an offset would otherwise end up in the
+        // column.
         let when = line
             .message_timestamp_ms
             .as_deref()
-            .and_then(|stamp| stamp.split('T').nth(1))
-            .map(|time| time.trim_end_matches('Z'))
-            .and_then(|time| time.split('.').next())
-            .unwrap_or("--:--:--");
+            .and_then(|stamp| DateTime::parse_from_rfc3339(stamp).ok())
+            .map(|time| time.with_timezone(&Utc).format("%H:%M:%S").to_string())
+            .unwrap_or_else(|| "--:--:--".into());
         let mut message = line.message.clone().unwrap_or_default();
         if let Some(count) = line.skipped_count.filter(|count| *count > 0) {
             message.push_str(&format!(
@@ -786,23 +858,27 @@ fn render_logs(lines: &[ClientLog], target: &SessionTarget, limit: u32) {
     }
     println!();
     print!("{} lines for session {}", lines.len(), target.session_id);
-    if lines.len() as u32 >= limit {
+    if limit_reached {
         print!(" ({})", format!("--limit {limit} reached").yellow());
     }
     println!();
-    // The server side of the same session is one command away.
-    let version = target
-        .place_version
-        .map(|v| format!(" --version {v}"))
-        .unwrap_or_default();
-    println!(
-        "{}",
-        format!(
-            "server side: rbx-ops servers logs {} --place-id {}{version}",
-            target.job_id, target.place_id
-        )
-        .dimmed()
-    );
+    // The server side of the same session is one command away. Not for a
+    // place created while the experience runs: its id is `-1`, which
+    // `--place-id` cannot take.
+    if target.place_id.parse::<u64>().is_ok_and(|id| id > 0) {
+        let version = target
+            .place_version
+            .map(|v| format!(" --version {v}"))
+            .unwrap_or_default();
+        println!(
+            "{}",
+            format!(
+                "server side: rbx-ops servers logs {} --universe-id {universe_id} --place-id {}{version}",
+                target.job_id, target.place_id
+            )
+            .dimmed()
+        );
+    }
 }
 
 #[cfg(test)]
@@ -895,12 +971,57 @@ mod tests {
 
     #[test]
     fn the_log_filter_combines_and_escapes() {
-        assert_eq!(log_filter(None, None), None);
-        assert_eq!(log_filter(Some(3), None).unwrap(), "severity == 3");
+        assert_eq!(log_filter(None, None).unwrap(), None);
+        assert_eq!(log_filter(Some(3), None).unwrap().unwrap(), "severity == 3");
         assert_eq!(
-            log_filter(Some(2), Some(r#"say "hi" \o/"#)).unwrap(),
+            log_filter(Some(2), Some(r#"say "hi" \o/"#))
+                .unwrap()
+                .unwrap(),
             r#"severity == 2 && search == "say \"hi\" \\o/""#
         );
+        assert_eq!(
+            log_filter(None, Some("two\nlines\t")).unwrap().unwrap(),
+            r#"search == "two\nlines\t""#
+        );
+        assert!(log_filter(None, Some("bell\u{7}")).is_err());
+    }
+
+    #[test]
+    fn only_whole_uuids_are_ids() {
+        assert!(is_whole_uuid("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
+        assert!(!is_whole_uuid("aaaaaaaa"));
+        assert!(!is_whole_uuid("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeeg"));
+        assert!(!is_whole_uuid("aaaaaaaabbbb-cccc-dddd-eeeeeeeeeeee-"));
+    }
+
+    #[test]
+    fn a_truncated_id_in_a_filter_is_refused() {
+        let args = QueryArgs {
+            sessions: vec!["aaaaaaaa".into()],
+            ..Default::default()
+        };
+        let error = build_query(&args, Vec::new(), now()).unwrap_err();
+        assert!(error.to_string().contains("--full"), "{error}");
+    }
+
+    #[test]
+    fn the_whole_window_is_moved_just_inside_the_edge() {
+        let args = QueryArgs {
+            since: Some("31d".into()),
+            ..Default::default()
+        };
+        let value = serde_json::to_value(build_query(&args, Vec::new(), now()).unwrap()).unwrap();
+        assert_eq!(value["startTime"], "2026-05-15T12:01:00Z");
+    }
+
+    #[test]
+    fn an_end_past_retention_is_refused() {
+        let args = QueryArgs {
+            until: Some("40d".into()),
+            ..Default::default()
+        };
+        let error = build_query(&args, Vec::new(), now()).unwrap_err();
+        assert!(error.to_string().contains("--until"), "{error}");
     }
 
     #[test]
