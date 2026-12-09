@@ -16,7 +16,7 @@ use rbx_core::generated::{compare, Drift};
 use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
 use serde::Serialize;
 
-use super::{client, load, render_modules, shown, store, today, who, write_modules};
+use super::{client, load, render_modules, shown, store, today, who, write_modules, Modules};
 use crate::{Global, TargetArg};
 
 #[derive(Debug, Default, Serialize)]
@@ -108,7 +108,10 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
         }
     }
 
-    let (modules, _) = render_modules(&loaded, &project, &lock, label, None)?;
+    let modules: Vec<_> = render_modules(&loaded, &project, &lock, label, None)?
+        .into_iter()
+        .map(|m| m.file)
+        .collect();
     for module in &modules {
         if let Ok(text) = std::fs::read_to_string(&module.path) {
             if holds_local_ids(&text) {
@@ -240,11 +243,16 @@ pub fn codegen(
             &resolved.label,
             local.as_ref(),
             format,
+            Modules::All,
         )?;
         return Ok(());
     }
-    let (modules, missing) =
-        render_modules(&loaded, &project, &lock, &resolved.label, local.as_ref())?;
+    let mut modules = Vec::new();
+    let mut missing = Vec::new();
+    for module in render_modules(&loaded, &project, &lock, &resolved.label, local.as_ref())? {
+        modules.push(module.file);
+        missing.extend(module.missing);
+    }
     let mut stale = Vec::new();
     for module in &modules {
         if compare(&module.content, &module.path)?.is_drift() {

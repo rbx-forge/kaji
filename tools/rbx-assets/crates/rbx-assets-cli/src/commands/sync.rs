@@ -13,7 +13,7 @@ use rbx_assets::sync::{Event, Outcome, Report, Sync};
 use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
 use serde::Serialize;
 
-use super::{client, load, lock_of, store, today, who, write_modules};
+use super::{client, load, lock_of, store, today, who, write_modules, Modules};
 use crate::config::Loaded;
 use crate::context::Resolved;
 use crate::print;
@@ -165,7 +165,24 @@ pub async fn cloud(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<(
             .iter()
             .all(|i| !matches!(i.action, Action::Blocked { .. }))
         {
-            modules = write_modules(&loaded, &project, &lock, &resolved.label, None, format)?;
+            // A narrowed run (--only, or a saved plan that may have been)
+            // says nothing about the files outside it: it writes the modules
+            // it can complete and names the others, instead of failing after
+            // its uploads succeeded.
+            let which = if args.only.is_empty() && args.plan.is_none() {
+                Modules::All
+            } else {
+                Modules::Complete
+            };
+            modules = write_modules(
+                &loaded,
+                &project,
+                &lock,
+                &resolved.label,
+                None,
+                format,
+                which,
+            )?;
         }
     }
     if format.is_json() {
@@ -253,6 +270,15 @@ pub fn local(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<()> {
     if args.plan.is_some() || args.plan_out.is_some() {
         bail!("--plan and --plan-out are for the cloud target");
     }
+    // The project's local folder is rewritten whole on each run, so a
+    // narrowed run would delete every copy outside its selection. Copying is
+    // cheap and sends nothing: a local run always covers everything.
+    if !args.only.is_empty() {
+        bail!(
+            "--only does not apply to --target local: each local run copies every file \
+             again, and nothing was copied"
+        );
+    }
     let loaded = load(g)?;
     let resolved = who(g, &loaded)?;
     let settings = loaded.local()?;
@@ -318,6 +344,7 @@ pub fn local(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<()> {
         &resolved.label,
         Some(&ids),
         format,
+        Modules::All,
     )?;
     if format.is_json() {
         rbx_core::output::emit(&Document {

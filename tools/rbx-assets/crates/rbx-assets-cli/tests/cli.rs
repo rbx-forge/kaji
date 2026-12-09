@@ -218,6 +218,75 @@ fn import_asphalt_records_ids_by_content() {
     assert_eq!(uploads, 1, "{doc}");
 }
 
+/// The local target copies every file, writes local ids, and `check`
+/// refuses them. A narrowed local run is refused before it deletes the
+/// copies outside its selection.
+#[test]
+fn the_local_target_copies_everything_and_check_refuses_it() {
+    let dir = project();
+    let content = tempfile::tempdir().unwrap();
+    let content_dir = content.path().to_str().unwrap();
+    bin(dir.path())
+        .args(["sync", "--target", "local", "--content-dir", content_dir])
+        .assert()
+        .success();
+    let folder = std::fs::read_dir(content.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(".rbx-assets-")
+        })
+        .unwrap();
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+    let module = std::fs::read_to_string(dir.path().join("src/Art.luau")).unwrap();
+    assert!(module.contains("rbxasset://.rbx-assets-"), "{module}");
+    bin(dir.path()).arg("check").assert().code(2);
+
+    bin(dir.path())
+        .args([
+            "sync",
+            "--target",
+            "local",
+            "--only",
+            "art/red.png",
+            "--content-dir",
+            content_dir,
+        ])
+        .assert()
+        .failure();
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+}
+
+/// A narrowed sync writes the modules it completes and leaves the others,
+/// instead of failing on files outside its selection.
+#[test]
+fn a_narrowed_sync_writes_only_the_modules_it_completes() {
+    let dir = project();
+    let mut config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    config.push_str(
+        "\n[inputs.more]\nkind = \"image\"\npath = \"more/*.png\"\nbleed = false\n\
+         privacy = \"Default\"\nsource = \"lab\"\n\
+         codegen = { output = \"src/More.luau\", style = \"flat\", strip_extensions = true }\n",
+    );
+    std::fs::write(dir.path().join("rbxassets.toml"), config).unwrap();
+    png(&dir.path().join("more/green.png"), [30, 200, 30]);
+    let red = hash_of(&dir.path().join("art/red.png"));
+    let blue = hash_of(&dir.path().join("art/blue.png"));
+    write_lock(dir.path(), &[(red, 11, "Approved"), (blue, 22, "Approved")]);
+
+    bin(dir.path())
+        .args(["sync", "--only", "art"])
+        .assert()
+        .success();
+    assert!(dir.path().join("src/Art.luau").exists());
+    assert!(!dir.path().join("src/More.luau").exists());
+    // Without --only, the file with no id is still an error.
+    bin(dir.path()).arg("codegen").assert().failure();
+}
+
 #[test]
 fn help_does_not_show_the_key() {
     let dir = tempfile::tempdir().unwrap();
