@@ -57,11 +57,11 @@ Reads every entry that is not `Approved` again, records the states, and prints t
 
 ## `rename`
 
-Gives every asset of the lock section the configured name and description. Each asset is read first, so one already named is not written again. Renaming does not send an asset back to moderation (measured on images). `--dry-run` lists the changes; `--yes` skips the question.
+Gives every asset of the lock section the configured name and description. Each asset is read first, so one already named is not written again. Renaming does not send an asset back to moderation (measured on images). An asset that cannot be read is listed and not renamed; the others are, and the run then exits 2. `--dry-run` lists the changes; `--yes` skips the question.
 
 ## `import asphalt [path]`
 
-Reads `asphalt.toml` (default in the current folder) and the `asphalt.lock.toml` beside it, and records their ids in this run's lock section, so nothing is uploaded twice. asphalt keys its lock by the bytes of the file, so each entry is found again by content; `bleed` comes from the asphalt input (asphalt's default is on). When one content has several ids, the first is kept and the others are recorded under `also`. Kinds this tool does not upload are left out and listed. An asphalt input's `web` ids go to the [`existing`](configuration.md#existing-ids-uploaded-by-other-means) table of the input of the same name, keyed as asphalt's modules show them; with no such input, the table to add is printed. Two inputs whose `bleed` differ for one content are reported, and the first is recorded. Moderation states are unknown after an import: run `moderation`.
+Reads `asphalt.toml` (default in the current folder) and the `asphalt.lock.toml` beside it, and records their ids in this run's lock section, so nothing is uploaded twice. asphalt keys its lock by the bytes of the file, so each entry is found again by content; `bleed` comes from the asphalt input (asphalt's default is on). When one content has several ids, the first is kept and the others are recorded under `also`. Kinds this tool does not upload are left out and listed. An asphalt input's `web` ids go to the [`existing`](configuration.md#existing-ids-uploaded-by-other-means) table of the input of the same name, keyed as asphalt's modules show them; with no such input, the table to add is printed. A `web` key that a file also gives is skipped and reported: asphalt lets the file win, and so does this tool. Two inputs whose `bleed` differ for one content are reported, and the first is recorded. Moderation states are unknown after an import: run `moderation`.
 
 ## `codegen`
 
