@@ -40,7 +40,7 @@ impl AssetKind for Image {
     fn check_recipe(&self, recipe: &Recipe) -> Result<()> {
         refuse_foreign_options(&SPEC, recipe)?;
         if recipe.bleed.is_none() {
-            bail!("image inputs must say `bleed = true` or `bleed = false`");
+            bail!("image inputs must set the `bleed` option, to true or false");
         }
         Ok(())
     }

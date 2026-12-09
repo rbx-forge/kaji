@@ -99,7 +99,24 @@ pub(crate) fn who(g: &Global, loaded: &Loaded) -> Result<Resolved> {
 }
 
 pub(crate) fn store(loaded: &Loaded) -> TomlLockFile {
-    TomlLockFile::new(loaded.lock_path())
+    TomlLockFile::new(loaded.lock_path()).with_header(crate::config::LOCK_HEADER)
+}
+
+/// Studio's content folder: `--content-dir`, else `[local] content_dir`,
+/// else the Studio install's.
+pub(crate) fn content_dir(
+    loaded: &Loaded,
+    settings: &crate::config::LocalConfig,
+    flag: Option<&Path>,
+) -> Result<std::path::PathBuf> {
+    let explicit = flag.map(Path::to_path_buf).or_else(|| {
+        (settings.content_dir != "auto").then(|| loaded.root.join(&settings.content_dir))
+    });
+    rbx_assets::local::content_dir(explicit.as_deref()).map_err(|e| {
+        e.context(
+            "finding Studio's content folder: name it with --content-dir or [local] content_dir",
+        )
+    })
 }
 
 pub(crate) fn client(g: &Global) -> Result<AssetsClient> {

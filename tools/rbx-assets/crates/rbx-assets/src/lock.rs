@@ -147,15 +147,13 @@ impl Lock {
     }
 
     /// The lock as written to disk: one line per entry, sections and entries
-    /// sorted, so a diff shows exactly the assets that changed.
-    pub fn render(&self) -> String {
+    /// sorted, so a diff shows exactly the assets that changed. `header`
+    /// becomes comment lines at the top, as the caller words them.
+    pub fn render(&self, header: &str) -> String {
         let mut out = String::new();
-        out.push_str(
-            "# Written by rbx-assets. One line per uploaded content, keyed by the BLAKE3 of the\n\
-             # file's bytes, under the label of the creator it was uploaded for. Commit it:\n\
-             # every uploaded asset carries the same neutral name, so this file is the only\n\
-             # map from an asset id back to a file.\n",
-        );
+        for line in header.lines() {
+            out.push_str(&format!("# {line}\n").replace("# \n", "#\n"));
+        }
         out.push_str(&format!("version = {}\n", self.version));
         for (label, entries) in &self.creators {
             if entries.is_empty() {
@@ -312,11 +310,21 @@ impl Drop for Guard {
 #[derive(Debug, Clone)]
 pub struct TomlLockFile {
     pub path: PathBuf,
+    /// Comment lines at the top of the file, as the caller words them.
+    pub header: String,
 }
 
 impl TomlLockFile {
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self { path: path.into() }
+        Self {
+            path: path.into(),
+            header: String::new(),
+        }
+    }
+
+    pub fn with_header(mut self, header: impl Into<String>) -> Self {
+        self.header = header.into();
+        self
     }
 
     pub fn path(&self) -> &Path {
@@ -330,7 +338,7 @@ impl LockStore for TomlLockFile {
     }
 
     fn save(&self, lock: &Lock) -> Result<()> {
-        rbx_core::lockfile::write(&self.path, &lock.render())
+        rbx_core::lockfile::write(&self.path, &lock.render(&self.header))
     }
 
     /// Under `<lock>.guard`: a CI sync and a local one on the same checkout
@@ -405,7 +413,11 @@ mod tests {
         let mut lock = Lock::new();
         lock.section_mut("owner")
             .insert("aaaa".into(), entry(1234567890));
-        let text = lock.render();
+        let text = lock.render("A header\nin two lines");
+        assert!(
+            text.starts_with("# A header\n# in two lines\nversion = 1\n"),
+            "{text}"
+        );
         let line = text.lines().find(|l| l.starts_with("\"aaaa\"")).unwrap();
         assert!(line.contains("id = 1234567890"), "{line}");
         assert!(line.contains(r#"moderation = "Approved""#), "{line}");

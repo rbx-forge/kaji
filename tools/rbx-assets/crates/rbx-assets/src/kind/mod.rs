@@ -168,8 +168,9 @@ impl Kinds {
     }
 }
 
-/// Shared by the kinds: refuse a recipe option the kind does not list.
-pub(crate) fn refuse_foreign_options(spec: &KindSpec, recipe: &Recipe) -> Result<()> {
+/// For any kind, built in or not: refuse a recipe option the kind does not
+/// list.
+pub fn refuse_foreign_options(spec: &KindSpec, recipe: &Recipe) -> Result<()> {
     for option in recipe.options() {
         if !spec.recipe_options.contains(&option) {
             bail!("`{option}` does not apply to {} files", spec.name);
@@ -178,8 +179,8 @@ pub(crate) fn refuse_foreign_options(spec: &KindSpec, recipe: &Recipe) -> Result
     Ok(())
 }
 
-/// Shared by the kinds: the extension and the size.
-pub(crate) fn check_extension_and_size(spec: &KindSpec, extension: &str, len: usize) -> Result<()> {
+/// For any kind, built in or not: the extension and the size.
+pub fn check_extension_and_size(spec: &KindSpec, extension: &str, len: usize) -> Result<()> {
     if spec.mime(extension).is_none() {
         let known: Vec<&str> = spec.extensions.iter().map(|(e, _)| *e).collect();
         bail!(

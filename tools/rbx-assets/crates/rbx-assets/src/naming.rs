@@ -77,7 +77,7 @@ impl Naming for ConstantNaming {
     fn names(&self, kind: &str, _hash: &str) -> Result<Names> {
         match self.by_kind.get(kind) {
             Some(names) => Ok(names.clone()),
-            None => bail!("no names are set for {kind} assets: add `[naming.{kind}]`"),
+            None => bail!("no names are set for {kind} assets"),
         }
     }
 }
