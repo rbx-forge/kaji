@@ -17,6 +17,7 @@ members = [
     "tools/rbx-deploy/crates/*",
     "tools/rbx-ops/crates/*",
     "tools/rbx-observe/crates/*",
+    "tools/rbx-flags/crates/*",
 ]
 
 # Only what every member that inherits it shares. The version is not here:

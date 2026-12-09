@@ -27,6 +27,7 @@ body:
         - rbx-grant
         - rbx-assets
         - rbx-download
+        - rbx-flags
         - rbx-observe
         - rbx-questionnaire
         - rbx-core (the shared library)

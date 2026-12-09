@@ -196,6 +196,15 @@ jobs:
                   test=[(W, "--all-targets --verbose")],
                   clippy=(W, "--all-targets"),
                   msrv=("1.88", W, "--all-targets"), doc=False),
+              # Windows: the registry, the process list and %LOCALAPPDATA%
+              # are its whole job, so clippy and the MSRV check run there too
+              # (on Linux the Windows module does not compile in). Linux and
+              # macOS test the parts that are not Windows-specific: the codec,
+              # the plan, the JSON writer.
+              "rbx-flags": dict(
+                  test=[(W, "--all-targets"), (U, "--all-targets"), (M, "--all-targets")],
+                  clippy=(W, "--all-targets"),
+                  msrv=("1.88", W, "--all-targets"), doc=False),
               # Linux only: nothing in it is platform-dependent.
               "rbx-observe": dict(
                   test=[(U, "--verbose")],

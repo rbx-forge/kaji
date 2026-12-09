@@ -12,6 +12,7 @@ Command-line tools for Roblox developers, built from one repository. Each tool i
 | [rbx-grant](../tools/rbx-grant/README.md) | Grant a universe permission to use assets by id, such as audio uploaded by another account. |
 | [rbx-assets](../tools/rbx-assets/docs/index.md) | Upload a game's images and sounds once per content, in moderated batches, and record their ids in a lock file. |
 | [rbx-download](../tools/rbx-download/README.md) | Download assets by id: images, audio, meshes, models, animations, places and more. |
+| [rbx-flags](../tools/rbx-flags/README.md) | Set Roblox Studio's local fast flags and beta features from a file the project commits. |
 | [rbx-observe](../tools/rbx-observe/README.md) | Read the public storefront of an experience: passes, products, prices, badges and their asset ids. |
 | [rbx-questionnaire](../tools/rbx-questionnaire/README.md) | Declare, review and submit an experience's content questionnaire, which decides its age rating. |
 | [rbx-core](../tools/rbx-core/README.md) | The library the tools share. Not a tool: nothing to install. |

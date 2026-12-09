@@ -212,6 +212,7 @@ nav:
       - Commands: rbx-assets/commands.md
       - The lock: rbx-assets/lock.md
   - rbx-download: rbx-download/index.md
+  - rbx-flags: rbx-flags/index.md
 
   # The README, then the two pages it sends a reader to.
   - rbx-observe:
