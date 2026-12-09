@@ -107,7 +107,7 @@ codegen = { output = "src/shared/ImageIds.luau", style = "nested", strip_extensi
 
 One input per folder of files.
 
-- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels and 20 MB, after `bleed` re-encodes it) or `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB).
+- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels, and 20 MB to upload, after `bleed` re-encodes it) or `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB to upload). The size limit is Roblox's, so `--target local` copies larger files.
 - `path`: a glob. `*` stops at `/`, `**` crosses it. A matching file the kind cannot take (another extension, too large) is blocked in the plan, not skipped.
 - `bleed`: images only, and required for them. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
 - `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you.
