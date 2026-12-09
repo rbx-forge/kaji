@@ -46,11 +46,26 @@ pub fn plan(plan: &Plan, who: &Resolved) {
                 "Policy: {sizes}; each batch waits for `{}` (at most {} s)",
                 b.wait, b.timeout_secs
             );
-            for (kind, names) in &plan.policy.names {
-                println!(
-                    "Names: {kind} assets as \"{}\" / \"{}\"",
-                    names.display_name, names.description
-                );
+            // Every distinct name sent, per kind; the constant policy gives one.
+            let mut names = std::collections::BTreeMap::new();
+            for item in &plan.items {
+                if let Some(n) = &item.names {
+                    names
+                        .entry(item.kind.as_str())
+                        .or_insert_with(std::collections::BTreeSet::new)
+                        .insert((n.display_name.as_str(), n.description.as_str()));
+                }
+            }
+            for (kind, set) in names {
+                if set.len() == 1 {
+                    let (name, description) = set.first().copied().unwrap_or_default();
+                    println!("Names: {kind} assets as \"{name}\" / \"{description}\"");
+                } else {
+                    println!(
+                        "Names: {kind} assets under {} names (one per asset)",
+                        set.len()
+                    );
+                }
             }
         }
         Target::Local => println!(

@@ -60,23 +60,29 @@ impl BatchPolicy {
 /// Splits the uploads of a plan into batches.
 pub trait Batching: Send + Sync {
     /// `uploads` are indices into `items`, in plan order. Every index must
-    /// land in exactly one batch.
-    fn split(&self, items: &[PlanItem], uploads: &[usize]) -> Vec<Vec<usize>>;
+    /// land in exactly one batch. `policy` is the one the plan records and
+    /// the sync follows, so the sizes split and the sizes shown cannot
+    /// disagree.
+    fn split(&self, policy: &BatchPolicy, items: &[PlanItem], uploads: &[usize])
+        -> Vec<Vec<usize>>;
 }
 
 /// Fixed-size batches that never mix inputs, each input at its own size.
-#[derive(Debug, Clone)]
-pub struct FixedBatches {
-    pub policy: BatchPolicy,
-}
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FixedBatches;
 
 impl Batching for FixedBatches {
-    fn split(&self, items: &[PlanItem], uploads: &[usize]) -> Vec<Vec<usize>> {
+    fn split(
+        &self,
+        policy: &BatchPolicy,
+        items: &[PlanItem],
+        uploads: &[usize],
+    ) -> Vec<Vec<usize>> {
         let mut batches: Vec<Vec<usize>> = Vec::new();
         let mut current_input: Option<&str> = None;
         for &index in uploads {
             let input = items[index].input.as_str();
-            let size = self.policy.size_for(input);
+            let size = policy.size_for(input);
             let start_new = match (current_input, batches.last()) {
                 (Some(previous), Some(last)) => previous != input || last.len() >= size,
                 _ => true,
@@ -109,6 +115,7 @@ mod tests {
             privacy: None,
             source: "s".into(),
             bytes: 0,
+            names: None,
             action: Action::Upload {
                 reason: UploadReason::New,
             },
@@ -124,7 +131,7 @@ mod tests {
             wait: WaitFor::Approved,
             timeout_secs: 600,
         };
-        let batches = FixedBatches { policy }.split(&items, &[0, 1, 2, 3, 4]);
+        let batches = FixedBatches.split(&policy, &items, &[0, 1, 2, 3, 4]);
         assert_eq!(batches, vec![vec![0, 1], vec![2], vec![3], vec![4]]);
     }
 }

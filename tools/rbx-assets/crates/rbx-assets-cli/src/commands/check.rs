@@ -73,22 +73,19 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
         }
     }
 
-    let policy = loaded.policy(None);
     let plan = plan::build(
         &project,
         &lock,
         &Kinds::builtin(),
         &loaded.naming()?,
-        &FixedBatches {
-            policy: policy.clone(),
-        },
+        &FixedBatches,
         &PlanOptions {
             target: Target::Cloud,
             creator: PlanCreator {
                 label: label.to_string(),
                 kind: None,
             },
-            policy,
+            policy: loaded.policy(None),
             only: vec![],
         },
     )?;
