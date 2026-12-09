@@ -28,7 +28,10 @@
 //! - [`universe`] : list a universe's places from the legacy `develop` host,
 //!   which is the only place that enumeration exists. Needs no credential, so
 //!   it works before a project has been configured.
-//! - [`api`] : Open Cloud HTTP client + retry + asset download.
+//! - [`api`] : Open Cloud HTTP client + retry + asset download, and the
+//!   typed Assets API client ([`api::assets`]).
+//! - [`public`] : keyless reads about an asset from the public web hosts
+//!   (thumbnail state, economy details).
 //! - [`newer`] : the refusal a `sync` gives before it writes over a value
 //!   changed on Roblox since the lockfile was written.
 
@@ -44,6 +47,7 @@ pub mod newer;
 pub mod output;
 pub mod owner;
 pub mod places;
+pub mod public;
 pub mod session;
 pub mod templates;
 pub mod universe;
