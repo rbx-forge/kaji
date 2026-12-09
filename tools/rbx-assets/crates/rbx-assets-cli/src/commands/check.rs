@@ -84,6 +84,7 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
                 label: label.to_string(),
                 kind: None,
             },
+            uploader: None,
             policy: loaded.policy(None),
             only: vec![],
         },

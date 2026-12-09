@@ -129,11 +129,16 @@ pub enum Command {
         /// Only these inputs, or files matching these globs. Repeatable.
         #[arg(long, value_name = "INPUT_OR_GLOB")]
         only: Vec<String>,
+        /// Like --only, with the paths read from a file: one per line, blank
+        /// lines and `#` comments ignored, `-` for stdin. Repeatable; adds to
+        /// --only.
+        #[arg(long, value_name = "FILE")]
+        only_from: Vec<PathBuf>,
         /// Save the plan as JSON.
         #[arg(long, value_name = "FILE")]
         plan_out: Option<PathBuf>,
         /// Send exactly a plan saved with --plan-out; refused if a file changed.
-        #[arg(long, value_name = "FILE", conflicts_with_all = ["only", "batch"])]
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["only", "only_from", "batch"])]
         plan: Option<PathBuf>,
         /// Upload without asking first.
         #[arg(short = 'y', long)]

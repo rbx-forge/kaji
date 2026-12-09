@@ -50,7 +50,7 @@ Who uploads, read only when nothing else says. The order is:
 2. `rbxplace.toml`: `[<env>.owner]` for `--env <env>`, else `[owner]`;
 3. `[creator]` here.
 
-The plan header prints the creator and where it came from.
+The plan header prints the creator and where it came from. An id of 0 (`group:0`, `user:0`) is refused from any of the three sources, before anything is planned or sent, with an error naming the source: it is what an unset value reads as, never a real owner.
 
 The lock section is `owner`, unless `--env` names an env that declares its own owner: then it is the env's name. Envs sharing one owner share one section; an env with another owner gets its own, since an asset of one creator is not usable by the other without a grant.
 

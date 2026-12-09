@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use rbx_core::api::assets::{AssetPrivacy, ModerationState};
+use rbx_core::api::assets::{AssetPrivacy, Creator, ModerationState};
 use serde::{Deserialize, Serialize};
 
 use crate::batching::{BatchPolicy, Batching};
@@ -282,11 +282,43 @@ impl Plan {
     }
 }
 
+/// A creator the plan refuses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreatorError {
+    /// Id 0 is never a user or a group: an unset field, not an owner.
+    ZeroId { kind: &'static str },
+}
+
+impl std::fmt::Display for CreatorError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ZeroId { kind } => write!(f, "the {kind} id 0 is not an id"),
+        }
+    }
+}
+
+impl std::error::Error for CreatorError {}
+
+/// Refuse a creator that cannot own an upload. A caller that words its own
+/// message finds this error with `downcast_ref` on the one `build` returns.
+pub fn check_creator(creator: Creator) -> std::result::Result<(), CreatorError> {
+    if creator.id() == 0 {
+        return Err(CreatorError::ZeroId {
+            kind: creator.kind(),
+        });
+    }
+    Ok(())
+}
+
 /// How a plan is narrowed and where it sends.
 #[derive(Debug, Clone)]
 pub struct PlanOptions {
     pub target: Target,
     pub creator: PlanCreator,
+    /// Who the uploads go to, when the caller knows. Checked before anything
+    /// is planned (see [`check_creator`]); never part of the plan, which must
+    /// not hold the id.
+    pub uploader: Option<Creator>,
     pub policy: BatchPolicy,
     /// Input names, or globs over project paths. Empty: everything.
     pub only: Vec<String>,
@@ -309,6 +341,9 @@ pub fn build(
     batching: &dyn Batching,
     options: &PlanOptions,
 ) -> Result<Plan> {
+    if let (Target::Cloud, Some(creator)) = (options.target, options.uploader) {
+        check_creator(creator)?;
+    }
     let filter = Only::new(&options.only, project)?;
     let label = options.creator.label.as_str();
     let section = lock.section(label);
@@ -610,6 +645,7 @@ pub(crate) mod tests {
                 label: "owner".into(),
                 kind: Some("group".into()),
             },
+            uploader: None,
             policy: BatchPolicy {
                 size,
                 per_input: BTreeMap::new(),
@@ -863,6 +899,45 @@ pub(crate) mod tests {
         let mut opts = options(10);
         opts.only = vec!["art/a.png".into()];
         assert!(plan(dir.path(), &lock, &opts).orphans.is_empty());
+    }
+
+    #[test]
+    fn a_creator_with_id_zero_is_refused_before_planning() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.png"), png()).unwrap();
+        for (creator, kind) in [(Creator::Group(0), "group"), (Creator::User(0), "user")] {
+            let mut opts = options(10);
+            opts.uploader = Some(creator);
+            let err = build(
+                &project(dir.path(), "art/**/*.png"),
+                &Lock::new(),
+                &Kinds::builtin(),
+                &naming(),
+                &FixedBatches,
+                &opts,
+            )
+            .unwrap_err();
+            assert_eq!(
+                err.downcast_ref::<CreatorError>(),
+                Some(&CreatorError::ZeroId { kind })
+            );
+            // A local run uploads nothing, so it needs no creator.
+            opts.target = Target::Local;
+            opts.creator.kind = None;
+            assert!(build(
+                &project(dir.path(), "art/**/*.png"),
+                &Lock::new(),
+                &Kinds::builtin(),
+                &naming(),
+                &FixedBatches,
+                &opts,
+            )
+            .is_ok());
+        }
+        let mut opts = options(10);
+        opts.uploader = Some(Creator::Group(1234567890));
+        assert_eq!(plan(dir.path(), &Lock::new(), &opts).items.len(), 1);
     }
 
     #[test]

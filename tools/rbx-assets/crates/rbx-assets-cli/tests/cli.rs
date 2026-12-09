@@ -376,3 +376,160 @@ fn help_does_not_show_the_key() {
         .clone();
     assert!(!String::from_utf8_lossy(&out).contains(KEY));
 }
+
+fn planned_paths(doc: &serde_json::Value) -> Vec<String> {
+    let mut paths: Vec<String> = doc["plan"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|i| i["paths"].as_array().unwrap().clone())
+        .map(|p| p.as_str().unwrap().to_string())
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// `sync --dry-run --json` with extra arguments (and stdin), parsed.
+fn dry_run(dir: &Path, args: &[&str], stdin: &str) -> serde_json::Value {
+    let out = bin(dir)
+        .args(["sync", "--dry-run", "--json"])
+        .args(args)
+        .write_stdin(stdin)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    serde_json::from_slice(&out).unwrap()
+}
+
+fn refusal(cmd: &mut Command) -> String {
+    let out = cmd.assert().failure().get_output().clone();
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    )
+}
+
+#[test]
+fn a_creator_with_id_zero_from_the_variable_is_refused_in_a_dry_run() {
+    let dir = project();
+    for value in ["group:0", "user:0"] {
+        let text = refusal(
+            bin(dir.path())
+                .args(["sync", "--dry-run"])
+                .env("RBX_ASSETS_CREATOR", value),
+        );
+        assert!(text.contains(&format!("`{value}`")), "{text}");
+        assert!(text.contains("$RBX_ASSETS_CREATOR"), "{text}");
+    }
+}
+
+#[test]
+fn a_creator_with_id_zero_from_the_config_is_refused_in_a_dry_run() {
+    let dir = project();
+    let path = dir.path().join("rbxassets.toml");
+    let config = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, config.replace("id = 1234567890", "id = 0")).unwrap();
+    let text = refusal(bin(dir.path()).args(["sync", "--dry-run"]));
+    assert!(text.contains("`group:0`"), "{text}");
+    assert!(text.contains("[creator] in rbxassets.toml"), "{text}");
+    assert!(!dir.path().join("rbxassets.lock.toml").exists());
+}
+
+#[test]
+fn a_creator_with_id_zero_from_the_places_file_is_refused_in_a_dry_run() {
+    let dir = project();
+    std::fs::write(
+        dir.path().join("rbxplace.toml"),
+        "[owner]\ntype = \"user\"\nid = 0\n\n[dev]\nuniverse_id = 1\n",
+    )
+    .unwrap();
+    let text = refusal(bin(dir.path()).args(["sync", "--dry-run", "--env", "dev"]));
+    assert!(text.contains("`user:0`"), "{text}");
+    assert!(text.contains("rbxplace.toml"), "{text}");
+    // Under --json the stop is still one document, with the error.
+    let text = refusal(bin(dir.path()).args(["sync", "--dry-run", "--json", "--env", "dev"]));
+    assert!(text.contains("\"error\""), "{text}");
+}
+
+#[test]
+fn only_from_reads_a_file_and_ignores_blank_lines_and_comments() {
+    let dir = project();
+    std::fs::write(
+        dir.path().join("list.txt"),
+        "# the red one\r\n\r\n  art/red.png  \r\n\r\n# art/blue.png\r\n",
+    )
+    .unwrap();
+    let doc = dry_run(dir.path(), &["--only-from", "list.txt"], "");
+    assert_eq!(planned_paths(&doc), ["art/red.png"]);
+    assert!(doc["plan"]["warnings"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn only_from_dash_reads_stdin() {
+    let dir = project();
+    let doc = dry_run(dir.path(), &["--only-from", "-"], "art/blue.png\n");
+    assert_eq!(planned_paths(&doc), ["art/blue.png"]);
+}
+
+#[test]
+fn only_from_adds_to_only() {
+    let dir = project();
+    let mut config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    config.push_str(
+        "\n[inputs.more]\nkind = \"image\"\npath = \"more/*.png\"\nbleed = false\n\
+         privacy = \"Default\"\nsource = \"lab\"\n",
+    );
+    std::fs::write(dir.path().join("rbxassets.toml"), config).unwrap();
+    png(&dir.path().join("more/green.png"), [30, 200, 30]);
+    std::fs::write(dir.path().join("list.txt"), "art/red.png\n").unwrap();
+    let doc = dry_run(
+        dir.path(),
+        &["--only", "more", "--only-from", "list.txt"],
+        "",
+    );
+    assert_eq!(planned_paths(&doc), ["art/red.png", "more/green.png"]);
+}
+
+#[test]
+fn only_from_a_path_matching_nothing_warns_as_only_does() {
+    let dir = project();
+    std::fs::write(dir.path().join("list.txt"), "art/red.png\nart/nope.png\n").unwrap();
+    let from = dry_run(dir.path(), &["--only-from", "list.txt"], "");
+    let only = dry_run(
+        dir.path(),
+        &["--only", "art/red.png", "--only", "art/nope.png"],
+        "",
+    );
+    assert_eq!(planned_paths(&from), ["art/red.png"]);
+    assert_eq!(from["plan"]["warnings"], only["plan"]["warnings"]);
+    assert!(
+        from["plan"]["warnings"][0]
+            .as_str()
+            .unwrap()
+            .contains("art/nope.png"),
+        "{from}"
+    );
+}
+
+#[test]
+fn only_from_refuses_an_unreadable_file_and_an_empty_list() {
+    let dir = project();
+    let text = refusal(bin(dir.path()).args(["sync", "--dry-run", "--only-from", "absent.txt"]));
+    assert!(text.contains("absent.txt"), "{text}");
+    // A list with nothing in it must not widen into every file.
+    std::fs::write(dir.path().join("empty.txt"), "# nothing\n\n").unwrap();
+    let text = refusal(bin(dir.path()).args(["sync", "--dry-run", "--only-from", "empty.txt"]));
+    assert!(text.contains("lists no path"), "{text}");
+    // Neither does it apply to the local target, nor to a saved plan.
+    bin(dir.path())
+        .args(["sync", "--target", "local", "--only-from", "empty.txt"])
+        .assert()
+        .failure();
+    bin(dir.path())
+        .args(["sync", "--plan", "p.json", "--only-from", "empty.txt"])
+        .assert()
+        .failure();
+}
