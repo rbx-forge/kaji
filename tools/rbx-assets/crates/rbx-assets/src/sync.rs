@@ -46,6 +46,11 @@ pub enum Event<'a> {
         item: &'a PlanItem,
         error: String,
     },
+    /// Uploaded by another run since the plan was made: not sent again.
+    Skipped {
+        item: &'a PlanItem,
+        id: u64,
+    },
     Waiting {
         ids: usize,
     },
@@ -223,6 +228,23 @@ impl Sync<'_> {
 
         let total = plan.batches.len();
         for (n, batch) in plan.batches.iter().enumerate() {
+            // Another run on this repository may have uploaded some of these
+            // since: the lock on disk says so, and they are not sent again.
+            lock = self.store.load()?;
+            let batch: Vec<usize> = batch
+                .iter()
+                .copied()
+                .filter(|&index| {
+                    let item = &plan.items[index];
+                    match already_held(&lock, label, item) {
+                        Some(entry) => {
+                            observer.on(Event::Skipped { item, id: entry.id });
+                            false
+                        }
+                        None => true,
+                    }
+                })
+                .collect();
             observer.on(Event::BatchStarted {
                 number: n + 1,
                 of: total,
@@ -231,7 +253,7 @@ impl Sync<'_> {
             let mut created_ids = Vec::new();
             let mut failure: Option<Outcome> = None;
             let mut sends = FuturesUnordered::new();
-            for &index in batch {
+            for &index in &batch {
                 let item = &plan.items[index];
                 let upload = self.upload_for(plan, item)?;
                 sends.push(async move { (item, self.engine.create(upload).await) });
@@ -239,34 +261,40 @@ impl Sync<'_> {
             while let Some((item, result)) = sends.next().await {
                 match result {
                     Ok(created) => {
-                        let entries = lock.section_mut(label);
-                        let mut also = Vec::new();
-                        if let Some(old) = entries.get(&item.hash) {
-                            also.push(old.id);
-                            also.extend(old.also.iter().copied());
-                        }
-                        let mut entry = Entry {
-                            id: created.id,
-                            kind: item.kind.clone(),
-                            bleed: item.recipe.bleed,
-                            moderation: None,
-                            since: None,
-                            uploaded: Some(self.today.clone()),
-                            path: Some(item.path().to_string()),
-                            source: Some(item.source.clone()),
-                            also,
-                        };
-                        if let Some(state) = &created.moderation {
-                            entry.observe(state.clone(), &self.today);
-                        }
-                        entries.insert(item.hash.clone(), entry);
-                        self.store.save(&lock).with_context(|| {
-                            format!(
-                                "asset {} was created for {} but the lock could not be written",
-                                created.id,
-                                item.path()
-                            )
-                        })?;
+                        lock = self
+                            .store
+                            .update(&mut |lock: &mut Lock| {
+                                let entries = lock.section_mut(label);
+                                let mut also = Vec::new();
+                                if let Some(old) = entries.get(&item.hash) {
+                                    also.push(old.id);
+                                    also.extend(old.also.iter().copied());
+                                }
+                                let mut entry = Entry {
+                                    id: created.id,
+                                    kind: item.kind.clone(),
+                                    bleed: item.recipe.bleed,
+                                    moderation: None,
+                                    since: None,
+                                    uploaded: Some(self.today.clone()),
+                                    path: Some(item.path().to_string()),
+                                    source: Some(item.source.clone()),
+                                    also,
+                                };
+                                if let Some(state) = &created.moderation {
+                                    entry.observe(state.clone(), &self.today);
+                                }
+                                entries.insert(item.hash.clone(), entry);
+                                Ok(())
+                            })
+                            .with_context(|| {
+                                format!(
+                                    "asset {} was created for {} but the lock could not be \
+                                     written",
+                                    created.id,
+                                    item.path()
+                                )
+                            })?;
                         observer.on(Event::Created {
                             item,
                             id: created.id,
@@ -415,15 +443,20 @@ impl Sync<'_> {
 
     /// Write a state read into the lock, saving only when it changed.
     fn record(&self, lock: &mut Lock, label: &str, id: u64, state: &ModerationState) -> Result<()> {
-        let entries = lock.section_mut(label);
-        let Some(entry) = entries.values_mut().find(|e| e.id == id) else {
-            return Ok(());
-        };
-        if entry.moderation.as_ref() == Some(state) {
+        let known = lock
+            .section(label)
+            .and_then(|s| s.values().find(|e| e.id == id))
+            .map(|e| e.moderation.as_ref() == Some(state));
+        if known != Some(false) {
             return Ok(());
         }
-        entry.observe(state.clone(), &self.today);
-        self.store.save(lock)
+        *lock = self.store.update(&mut |lock: &mut Lock| {
+            if let Some(entry) = lock.section_mut(label).values_mut().find(|e| e.id == id) {
+                entry.observe(state.clone(), &self.today);
+            }
+            Ok(())
+        })?;
+        Ok(())
     }
 
     fn rejected_id(&self, plan: &Plan, lock: &Lock, label: &str, id: u64) -> Outcome {
