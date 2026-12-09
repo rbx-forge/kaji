@@ -1,0 +1,49 @@
+{
+  "playSessions": [
+    {
+      "playSessionId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "firstPlaySessionId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      "universeId": "5544332211",
+      "placeId": "55443322110099",
+      "placeName": "staging_place",
+      "placeVersion": 5,
+      "jobId": "11111111-2222-3333-4444-555555555555",
+      "platform": "Computer",
+      "os": "Windows",
+      "clientRobloxVersion": "0.746.0.7461267",
+      "exitReason": "Ended",
+      "isActiveSession": false,
+      "startedTime": "2026-11-09T11:20:11.385+00:00",
+      "stoppedTime": "2026-11-09T11:23:37.584+00:00",
+      "durationMilliseconds": 206199,
+      "minFps": 34.33881,
+      "minFpsTime": "2026-11-09T11:20:11.694+00:00",
+      "clientUsedMemoryMegabytes": 1304,
+      "clientUsedMemoryPercentage": 0.07984325,
+      "clientUsedMemoryTime": "2026-11-09T11:23:37.584+00:00",
+      "clientDeviceRamMegabytes": 16332,
+      "customEventNames": [
+        "Survived60s",
+        "SessionStart",
+        "Survived180s"
+      ],
+      "funnelProgresses": [
+        {
+          "funnelName": "FUNNEL_TYPE_ONBOARDING",
+          "step": 1,
+          "stepName": "Spawned"
+        },
+        {
+          "funnelName": "FirstSessionRetention",
+          "step": 3,
+          "stepName": "Survived180s"
+        }
+      ],
+      "playerSupportRequestIds": null,
+      "hasSessionLog": true,
+      "hasMicroProfiler": false,
+      "hasSceneAnalysis": false
+    }
+  ],
+  "totalCount": 1
+}
