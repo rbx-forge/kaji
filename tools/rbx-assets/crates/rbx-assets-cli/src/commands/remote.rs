@@ -120,17 +120,33 @@ pub async fn rename(g: &Global, format: OutputFormat, dry_run: bool, yes: bool) 
     let todo = &renames.todo;
 
     #[derive(Serialize)]
-    struct Doc {
+    struct Doc<'a> {
         schema_version: u32,
         dry_run: bool,
         to_rename: Vec<u64>,
         already_named: usize,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        unreadable: &'a BTreeMap<u64, String>,
     }
     let doc = Doc {
         schema_version: SCHEMA_VERSION,
         dry_run,
         to_rename: todo.iter().map(|r| r.id).collect(),
         already_named: renames.already,
+        unreadable: &renames.unreadable,
+    };
+    // Unreadable ids are not renamed; the run still renames the others,
+    // then fails so the gap is seen.
+    let unreadable = || -> Result<()> {
+        if renames.unreadable.is_empty() {
+            Ok(())
+        } else {
+            Err(Drift::new(format!(
+                "{} asset(s) could not be read, so were not renamed",
+                renames.unreadable.len()
+            ))
+            .into())
+        }
     };
     if !format.is_json() {
         for r in todo {
@@ -141,17 +157,21 @@ pub async fn rename(g: &Global, format: OutputFormat, dry_run: bool, yes: bool) 
                 r.names.display_name
             );
         }
+        for (id, why) in &renames.unreadable {
+            println!("  {id}: {} {why}", "unreadable:".red());
+        }
         println!(
-            "{} to rename, {} already named.",
+            "{} to rename, {} already named, {} unreadable.",
             todo.len(),
-            renames.already
+            renames.already,
+            renames.unreadable.len()
         );
     }
     if dry_run || todo.is_empty() {
         if format.is_json() {
             rbx_core::output::emit(&doc)?;
         }
-        return Ok(());
+        return unreadable();
     }
     if !yes {
         if !format.may_prompt() {
@@ -167,7 +187,7 @@ pub async fn rename(g: &Global, format: OutputFormat, dry_run: bool, yes: bool) 
     if format.is_json() {
         rbx_core::output::emit(&doc)?;
     }
-    Ok(())
+    unreadable()
 }
 
 pub async fn whois(
