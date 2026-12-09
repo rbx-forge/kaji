@@ -127,6 +127,13 @@ pub fn plan(plan: &Plan, who: &Resolved) {
             Action::Blocked { why } => {
                 println!("  {} {}{more}  {why}", "blocked".red(), item.path())
             }
+            Action::Rejected { id } => println!(
+                "  {} {}{more}  asset {id} was rejected by moderation; replace the file, then \
+                 `rbx-assets forget {}`",
+                "blocked".red(),
+                item.path(),
+                item.hash
+            ),
         }
     }
 

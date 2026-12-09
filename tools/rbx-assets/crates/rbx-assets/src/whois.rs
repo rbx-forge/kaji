@@ -159,7 +159,7 @@ pub async fn whois(
             .and_then(|f| index.get(&f.hash).cloned())
             .unwrap_or_default();
         let cloud = match client {
-            None => Section::missing("no API key: pass --api-key or set RBX_API_KEY"),
+            None => Section::missing("not read: no API key was given"),
             Some(client) => match client.get(id).await {
                 Ok(record) => Section::found(CloudFacts::from(record)),
                 Err(e) => Section::missing(format!("{e:#}")),
@@ -185,7 +185,7 @@ pub async fn whois(
                 Err(e) => Section::missing(format!("{e:#}")),
             }
         } else {
-            Section::missing("not read in a sweep unless flagged (pass --details)")
+            Section::missing("not read: a sweep reads the details of flagged ids only")
         };
         out.push(Whois {
             id,

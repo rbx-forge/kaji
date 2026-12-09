@@ -29,10 +29,7 @@ pub fn content_dir(explicit: Option<&Path>) -> Result<PathBuf> {
         return Ok(dir.to_path_buf());
     }
     let paths = roblox_studio_utils::RobloxStudioPaths::new().map_err(|e| {
-        anyhow::anyhow!(
-            "no Roblox Studio install found ({e}); name the content folder with \
-             `--content-dir` or `[local] content_dir`"
-        )
+        anyhow::anyhow!("no Roblox Studio install found ({e}); name the content folder instead")
     })?;
     Ok(paths.content().to_path_buf())
 }

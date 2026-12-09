@@ -151,6 +151,11 @@ pub enum Action {
     Blocked {
         why: String,
     },
+    /// Moderation rejected the asset this content was uploaded as. The run
+    /// refuses until the file is replaced and its lock entry dropped.
+    Rejected {
+        id: u64,
+    },
 }
 
 /// One content, with every path it was found at.
@@ -227,7 +232,7 @@ impl Plan {
     pub fn blocked(&self) -> Vec<&PlanItem> {
         self.items
             .iter()
-            .filter(|i| matches!(i.action, Action::Blocked { .. }))
+            .filter(|i| matches!(i.action, Action::Blocked { .. } | Action::Rejected { .. }))
             .collect()
     }
 
@@ -437,7 +442,7 @@ pub fn build(
     }
     if !filter.unmatched.is_empty() {
         warnings.push(format!(
-            "--only matched nothing for: {}",
+            "the selection matched no input and no file for: {}",
             filter.unmatched.join(", ")
         ));
     }
@@ -477,13 +482,9 @@ fn decide(
                 why: "its recipe changed and this kind cannot be used locally".into(),
             },
         },
-        Some(entry) if entry.moderation == Some(ModerationState::Rejected) => Action::Blocked {
-            why: format!(
-                "asset {} was rejected by moderation; replace the file, or `rbx-assets forget` \
-                 its entry once it is replaced",
-                entry.id
-            ),
-        },
+        Some(entry) if entry.moderation == Some(ModerationState::Rejected) => {
+            Action::Rejected { id: entry.id }
+        }
         Some(entry) => Action::Unchanged {
             id: entry.id,
             moderation: entry.moderation.clone(),

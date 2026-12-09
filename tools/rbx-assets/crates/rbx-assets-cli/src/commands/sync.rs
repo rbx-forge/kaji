@@ -13,7 +13,7 @@ use rbx_assets::sync::{Event, Outcome, Report, Sync};
 use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
 use serde::Serialize;
 
-use super::{client, load, lock_of, store, today, who, write_modules, Modules};
+use super::{client, content_dir, load, lock_of, store, today, who, write_modules, Modules};
 use crate::config::Loaded;
 use crate::context::Resolved;
 use crate::print;
@@ -163,7 +163,7 @@ pub async fn cloud(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<(
         if plan
             .items
             .iter()
-            .all(|i| !matches!(i.action, Action::Blocked { .. }))
+            .all(|i| !matches!(i.action, Action::Blocked { .. } | Action::Rejected { .. }))
         {
             // A narrowed run (--only, or a saved plan that may have been)
             // says nothing about the files outside it: it writes the modules
@@ -304,10 +304,7 @@ pub fn local(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<()> {
     if !blocked.is_empty() {
         bail!("{} file(s) are blocked; nothing was copied", blocked.len());
     }
-    let explicit = args.content_dir.clone().or_else(|| {
-        (settings.content_dir != "auto").then(|| loaded.root.join(&settings.content_dir))
-    });
-    let content = rbx_assets::local::content_dir(explicit.as_deref())?;
+    let content = content_dir(&loaded, settings, args.content_dir.as_deref())?;
     let kinds = Kinds::builtin();
     let mut copies = Vec::new();
     for item in plan.items.iter().filter(|i| i.action == Action::CopyLocal) {

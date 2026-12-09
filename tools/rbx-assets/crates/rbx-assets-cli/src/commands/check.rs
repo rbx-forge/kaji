@@ -95,6 +95,12 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
         match &item.action {
             Action::Upload { .. } => f.not_uploaded.push(item.path().to_string()),
             Action::Blocked { why } => f.blocked.push(format!("{}: {why}", item.path())),
+            Action::Rejected { id } => f.blocked.push(format!(
+                "{}: asset {id} was rejected by moderation; replace the file, then `rbx-assets \
+                 forget {}`",
+                item.path(),
+                item.hash
+            )),
             Action::Unchanged { id, moderation } => {
                 if moderation.as_ref() != Some(&ModerationState::Approved) {
                     let state = moderation
@@ -222,11 +228,8 @@ pub fn codegen(
         TargetArg::Cloud => None,
         TargetArg::Local => {
             let settings = loaded.local()?;
-            let explicit = content_dir.map(Path::to_path_buf).or_else(|| {
-                (settings.content_dir != "auto").then(|| loaded.root.join(&settings.content_dir))
-            });
             Some(LocalIds {
-                content: rbx_assets::local::content_dir(explicit.as_deref())?,
+                content: super::content_dir(&loaded, settings, content_dir)?,
                 project: settings.project.clone(),
             })
         }

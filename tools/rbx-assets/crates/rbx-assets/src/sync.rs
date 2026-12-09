@@ -144,6 +144,9 @@ pub fn verify(plan: &Plan, root: &Path, lock: &Lock) -> Result<()> {
             .iter()
             .map(|i| match &i.action {
                 Action::Blocked { why } => format!("  {}: {why}", i.path()),
+                Action::Rejected { id } => {
+                    format!("  {}: asset {id} was rejected by moderation", i.path())
+                }
                 _ => String::new(),
             })
             .collect();
