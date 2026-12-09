@@ -40,6 +40,10 @@ pub struct InputSpec {
     /// The source id every file of this input comes from, unless a rule says
     /// otherwise.
     pub source: String,
+    /// Ids that exist already, uploaded by other means, keyed as the module
+    /// shows them. They feed codegen only: never the lock, never an upload,
+    /// never a rename or a moderation read.
+    pub existing: BTreeMap<String, u64>,
 }
 
 /// A source rule: files matching `pattern` come from `source`, whatever their
@@ -583,6 +587,7 @@ pub(crate) mod tests {
                 recipe: Recipe { bleed: Some(false) },
                 privacy: None,
                 source: "pack".into(),
+                existing: BTreeMap::new(),
             }],
             source_rules: vec![],
         }

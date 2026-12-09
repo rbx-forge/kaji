@@ -16,6 +16,8 @@
 //!   from the extension the input's pattern names (`*.png`). An entry whose
 //!   kind cannot be told, or is not one this crate uploads (models, meshes),
 //!   is left out and counted; it stays in the asphalt lock.
+//! - An input's `web` table (ids uploaded by other means) is returned apart,
+//!   keyed as asphalt's modules show it, for the input's `existing` ids.
 //! - Moderation states are not known: the first `moderation` run reads them.
 //!   `path` is filled from the files present; `uploaded` and `source` stay
 //!   empty.
@@ -34,6 +36,14 @@ use crate::lock::Entry;
 struct AsphaltConfig {
     #[serde(default)]
     inputs: BTreeMap<String, AsphaltInput>,
+    #[serde(default)]
+    codegen: AsphaltCodegen,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct AsphaltCodegen {
+    #[serde(default)]
+    strip_extensions: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -41,6 +51,14 @@ struct AsphaltInput {
     path: String,
     #[serde(default = "yes")]
     bleed: bool,
+    /// Ids uploaded by other means, by path relative to the input's folder.
+    #[serde(default)]
+    web: BTreeMap<String, AsphaltWeb>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AsphaltWeb {
+    id: u64,
 }
 
 fn yes() -> bool {
@@ -82,6 +100,10 @@ pub struct ImportReport {
 #[derive(Debug, Clone)]
 pub struct Import {
     pub entries: BTreeMap<String, Entry>,
+    /// Each asphalt input's `web` ids, keyed as its modules show them (the
+    /// extension stripped when asphalt's codegen strips it). They belong in
+    /// the input's `existing` table, never in the lock.
+    pub existing: BTreeMap<String, BTreeMap<String, u64>>,
     pub report: ImportReport,
 }
 
@@ -209,7 +231,32 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
     }
     report.entries = entries.len();
     report.with_path = entries.values().filter(|e| e.path.is_some()).count();
-    Ok(Import { entries, report })
+    // asphalt puts these in its module tree before the files, keyed like
+    // them (src/sync/collect.rs).
+    let existing = config
+        .inputs
+        .iter()
+        .filter(|(_, input)| !input.web.is_empty())
+        .map(|(name, input)| {
+            let keys = input
+                .web
+                .iter()
+                .map(|(path, web)| {
+                    let path = path.replace('\\', "/");
+                    (
+                        crate::codegen::key(&path, config.codegen.strip_extensions),
+                        web.id,
+                    )
+                })
+                .collect();
+            (name.clone(), keys)
+        })
+        .collect();
+    Ok(Import {
+        entries,
+        existing,
+        report,
+    })
 }
 
 #[cfg(test)]
@@ -257,5 +304,32 @@ mod tests {
         assert_eq!(import.report.recipe_conflicts.len(), 1);
         assert_eq!(import.report.recipe_conflicts[0].0, a);
         assert_eq!(import.report.skipped.len(), 1);
+        assert!(import.existing.is_empty());
+    }
+
+    /// `web` ids land in `existing`, keyed as asphalt's modules show them,
+    /// and never in the lock entries.
+    #[test]
+    fn web_ids_become_existing_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("asphalt.toml"),
+            "[codegen]\nstrip_extensions = true\n\n[inputs.Sounds]\npath = \"sfx/*.ogg\"\n\
+             output_path = \"src\"\n\n[inputs.Sounds.web]\n\"click.ogg\" = { id = 11 }\n\
+             \"ui/close\" = { id = 12 }\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("asphalt.lock.toml"), "version = 2\n").unwrap();
+        let import = import(
+            &dir.path().join("asphalt.toml"),
+            dir.path(),
+            &Kinds::builtin(),
+        )
+        .unwrap();
+        assert!(import.entries.is_empty());
+        assert_eq!(
+            import.existing["Sounds"],
+            BTreeMap::from([("click".to_string(), 11), ("ui/close".to_string(), 12)])
+        );
     }
 }

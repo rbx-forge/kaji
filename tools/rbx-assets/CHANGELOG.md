@@ -11,7 +11,8 @@ First version, not yet released.
 - `codegen` writes Luau id modules (`nested` or `flat`), and `--check` compares them.
 - `moderation` reads every entry not yet `Approved` again.
 - `whois` joins the lock, the declared source and licence, the files, Open Cloud and the public thumbnail and details for an id; `--all` sweeps the lock.
-- `import asphalt` records the ids of an asphalt lock, so nothing is uploaded twice.
+- `import asphalt` records the ids of an asphalt lock, so nothing is uploaded twice, and moves its `web` ids into the input's `existing` table.
+- An input's `existing` ids (uploaded by other means) feed its module only: never the lock, an upload, a rename or a moderation read.
 - `forget` drops lock entries, for a content moderation rejected.
 - `sync --target local` copies the files into Studio's content folder and writes local ids, uploading nothing.
 - The creator comes from `RBX_ASSETS_CREATOR`, then `rbxplace.toml` (with `--env`), then `[creator]`.

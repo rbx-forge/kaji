@@ -107,7 +107,7 @@ codegen = { output = "src/shared/ImageIds.luau", style = "nested", strip_extensi
 
 One input per folder of files.
 
-- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels and 20 MB) or `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB).
+- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels and 20 MB, after `bleed` re-encodes it) or `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB).
 - `path`: a glob. `*` stops at `/`, `**` crosses it. A matching file the kind cannot take (another extension, too large) is blocked in the plan, not skipped.
 - `bleed`: images only, and required for them. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
 - `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you.
@@ -116,6 +116,16 @@ One input per folder of files.
 - `codegen`: writes a Luau module of the input's ids. `output` is the module's path; `style` is `nested` (one table per folder) or `flat` (one table, keys are paths); `strip_extensions` drops the extension from keys. Keys are relative to the folder before the first wildcard of `path`.
 
 Two inputs may match the same content; they must then agree on kind and recipe, or the file is blocked in the plan.
+
+### `existing`: ids uploaded by other means
+
+```toml
+[inputs.sounds]
+# ...
+existing = { "ui/click" = 1234567890, "music/theme" = 1234567891 }
+```
+
+Ids the module should hold although no file here gives them: assets uploaded by hand, or by another tool. Each key is written as the module shows it (relative to the input's folder, without its extension when `strip_extensions` is on). They feed codegen only: they never enter the lock, are never uploaded, renamed or read by `moderation`, and `check` takes them as approved. `whois` still looks them up. A key that a file also gives is an error naming both. An input with `existing` needs a `codegen` table. `import asphalt` fills it from asphalt's `[inputs.<name>.web]`.
 
 ## Audio quota
 

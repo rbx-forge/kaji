@@ -1,5 +1,6 @@
 //! Commands that touch only local files: `init`, `forget`, `import asphalt`.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
@@ -137,6 +138,8 @@ pub fn import_asphalt(g: &Global, format: OutputFormat, config: &Path) -> Result
         Ok(())
     })?;
 
+    let existing = write_existing(&loaded, &import.existing)?;
+
     #[derive(Serialize)]
     struct Doc<'a> {
         schema_version: u32,
@@ -144,6 +147,7 @@ pub fn import_asphalt(g: &Global, format: OutputFormat, config: &Path) -> Result
         added: usize,
         merged_ids: usize,
         report: &'a rbx_assets::asphalt::ImportReport,
+        existing: &'a ExistingWritten,
     }
     let r = &import.report;
     if format.is_json() {
@@ -153,8 +157,10 @@ pub fn import_asphalt(g: &Global, format: OutputFormat, config: &Path) -> Result
             added,
             merged_ids: merged,
             report: r,
+            existing: &existing,
         })?;
     } else {
+        print_existing(&existing);
         println!(
             "Read {} lock line(s) over {} input(s): {} distinct content(s), {} found in the \
              working tree.",
@@ -188,4 +194,102 @@ pub fn import_asphalt(g: &Global, format: OutputFormat, config: &Path) -> Result
         println!("Moderation states are not known yet: `rbx-assets moderation` reads them.");
     }
     Ok(())
+}
+
+/// What became of asphalt's `web` ids.
+#[derive(Debug, Default, Serialize)]
+struct ExistingWritten {
+    /// Keys added to an input's `existing` table.
+    written: usize,
+    /// `(input, key, id kept, asphalt's id)`: the key was there with another
+    /// id, which is kept.
+    kept: Vec<(String, String, u64, u64)>,
+    /// Asphalt inputs with no input of that name and a `codegen` table here:
+    /// their ids, to place by hand.
+    unplaced: BTreeMap<String, BTreeMap<String, u64>>,
+}
+
+/// Add asphalt's `web` ids to the `existing` table of the input of the same
+/// name, keeping the file's comments and layout.
+fn write_existing(
+    loaded: &crate::config::Loaded,
+    existing: &BTreeMap<String, BTreeMap<String, u64>>,
+) -> Result<ExistingWritten> {
+    let mut out = ExistingWritten::default();
+    if existing.is_empty() {
+        return Ok(out);
+    }
+    let text = std::fs::read_to_string(&loaded.path)?;
+    let mut doc: toml_edit::DocumentMut = text
+        .parse()
+        .with_context(|| format!("reading {}", loaded.path.display()))?;
+    for (name, keys) in existing {
+        let target = loaded
+            .config
+            .inputs
+            .get(name)
+            .filter(|i| i.codegen.is_some());
+        let table = target.and_then(|_| {
+            doc.get_mut("inputs")
+                .and_then(|t| t.get_mut(name.as_str()))
+                .and_then(|t| t.as_table_like_mut())
+        });
+        let Some(table) = table else {
+            out.unplaced.insert(name.clone(), keys.clone());
+            continue;
+        };
+        if table.get("existing").is_none() {
+            table.insert(
+                "existing",
+                toml_edit::Item::Value(toml_edit::InlineTable::new().into()),
+            );
+        }
+        let Some(present) = table
+            .get_mut("existing")
+            .and_then(|e| e.as_table_like_mut())
+        else {
+            bail!("[inputs.{name}] existing is not a table");
+        };
+        for (key, &id) in keys {
+            match present.get(key).and_then(|v| v.as_integer()) {
+                Some(current) if current as u64 == id => {}
+                Some(current) => {
+                    out.kept
+                        .push((name.clone(), key.clone(), current as u64, id));
+                }
+                None => {
+                    present.insert(key, toml_edit::value(id as i64));
+                    out.written += 1;
+                }
+            }
+        }
+    }
+    if out.written > 0 {
+        std::fs::write(&loaded.path, doc.to_string())?;
+    }
+    Ok(out)
+}
+
+fn print_existing(e: &ExistingWritten) {
+    if e.written > 0 {
+        println!(
+            "{} id(s) from asphalt `web` tables written to `existing` (codegen only, never \
+             uploaded).",
+            e.written
+        );
+    }
+    for (input, key, kept, theirs) in &e.kept {
+        println!("  [inputs.{input}] existing `{key}` stays {kept}; asphalt says {theirs}");
+    }
+    for (input, keys) in &e.unplaced {
+        println!(
+            "asphalt input `{input}` has `web` ids and no input of that name with a `codegen` \
+             table here. To keep them in its module, add to its input:"
+        );
+        let pairs: Vec<String> = keys
+            .iter()
+            .map(|(k, id)| format!("{} = {id}", toml_edit::Key::new(k.as_str())))
+            .collect();
+        println!("  existing = {{ {} }}", pairs.join(", "));
+    }
 }
