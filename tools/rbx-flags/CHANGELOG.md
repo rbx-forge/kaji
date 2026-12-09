@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 First release.
 
 - **`rbxflags.toml`**, the project file: a `[policy]` table whose four keys are all required (`file`, `legacy`, `foreign`, `studio_running`), one `[flags.<name>]` table per flag with `value` and `reason`, one `[betas.<id>]` table per beta with `enabled` and `reason`. Values are typed by the flag's prefix; unknown keys, unknown prefixes, empty reasons, values of the wrong type and `_PlaceFilter` or `_DataCenterFilter` entries are refused. `init` writes it with a comment on each policy key.
@@ -14,3 +16,6 @@ First release.
 - Flag names are looked for in the installed Studio's executable and Lua, cached per build; a miss is a warning.
 - `check --online` shows the value Roblox serves for each forced flag, and says when forcing it is redundant.
 - Roblox Studio only, Windows only.
+
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-flags-v0.1.0...HEAD
+[0.1.0]: https://github.com/rbx-forge/kaji/releases/tag/rbx-flags-v0.1.0
