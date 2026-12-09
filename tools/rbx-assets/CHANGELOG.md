@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 - A `model` kind: `.rbxm`, `.rbxmx`, `.fbx`, `.gltf` and `.glb` files upload as `Model` assets (`model/x-rbxm` for both Roblox formats, `model/fbx`, `model/gltf+json`, `model/gltf-binary`), once per content, through the same plan, batches, moderation wait, lock, modules, `check`, `whois`, `rename` and `forget` as images and sounds. No preparation step, and `bleed` is refused on a model input as on audio. `init` writes a `[naming.model]` table. A configuration written before this version has none: its first model input is refused with an error naming the table, and you add it.
 - Before anything is sent, the plan blocks a model file over 20 MB (before reading it), an `.rbxm` or `.rbxmx` that does not read or holds no instance (a binary one whose declared lengths or counts do not fit the file is refused before it is decoded), one whose first top-level instance is a `KeyframeSequence` or `CurveAnimation` (an animation, which this tool does not upload), and a glTF that refers to a buffer or image in another file.
 - A content the lock records under another kind (the same bytes as an `.ogg` and an `.fbx`, say) is blocked rather than given the other kind's id or uploaded over it; `forget` its entry to upload it again.
@@ -28,5 +30,6 @@ First version.
 - The creator comes from `RBX_ASSETS_CREATOR`, then `rbxplace.toml` (with `--env`), then `[creator]`.
 - `--json` prints one document with `schema_version` on stdout.
 
-[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.1.0...HEAD
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.2.0...HEAD
+[0.2.0]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.1.0...rbx-assets-v0.2.0
 [0.1.0]: https://github.com/rbx-forge/kaji/releases/tag/rbx-assets-v0.1.0
