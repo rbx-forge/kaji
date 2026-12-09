@@ -31,7 +31,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use anyhow::{bail, Result};
+use anyhow::{bail, Context, Result};
 use rbx_core::api::assets::ModerationState;
 use rbx_core::lockfile::LockfileFormat;
 use serde::{Deserialize, Serialize};
@@ -254,10 +254,86 @@ const GUARD_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
 /// write takes milliseconds.
 const GUARD_STALE: std::time::Duration = std::time::Duration::from_secs(60);
 
+/// The lock was written, and its guard could not be removed afterwards. The
+/// change is saved; the next write waits on the guard until it is deleted
+/// or stale.
+#[derive(Debug)]
+pub struct GuardLeft {
+    pub guard: PathBuf,
+    pub error: std::io::Error,
+}
+
+impl std::fmt::Display for GuardLeft {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the lock was written, but its guard {} could not be removed ({}); delete it once \
+             no other run is going",
+            self.guard.display(),
+            self.error
+        )
+    }
+}
+
+impl std::error::Error for GuardLeft {}
+
 /// `<lock>.guard`, held while one run reads, changes and writes the lock.
-/// Removed when dropped.
+/// [`Guard::release`] removes it and reports a failure; dropping it
+/// unreleased (on an error) removes it as best it can.
 struct Guard {
     path: PathBuf,
+    released: bool,
+}
+
+/// `path` with `suffix` appended to its file name.
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(suffix);
+    PathBuf::from(name)
+}
+
+fn is_stale(path: &Path) -> bool {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age > GUARD_STALE)
+}
+
+/// Remove `guard` if it is stale, one run at a time. Two runs can both see
+/// a stale guard; removing it blindly, the second could remove the guard the
+/// first has just taken, and both would write. So the removal happens under
+/// `<guard>.takeover`, created new (only one run gets it), and staleness is
+/// read again there. Answers whether a stale guard was removed.
+fn take_over_stale(guard: &Path) -> Result<bool> {
+    let takeover = with_suffix(guard, ".takeover");
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&takeover)
+    {
+        Ok(_) => {}
+        // Another run is taking over: wait for it like for a guard.
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        Err(e) => {
+            return Err(anyhow::Error::new(e).context(format!("creating {}", takeover.display())))
+        }
+    }
+    let removed = if is_stale(guard) {
+        match std::fs::remove_file(guard) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(anyhow::Error::new(e)
+                .context(format!("removing the stale lock guard {}", guard.display()))),
+        }
+    } else {
+        Ok(false)
+    };
+    let released =
+        std::fs::remove_file(&takeover).with_context(|| format!("removing {}", takeover.display()));
+    let removed = removed?;
+    released?;
+    Ok(removed)
 }
 
 impl Guard {
@@ -269,21 +345,21 @@ impl Guard {
                 .create_new(true)
                 .open(&path)
             {
-                Ok(_) => return Ok(Self { path }),
+                Ok(_) => {
+                    return Ok(Self {
+                        path,
+                        released: false,
+                    })
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    let stale = std::fs::metadata(&path)
-                        .and_then(|m| m.modified())
-                        .ok()
-                        .and_then(|t| t.elapsed().ok())
-                        .is_some_and(|age| age > GUARD_STALE);
-                    if stale {
-                        let _ = std::fs::remove_file(&path);
+                    if is_stale(&path) && take_over_stale(&path)? {
                         continue;
                     }
                     if start.elapsed() > GUARD_WAIT {
                         bail!(
                             "another run has been writing the lock for {} s ({} exists); if \
-                             no other run is going, delete that file",
+                             no other run is going, delete that file and any `.takeover` \
+                             beside it",
                             GUARD_WAIT.as_secs(),
                             path.display()
                         );
@@ -297,11 +373,21 @@ impl Guard {
             }
         }
     }
+
+    fn release(mut self) -> std::result::Result<(), GuardLeft> {
+        self.released = true;
+        std::fs::remove_file(&self.path).map_err(|error| GuardLeft {
+            guard: self.path.clone(),
+            error,
+        })
+    }
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if !self.released {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -344,13 +430,15 @@ impl LockStore for TomlLockFile {
     /// Under `<lock>.guard`: a CI sync and a local one on the same checkout
     /// each re-read the file before writing, so neither drops the other's
     /// new entries.
+    ///
+    /// A guard that cannot be removed after the write is a [`GuardLeft`]
+    /// error: the change is on disk all the same.
     fn update(&self, change: &mut dyn FnMut(&mut Lock) -> Result<()>) -> Result<Lock> {
-        let mut guard = self.path.clone().into_os_string();
-        guard.push(".guard");
-        let _guard = Guard::take(PathBuf::from(guard))?;
+        let guard = Guard::take(with_suffix(&self.path, ".guard"))?;
         let mut lock = self.load()?;
         change(&mut lock)?;
         self.save(&lock)?;
+        guard.release()?;
         Ok(lock)
     }
 
@@ -505,5 +593,74 @@ mod tests {
         let lock = TomlLockFile::new(&path).load().unwrap();
         assert_eq!(lock.section("owner").unwrap().len(), 80);
         assert!(!dir.path().join("rbxassets.lock.toml.guard").exists());
+    }
+
+    fn age(path: &Path) {
+        let old = std::time::SystemTime::now() - GUARD_STALE - std::time::Duration::from_secs(5);
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+    }
+
+    /// The takeover removes a stale guard only. A run that saw the guard
+    /// stale, then finds a fresh one (another run took over and holds it
+    /// now), leaves it; so does a run that finds another one taking over.
+    #[test]
+    fn only_a_stale_guard_is_taken_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let guard = dir.path().join("rbxassets.lock.toml.guard");
+        std::fs::write(&guard, "").unwrap();
+        assert!(!take_over_stale(&guard).unwrap());
+        assert!(guard.exists());
+
+        age(&guard);
+        let takeover = with_suffix(&guard, ".takeover");
+        std::fs::write(&takeover, "").unwrap();
+        assert!(!take_over_stale(&guard).unwrap());
+        assert!(guard.exists());
+
+        std::fs::remove_file(&takeover).unwrap();
+        assert!(take_over_stale(&guard).unwrap());
+        assert!(!guard.exists() && !takeover.exists());
+    }
+
+    /// A stale guard left by a dead run does not stop the next write.
+    #[test]
+    fn a_stale_guard_is_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LOCK_FILE);
+        let guard = with_suffix(&path, ".guard");
+        std::fs::write(&guard, "").unwrap();
+        age(&guard);
+        TomlLockFile::new(&path)
+            .update(&mut |lock| {
+                lock.section_mut("owner").insert("a".into(), entry(1));
+                Ok(())
+            })
+            .unwrap();
+        assert!(!guard.exists());
+    }
+
+    /// A guard that cannot be removed is an error, and the change is saved.
+    #[test]
+    fn a_guard_left_behind_is_reported_and_the_change_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LOCK_FILE);
+        let guard = with_suffix(&path, ".guard");
+        let error = TomlLockFile::new(&path)
+            .update(&mut |lock| {
+                lock.section_mut("owner").insert("a".into(), entry(7));
+                // A folder where the guard was: removing it as a file fails.
+                std::fs::remove_file(&guard).unwrap();
+                std::fs::create_dir(&guard).unwrap();
+                Ok(())
+            })
+            .unwrap_err();
+        assert!(error.downcast_ref::<GuardLeft>().is_some(), "{error:#}");
+        let lock = TomlLockFile::new(&path).load().unwrap();
+        assert_eq!(lock.get("owner", "a").unwrap().id, 7);
     }
 }
