@@ -117,7 +117,7 @@ pub async fn cloud(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<(
         return Ok(());
     }
 
-    rbx_assets::sync::verify(&plan, &loaded.root)?;
+    rbx_assets::sync::verify(&plan, &loaded.root, &lock_of(&loaded)?)?;
     let project = loaded.project()?;
     let mut report = None;
     if plan.uploads() > 0 || !plan.pending().is_empty() {

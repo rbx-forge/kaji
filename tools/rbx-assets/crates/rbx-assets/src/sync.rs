@@ -125,8 +125,11 @@ impl std::fmt::Debug for Sync<'_> {
 }
 
 /// Refuse a plan that cannot be sent as it is: a blocked item, a local plan,
-/// or a file whose content is no longer the one planned.
-pub fn verify(plan: &Plan, root: &Path) -> Result<()> {
+/// a file whose content is no longer the one planned, or an upload the lock
+/// already holds. The last one is a plan older than the lock (saved, then
+/// replayed after another run): sending it would upload the same content
+/// twice, and an asset cannot be deleted.
+pub fn verify(plan: &Plan, root: &Path, lock: &Lock) -> Result<()> {
     if plan.target != Target::Cloud {
         bail!("this plan is for the local target, which uploads nothing");
     }
@@ -145,11 +148,28 @@ pub fn verify(plan: &Plan, root: &Path) -> Result<()> {
             lines.join("\n")
         );
     }
+    let label = plan.creator.label.as_str();
+    let mut held = Vec::new();
     for &index in plan.batches.iter().flatten() {
         let item = plan
             .items
             .get(index)
             .context("the plan names an item it does not hold")?;
+        if let Some(entry) = already_held(lock, label, item) {
+            held.push(format!("  {}: asset {}", item.path(), entry.id));
+        }
+    }
+    if !held.is_empty() {
+        bail!(
+            "{} upload(s) of this plan are already in the lock, so the plan is older than the \
+             lock and sending it would upload them twice. Nothing was sent; build the plan \
+             again.\n{}",
+            held.len(),
+            held.join("\n")
+        );
+    }
+    for &index in plan.batches.iter().flatten() {
+        let item = &plan.items[index];
         let bytes = std::fs::read(root.join(item.path()))
             .with_context(|| format!("reading {}", item.path()))?;
         if rbx_core::image::hash_bytes(&bytes) != item.hash {
@@ -162,14 +182,20 @@ pub fn verify(plan: &Plan, root: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The lock entry that already gives `item` an id with its recipe.
+fn already_held<'l>(lock: &'l Lock, label: &str, item: &PlanItem) -> Option<&'l Entry> {
+    lock.get(label, &item.hash)
+        .filter(|e| e.recipe() == item.recipe)
+}
+
 impl Sync<'_> {
     /// Send `plan`. The lock is loaded from the store and written back after
     /// every change.
     pub async fn run(&self, plan: &Plan, observer: &mut dyn Observer) -> Result<Report> {
-        verify(plan, self.root)?;
         let label = plan.creator.label.as_str();
         Lock::check_label(label)?;
         let mut lock = self.store.load()?;
+        verify(plan, self.root, &lock)?;
         let mut report = Report {
             uploaded: Vec::new(),
             batches_sent: 0,
@@ -303,6 +329,15 @@ impl Sync<'_> {
         let kind = self.kinds.get(&item.kind)?;
         let bytes = std::fs::read(self.root.join(item.path()))
             .with_context(|| format!("reading {}", item.path()))?;
+        // Read again for this batch, maybe minutes after the plan: the bytes
+        // sent must be the content the lock records them under.
+        if rbx_core::image::hash_bytes(&bytes) != item.hash {
+            bail!(
+                "{} changed during the run; nothing more was sent. The ids so far are in the \
+                 lock",
+                item.path()
+            );
+        }
         let extension = Path::new(item.path())
             .extension()
             .and_then(|e| e.to_str())
@@ -421,6 +456,7 @@ mod tests {
     use crate::batching::FixedBatches;
     use crate::engine::tests::engine;
     use crate::lock::MemoryLock;
+    use crate::naming::ConstantNaming;
     use crate::plan::tests::{naming, options, png, project};
     use crate::plan::{build, Plan};
     use wiremock::matchers::{method, path, path_regex};
@@ -632,7 +668,86 @@ mod tests {
         files(dir.path(), 1);
         let plan = plan_for(dir.path(), &Lock::new(), 1);
         std::fs::write(dir.path().join("art/0.png"), b"other").unwrap();
-        let error = verify(&plan, dir.path()).unwrap_err().to_string();
+        let error = verify(&plan, dir.path(), &Lock::new())
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("changed since the plan"), "{error}");
+    }
+
+    fn sync<'a>(
+        dir: &'a Path,
+        parts: &'a (Kinds, ConstantNaming, Engine),
+        store: &'a MemoryLock,
+    ) -> Sync<'a> {
+        Sync {
+            root: dir,
+            kinds: &parts.0,
+            naming: &parts.1,
+            engine: &parts.2,
+            store,
+            today: "2026-12-09".into(),
+        }
+    }
+
+    /// A plan saved before a run, replayed after it, sends nothing again.
+    #[tokio::test]
+    async fn a_plan_older_than_the_lock_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 2);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(Creates {
+                next: 100.into(),
+                state: "Approved",
+            })
+            .mount(&server)
+            .await;
+        let plan = plan_for(dir.path(), &Lock::new(), 10);
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert_eq!(report.outcome, Outcome::Done);
+
+        let parts = (Kinds::builtin(), naming(), engine(&server));
+        let error = sync(dir.path(), &parts, &store)
+            .run(&plan, &mut |_: Event<'_>| {})
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("already in the lock"), "{error}");
+        assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    }
+
+    /// A file rewritten between batches is not sent under its old hash.
+    #[tokio::test]
+    async fn a_file_changed_during_the_run_is_not_sent() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 2);
+        let server = MockServer::start().await;
+        let root = dir.path().to_path_buf();
+        Mock::given(method("POST"))
+            .respond_with(move |_: &Request| {
+                // The first create lands, then the other file changes.
+                let mut other = png();
+                other.extend_from_slice(b"edited meanwhile");
+                std::fs::write(root.join("art/1.png"), other).unwrap();
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "operationId": "op", "done": true,
+                    "response": { "assetId": "100",
+                                  "moderationResult": { "moderationState": "Approved" } }
+                }))
+            })
+            .mount(&server)
+            .await;
+        let plan = plan_for(dir.path(), &Lock::new(), 1);
+        let store = MemoryLock::default();
+        let parts = (Kinds::builtin(), naming(), engine(&server));
+        let error = sync(dir.path(), &parts, &store)
+            .run(&plan, &mut |_: Event<'_>| {})
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("changed during the run"), "{error}");
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        assert_eq!(store.load().unwrap().section("owner").unwrap().len(), 1);
     }
 }
