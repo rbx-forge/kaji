@@ -13,6 +13,7 @@
 
 mod audio;
 mod image;
+mod model;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -22,6 +23,11 @@ use serde::{Deserialize, Serialize};
 
 pub use audio::Audio;
 pub use image::Image;
+pub use model::Model;
+
+/// Model files for tests elsewhere in the crate.
+#[cfg(test)]
+pub(crate) use model::tests as model_files;
 
 /// The static facts about a kind, plain data so a plan can print them.
 #[derive(Debug, Clone, Serialize)]
@@ -133,11 +139,12 @@ impl fmt::Debug for Kinds {
 }
 
 impl Kinds {
-    /// The kinds this crate ships: `image` and `audio`.
+    /// The kinds this crate ships: `image`, `audio` and `model`.
     pub fn builtin() -> Self {
         let mut kinds = Self::empty();
         kinds.register(Box::new(Image));
         kinds.register(Box::new(Audio));
+        kinds.register(Box::new(Model));
         kinds
     }
 
@@ -201,14 +208,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_builtin_kinds_are_image_and_audio() {
-        assert_eq!(Kinds::builtin().names(), ["audio", "image"]);
+    fn the_builtin_kinds_are_image_audio_and_model() {
+        assert_eq!(Kinds::builtin().names(), ["audio", "image", "model"]);
     }
 
     #[test]
     fn an_unknown_kind_lists_the_known_ones() {
         let error = Kinds::builtin().get("mesh").err().unwrap().to_string();
-        assert!(error.contains("audio, image"), "{error}");
+        assert!(error.contains("audio, image, model"), "{error}");
     }
 
     /// A kind added by a caller is used like a built-in: the registry is the

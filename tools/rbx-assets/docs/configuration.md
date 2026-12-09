@@ -10,6 +10,8 @@ display_name = "Asset"
 description = "Asset"
 ```
 
+`init` writes one table for each kind (`image`, `audio`, `model`). A configuration written before a kind existed gets an error naming the table to add when an input of that kind appears.
+
 The display name and description of every asset of that kind. One neutral text for all: a moderation notice cites the asset, and a file name would say which pack the art came from. Roblox refuses its own brand (`roblox`, `rbx`) in these fields, and a description is at most 1000 characters; both are checked before anything is sent. A kind with no table cannot be uploaded.
 
 ## `[batching]`
@@ -107,10 +109,10 @@ codegen = { output = "src/shared/ImageIds.luau", style = "nested", strip_extensi
 
 One input per folder of files.
 
-- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels, and 20 MB to upload, after `bleed` re-encodes it) or `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB to upload). The size limit is Roblox's, so `--target local` copies larger files.
+- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels, and 20 MB to upload, after `bleed` re-encodes it), `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB to upload) or `model` (`.rbxm`, `.rbxmx`, `.fbx`, `.gltf`, `.glb`; at most 20 MB to upload; see [Models](#models)). The size limit is Roblox's, so `--target local` copies larger files.
 - `path`: a glob. `*` stops at `/`, `**` crosses it. A matching file the kind cannot take (another extension, too large) is blocked in the plan, not skipped.
-- `bleed`: images only, and required for them. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
-- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you.
+- `bleed`: images only, and required for them; on an audio or model input it is refused. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
+- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you. Roblox applies it to images only among these kinds: audio and models ignore it.
 - `source`: the id of a `[sources]` table, required.
 - `batch_size`: replaces `[batching] size` for this input.
 - `codegen`: writes a Luau module of the input's ids. `output` is the module's path; `style` is `nested` (one table per folder) or `flat` (one table, keys are paths); `strip_extensions` drops the extension from keys. Keys are relative to the folder before the first wildcard of `path`.
@@ -126,6 +128,29 @@ existing = { "ui/click" = 1234567890, "music/theme" = 1234567891 }
 ```
 
 Ids the module should hold although no file here gives them: assets uploaded by hand, or by another tool. Each key is written as the module shows it (relative to the input's folder, without its extension when `strip_extensions` is on). They feed codegen only: they never enter the lock, are never uploaded, renamed or read by `moderation`, and `check` takes them as approved. `whois` still looks them up. A key that a file also gives is an error naming both. An input with `existing` needs a `codegen` table. `import asphalt` fills it from asphalt's `[inputs.<name>.web]`.
+
+## Models
+
+```toml
+[inputs.models]
+kind = "model"
+path = "assets/models/**/*.rbxm"
+privacy = "Default"
+source = "my-pack"
+codegen = { output = "src/shared/ModelIds.luau", style = "nested", strip_extensions = true }
+```
+
+Each file is one new `Model` asset, sent as it is: no preparation step. `.rbxm` and `.rbxmx` go as `model/x-rbxm`, `.fbx` as `model/fbx`, `.gltf` as `model/gltf+json` and `.glb` as `model/gltf-binary`, the content types Open Cloud documents. Roblox imports a 3D file as a `Model` holding `MeshPart`s, and keeps every model made this way as a package. The module holds `rbxassetid://<id>`, as for the other kinds.
+
+Before anything is sent, a file the plan can tell is wrong is blocked:
+
+- an `.rbxm` or `.rbxmx` that does not read as a Roblox model, or holds no instance;
+- one whose first top-level instance is a `KeyframeSequence` or a `CurveAnimation`: that is an animation, which Roblox takes as an `Animation` asset, and this tool does not upload animations;
+- a `.gltf` or `.glb` that refers to a buffer or an image in another file: only the one file is sent, and its hash would not see the other change. Embed them, or export a `.glb`.
+
+An uploaded model is never updated in place: a changed file is a new content, so a new asset, like an image.
+
+`--target local` copies no model: Studio loads a model by asset id, not from its content folder. A model uploaded before keeps its cloud id in the module, and one never uploaded is blocked, so the local run stops until a cloud `sync` has uploaded it.
 
 ## Audio quota
 

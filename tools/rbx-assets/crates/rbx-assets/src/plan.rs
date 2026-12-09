@@ -390,7 +390,7 @@ pub fn build(
                     section.and_then(|s| s.get(&hash)),
                     input,
                     options.target,
-                    kind.spec().local,
+                    kind.spec(),
                 ),
             };
             by_hash.insert(hash.clone(), found.len());
@@ -511,17 +511,26 @@ fn decide(
     entry: Option<&crate::lock::Entry>,
     input: &InputSpec,
     target: Target,
-    local_ok: bool,
+    kind: &crate::kind::KindSpec,
 ) -> Action {
+    let local_ok = kind.local;
+    // Studio loads such a kind by asset id only: a local run keeps the cloud
+    // id of one uploaded before, and cannot stand in for one that has none.
+    let no_local = |what: &str| {
+        Action::Blocked {
+        why: format!(
+            "{} files cannot be used from Studio's content folder, only by asset id, and {what}:              upload it to the cloud first",
+            kind.name
+        ),
+    }
+    };
     match entry {
         Some(entry) if entry.recipe() != input.recipe => match target {
             Target::Cloud => Action::Upload {
                 reason: UploadReason::RecipeChanged,
             },
             Target::Local if local_ok => Action::CopyLocal,
-            Target::Local => Action::Blocked {
-                why: "its recipe changed and this kind cannot be used locally".into(),
-            },
+            Target::Local => no_local("its recipe changed since its upload"),
         },
         Some(entry) if entry.moderation == Some(ModerationState::Rejected) => {
             Action::Rejected { id: entry.id }
@@ -535,9 +544,7 @@ fn decide(
                 reason: UploadReason::New,
             },
             Target::Local if local_ok => Action::CopyLocal,
-            Target::Local => Action::Blocked {
-                why: "this kind cannot be used locally and has no cloud id yet".into(),
-            },
+            Target::Local => no_local("this one has no cloud id yet"),
         },
     }
 }
@@ -634,6 +641,7 @@ pub(crate) mod tests {
         ConstantNaming::new(BTreeMap::from([
             ("image".to_string(), Names::new("Image", "Image")),
             ("audio".to_string(), Names::new("Sound", "Sound")),
+            ("model".to_string(), Names::new("Model", "Model")),
         ]))
         .unwrap()
     }
@@ -949,5 +957,107 @@ pub(crate) mod tests {
         let path = dir.path().join("plan.json");
         std::fs::write(&path, serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(Plan::load(&path).unwrap(), p);
+    }
+
+    pub(crate) fn model_project(root: &Path) -> Project {
+        Project {
+            root: root.to_path_buf(),
+            inputs: vec![InputSpec {
+                name: "models".into(),
+                kind: "model".into(),
+                pattern: Pattern::new("models/*").unwrap(),
+                recipe: Recipe::default(),
+                privacy: None,
+                source: "pack".into(),
+                existing: BTreeMap::new(),
+            }],
+            source_rules: vec![],
+        }
+    }
+
+    fn model_plan(root: &Path, lock: &Lock, opts: &PlanOptions) -> Plan {
+        build(
+            &model_project(root),
+            lock,
+            &Kinds::builtin(),
+            &naming(),
+            &FixedBatches,
+            opts,
+        )
+        .unwrap()
+    }
+
+    /// A model is planned like any upload, under the model names; an
+    /// animation and a file of another kind in the folder are blocked.
+    #[test]
+    fn models_are_uploads_and_an_animation_is_blocked() {
+        use crate::kind::model_files::{rbxm, rbxmx};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        std::fs::write(dir.path().join("models/crate.rbxm"), rbxm("Model")).unwrap();
+        std::fs::write(dir.path().join("models/barrel.rbxmx"), rbxmx("Folder")).unwrap();
+        std::fs::write(
+            dir.path().join("models/walk.rbxm"),
+            rbxm("KeyframeSequence"),
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("models/icon.png"), png()).unwrap();
+
+        let p = model_plan(dir.path(), &Lock::new(), &options(10));
+        assert_eq!(p.uploads(), 2);
+        for item in p.items.iter().filter(|i| i.is_upload()) {
+            assert_eq!(item.kind, "model");
+            assert_eq!(item.recipe, Recipe::default());
+            assert_eq!(item.names.as_ref().unwrap().display_name, "Model");
+        }
+        let blocked: Vec<&str> = p.blocked().iter().map(|i| i.path()).collect();
+        assert_eq!(blocked, ["models/icon.png", "models/walk.rbxm"]);
+    }
+
+    /// Under the local target, a model keeps its cloud id, and one never
+    /// uploaded is blocked: Studio cannot load a model from its content
+    /// folder.
+    #[test]
+    fn a_local_plan_keeps_a_model_cloud_id_and_blocks_a_new_one() {
+        use crate::kind::model_files::rbxm;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let known = rbxm("Model");
+        std::fs::write(dir.path().join("models/known.rbxm"), &known).unwrap();
+        std::fs::write(dir.path().join("models/new.rbxm"), rbxm("Folder")).unwrap();
+        let mut lock = Lock::new();
+        let mut uploaded = entry(42, false, Some(ModerationState::Approved));
+        uploaded.kind = "model".into();
+        uploaded.bleed = None;
+        lock.section_mut("owner")
+            .insert(rbx_core::image::hash_bytes(&known), uploaded);
+
+        let mut opts = options(10);
+        opts.target = Target::Local;
+        let p = model_plan(dir.path(), &lock, &opts);
+        let known = p
+            .items
+            .iter()
+            .find(|i| i.path() == "models/known.rbxm")
+            .unwrap();
+        assert!(
+            matches!(known.action, Action::Unchanged { id: 42, .. }),
+            "{known:?}"
+        );
+        let new = p
+            .items
+            .iter()
+            .find(|i| i.path() == "models/new.rbxm")
+            .unwrap();
+        match &new.action {
+            Action::Blocked { why } => {
+                assert!(
+                    why.contains("model files cannot be used from Studio"),
+                    "{why}"
+                );
+                assert!(!why.contains("--"), "a CLI option in the library: {why}");
+            }
+            other => panic!("{other:?}"),
+        }
     }
 }

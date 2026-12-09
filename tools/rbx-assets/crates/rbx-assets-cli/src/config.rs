@@ -314,6 +314,10 @@ description = "Asset"
 display_name = "Asset"
 description = "Asset"
 
+[naming.model]
+display_name = "Asset"
+description = "Asset"
+
 # Uploads go in batches of `size` (an input's `batch_size` replaces it for that
 # input's files). Each batch's moderation is awaited before the next one:
 # `approved` reads every new id until Approved, `operation` accepts Reviewing.

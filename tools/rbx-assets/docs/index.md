@@ -1,6 +1,6 @@
 # rbx-assets
 
-Upload a Roblox game's images and sounds through Open Cloud, once per content, in batches whose moderation is awaited before the next one, and record every id in a lock file you commit.
+Upload a Roblox game's images, sounds and models through Open Cloud, once per content, in batches whose moderation is awaited before the next one, and record every id in a lock file you commit.
 
 ```sh
 rbx-assets init                 # write rbxassets.toml, every default spelled out

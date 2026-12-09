@@ -533,3 +533,159 @@ fn only_from_refuses_an_unreadable_file_and_an_empty_list() {
         .assert()
         .failure();
 }
+
+/// A Roblox model file of one Model holding one Part, in XML.
+const MODEL_XML: &str = r#"<roblox version="4">
+  <Item class="Model" referent="RBX0">
+    <Properties><string name="Name">Crate</string></Properties>
+    <Item class="Part" referent="RBX1">
+      <Properties><string name="Name">Part</string></Properties>
+    </Item>
+  </Item>
+</roblox>"#;
+
+/// `project()` plus a model input with its own module.
+fn project_with_a_model() -> tempfile::TempDir {
+    let dir = project();
+    let mut config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    config.push_str(
+        "\n[inputs.models]\nkind = \"model\"\npath = \"models/*.rbxmx\"\nprivacy = \"Default\"\n\
+         source = \"lab\"\n\
+         codegen = { output = \"src/Models.luau\", style = \"flat\", strip_extensions = true }\n",
+    );
+    std::fs::write(dir.path().join("rbxassets.toml"), config).unwrap();
+    std::fs::create_dir_all(dir.path().join("models")).unwrap();
+    std::fs::write(dir.path().join("models/crate.rbxmx"), MODEL_XML).unwrap();
+    dir
+}
+
+/// Every content of `project_with_a_model()` in the lock: the images as
+/// `write_lock` writes them, the model as kind `model` with no recipe.
+fn lock_everything(dir: &Path, model_id: u64) {
+    let red = hash_of(&dir.join("art/red.png"));
+    let blue = hash_of(&dir.join("art/blue.png"));
+    write_lock(dir, &[(red, 11, "Approved"), (blue, 22, "Approved")]);
+    let model = hash_of(&dir.join("models/crate.rbxmx"));
+    let mut lock = std::fs::read_to_string(dir.join("rbxassets.lock.toml")).unwrap();
+    lock.push_str(&format!(
+        "\"{model}\" = {{ id = {model_id}, kind = \"model\", moderation = \"Approved\", source = \"lab\" }}\n"
+    ));
+    std::fs::write(dir.join("rbxassets.lock.toml"), lock).unwrap();
+}
+
+#[test]
+fn a_model_is_planned_generated_and_checked_like_the_other_kinds() {
+    let dir = project_with_a_model();
+    let doc = dry_run(dir.path(), &["--only", "models"], "");
+    let items = doc["plan"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{doc}");
+    assert_eq!(items[0]["kind"], "model");
+    assert_eq!(items[0]["action"], "upload");
+    assert_eq!(items[0]["names"]["display_name"], "Asset");
+    bin(dir.path()).arg("check").assert().code(2);
+
+    lock_everything(dir.path(), 33);
+    bin(dir.path()).arg("codegen").assert().success();
+    let module = std::fs::read_to_string(dir.path().join("src/Models.luau")).unwrap();
+    assert!(
+        module.contains("[\"crate\"] = \"rbxassetid://33\""),
+        "{module}"
+    );
+    bin(dir.path()).arg("check").assert().success();
+    let lock = std::fs::read_to_string(dir.path().join("rbxassets.lock.toml")).unwrap();
+    assert!(lock.contains("kind = \"model\""), "{lock}");
+}
+
+#[test]
+fn bleed_on_a_model_input_is_refused_like_on_audio() {
+    let dir = project_with_a_model();
+    let config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    let config = config.replace(
+        "kind = \"model\"\npath = \"models/*.rbxmx\"\n",
+        "kind = \"model\"\npath = \"models/*.rbxmx\"\nbleed = false\n",
+    );
+    std::fs::write(dir.path().join("rbxassets.toml"), config).unwrap();
+    let text = refusal(bin(dir.path()).args(["sync", "--dry-run"]));
+    assert!(
+        text.contains("`bleed` does not apply to model files"),
+        "{text}"
+    );
+}
+
+/// Studio loads a model by asset id only: a local run refuses a model with
+/// no cloud id, and keeps the cloud id of one uploaded before while the
+/// images get local copies.
+#[test]
+fn the_local_target_keeps_a_model_cloud_id_and_refuses_a_new_model() {
+    let dir = project_with_a_model();
+    let content = tempfile::tempdir().unwrap();
+    let content_dir = content.path().to_str().unwrap();
+    let text =
+        refusal(bin(dir.path()).args(["sync", "--target", "local", "--content-dir", content_dir]));
+    assert!(text.contains("blocked"), "{text}");
+    let doc = dry_run(dir.path(), &["--target", "local"], "");
+    let model = doc["plan"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["kind"] == "model")
+        .unwrap()
+        .clone();
+    assert_eq!(model["action"], "blocked", "{model}");
+    assert!(
+        model["why"]
+            .as_str()
+            .unwrap()
+            .contains("model files cannot be used from Studio's content folder"),
+        "{model}"
+    );
+
+    // Uploaded before: the local run goes through and the module keeps it.
+    let model_hash = hash_of(&dir.path().join("models/crate.rbxmx"));
+    std::fs::write(
+        dir.path().join("rbxassets.lock.toml"),
+        format!(
+            "version = 1\n\n[creators.owner]\n\"{model_hash}\" = {{ id = 33, kind = \"model\", \
+             moderation = \"Approved\", source = \"lab\" }}\n"
+        ),
+    )
+    .unwrap();
+    bin(dir.path())
+        .args(["sync", "--target", "local", "--content-dir", content_dir])
+        .assert()
+        .success();
+    let module = std::fs::read_to_string(dir.path().join("src/Models.luau")).unwrap();
+    assert!(module.contains("\"rbxassetid://33\""), "{module}");
+    let copied: usize = std::fs::read_dir(content.path())
+        .unwrap()
+        .map(|e| std::fs::read_dir(e.unwrap().path()).unwrap().count())
+        .sum();
+    assert_eq!(copied, 2, "only the two images are copied");
+}
+
+#[test]
+fn import_asphalt_records_a_model() {
+    let dir = project_with_a_model();
+    let model = hash_of(&dir.path().join("models/crate.rbxmx"));
+    std::fs::write(
+        dir.path().join("asphalt.toml"),
+        "[creator]\ntype = \"group\"\nid = 1234567890\n\n\
+         [inputs.models]\npath = \"models/*.rbxmx\"\noutput_path = \"src\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("asphalt.lock.toml"),
+        format!("version = 2\n\n[inputs.models]\n\"{model}\" = {{ asset_id = 88 }}\n"),
+    )
+    .unwrap();
+    bin(dir.path())
+        .args(["import", "asphalt"])
+        .assert()
+        .success();
+    let lock = std::fs::read_to_string(dir.path().join("rbxassets.lock.toml")).unwrap();
+    let line = lock.lines().find(|l| l.contains(&model)).unwrap();
+    assert!(
+        line.contains("id = 88") && line.contains("kind = \"model\"") && !line.contains("bleed"),
+        "{lock}"
+    );
+}

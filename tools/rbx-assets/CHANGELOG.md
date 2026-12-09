@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A `model` kind: `.rbxm`, `.rbxmx`, `.fbx`, `.gltf` and `.glb` files upload as `Model` assets (`model/x-rbxm` for both Roblox formats, `model/fbx`, `model/gltf+json`, `model/gltf-binary`), once per content, through the same plan, batches, moderation wait, lock, modules, `check`, `whois`, `rename` and `forget` as images and sounds. No preparation step, and `bleed` is refused on a model input as on audio. `init` writes a `[naming.model]` table; an existing configuration adds one before its first model input.
+- Before anything is sent, the plan blocks an `.rbxm` or `.rbxmx` that does not read or holds no instance, one whose first top-level instance is a `KeyframeSequence` or `CurveAnimation` (an animation, which this tool does not upload), and a glTF that refers to a buffer or image in another file.
+- `sync --target local` copies no model: Studio loads a model by asset id only. A model uploaded before keeps its cloud id in the module; one never uploaded is blocked, with a message saying so.
+- `import asphalt` records model entries. An `.rbxm` or `.rbxmx` entry is recorded only when its file is found and holds no animation, since asphalt uploads those as `Animation`.
 - `sync --only-from <file>` reads the `--only` selection from a file, one path per line (blank lines and `#` comments ignored, `-` for stdin), and adds to `--only`. A long selection overflows the Windows command line. A list with no path is refused rather than read as "everything".
 - A creator with id 0 (`group:0` or `user:0`) is refused when the plan is built, `--dry-run` included, with an error naming where it came from (`RBX_ASSETS_CREATOR`, `rbxplace.toml` or `[creator]`).
 

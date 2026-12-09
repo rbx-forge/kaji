@@ -14,6 +14,11 @@ publish = false
 anyhow.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 globset = "0.4"
+# Reading a Roblox model file before it is sent, to refuse an unreadable one
+# or an animation (MIT, the readers Rojo and asphalt use).
+rbx_binary = "3"
+rbx_dom_weak = "4"
+rbx_xml = "3"
 reqwest.workspace = true
 # Finding Studio's content folder for the local target (MPL-2.0). The lib
 # alone, without its `cli` feature.

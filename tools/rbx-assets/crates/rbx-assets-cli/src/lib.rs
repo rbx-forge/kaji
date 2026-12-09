@@ -24,7 +24,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 #[command(
     name = "rbx-assets",
     version,
-    about = "Upload a Roblox game's images and sounds once per content, in moderated batches",
+    about = "Upload a Roblox game's images, sounds and models once per content, in moderated batches",
     long_about = "Upload the files rbxassets.toml names to Roblox through Open Cloud, once per \
                   content, in batches whose moderation is awaited before the next one, and \
                   record each id in rbxassets.lock.toml. Every asset gets the same neutral \
