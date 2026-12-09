@@ -117,12 +117,11 @@ pub struct PlanCreator {
     pub kind: Option<String>,
 }
 
-/// The policy a run follows, printed in the plan header.
+/// The policy a run follows, printed in the plan header. The names are on
+/// each upload, since a naming policy may give each asset its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanPolicy {
     pub batching: BatchPolicy,
-    /// The names each kind is uploaded with.
-    pub names: BTreeMap<String, Names>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,6 +169,10 @@ pub struct PlanItem {
     /// The bytes that would be sent (prepared) for an upload or a copy, the
     /// source size otherwise.
     pub bytes: u64,
+    /// The display name and description an upload is sent with, from the
+    /// naming policy and this content. `None` for anything not uploaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub names: Option<Names>,
     #[serde(flatten)]
     pub action: Action,
 }
@@ -303,7 +306,6 @@ pub fn build(
 
     let mut found: Vec<Found> = Vec::new();
     let mut by_hash: BTreeMap<String, usize> = BTreeMap::new();
-    let mut kinds_used: BTreeSet<String> = BTreeSet::new();
 
     for input in &project.inputs {
         let kind = kinds.get(&input.kind)?;
@@ -335,7 +337,6 @@ pub fn build(
                 }
                 continue;
             }
-            kinds_used.insert(input.kind.clone());
             let extension = file.extension();
             let action = match kind.check(&extension, &bytes) {
                 Err(e) => Action::Blocked {
@@ -359,6 +360,7 @@ pub fn build(
                     privacy: input.privacy,
                     source: project.source_of(input, &file.rel),
                     bytes: bytes.len() as u64,
+                    names: None,
                     action,
                 },
                 extension,
@@ -383,9 +385,14 @@ pub fn build(
         }
     }
 
-    let items: Vec<PlanItem> = found.into_iter().map(|f| f.item).collect();
+    let mut items: Vec<PlanItem> = found.into_iter().map(|f| f.item).collect();
+    // Each upload's names, from its own content: what the plan prints is
+    // what is sent.
+    for item in items.iter_mut().filter(|i| i.is_upload()) {
+        item.names = Some(naming.names(&item.kind, &item.hash)?);
+    }
     let uploads: Vec<usize> = (0..items.len()).filter(|&i| items[i].is_upload()).collect();
-    let batches = batching.split(&items, &uploads);
+    let batches = batching.split(&options.policy, &items, &uploads);
 
     let orphans = if filter.is_everything() {
         let wanted: BTreeSet<&str> = items.iter().map(|i| i.hash.as_str()).collect();
@@ -403,18 +410,6 @@ pub fn build(
     } else {
         Vec::new()
     };
-
-    let mut names = BTreeMap::new();
-    for kind in &kinds_used {
-        // A local run uploads nothing, so a kind without names is no error.
-        match naming.names(kind, "") {
-            Ok(n) => {
-                names.insert(kind.clone(), n);
-            }
-            Err(e) if options.target == Target::Cloud => return Err(e),
-            Err(_) => {}
-        }
-    }
 
     let mut warnings = Vec::new();
     let audio = uploads
@@ -440,7 +435,6 @@ pub fn build(
         creator: options.creator.clone(),
         policy: PlanPolicy {
             batching: options.policy.clone(),
-            names,
         },
         items,
         batches,
@@ -606,18 +600,47 @@ pub(crate) mod tests {
     }
 
     fn plan(root: &Path, lock: &Lock, opts: &PlanOptions) -> Plan {
-        let batching = FixedBatches {
-            policy: opts.policy.clone(),
-        };
         build(
             &project(root, "art/**/*.png"),
             lock,
             &Kinds::builtin(),
             &naming(),
-            &batching,
+            &FixedBatches,
             opts,
         )
         .unwrap()
+    }
+
+    /// A naming policy that uses the content key.
+    struct ByHash;
+
+    impl Naming for ByHash {
+        fn names(&self, _kind: &str, hash: &str) -> Result<Names> {
+            Ok(Names::new(format!("Image {}", &hash[..8]), "Image"))
+        }
+    }
+
+    #[test]
+    fn each_upload_gets_the_names_of_its_own_content() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.png"), png()).unwrap();
+        let mut b = png();
+        b.extend_from_slice(b"another content");
+        std::fs::write(dir.path().join("art/b.png"), &b).unwrap();
+        let p = build(
+            &project(dir.path(), "art/*.png"),
+            &Lock::new(),
+            &Kinds::builtin(),
+            &ByHash,
+            &FixedBatches,
+            &options(10),
+        )
+        .unwrap();
+        for item in &p.items {
+            let names = item.names.as_ref().unwrap();
+            assert_eq!(names.display_name, format!("Image {}", &item.hash[..8]));
+        }
     }
 
     fn entry(id: u64, bleed: bool, state: Option<ModerationState>) -> Entry {

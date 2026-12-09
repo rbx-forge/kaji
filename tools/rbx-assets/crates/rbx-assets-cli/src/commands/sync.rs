@@ -49,7 +49,6 @@ fn build_plan(
 ) -> Result<Plan> {
     let project = loaded.project()?;
     let lock = lock_of(loaded)?;
-    let policy = loaded.policy(args.batch);
     let options = PlanOptions {
         target,
         creator: PlanCreator {
@@ -59,7 +58,7 @@ fn build_plan(
                 Target::Local => None,
             },
         },
-        policy: policy.clone(),
+        policy: loaded.policy(args.batch),
         only: args.only.clone(),
     };
     plan::build(
@@ -67,7 +66,7 @@ fn build_plan(
         &lock,
         &Kinds::builtin(),
         &loaded.naming()?,
-        &FixedBatches { policy },
+        &FixedBatches,
         &options,
     )
 }

@@ -255,7 +255,7 @@ impl Sync<'_> {
             let mut sends = FuturesUnordered::new();
             for &index in &batch {
                 let item = &plan.items[index];
-                let upload = self.upload_for(plan, item)?;
+                let upload = self.upload_for(item)?;
                 sends.push(async move { (item, self.engine.create(upload).await) });
             }
             while let Some((item, result)) = sends.next().await {
@@ -353,7 +353,7 @@ impl Sync<'_> {
         Ok(report)
     }
 
-    fn upload_for(&self, plan: &Plan, item: &PlanItem) -> Result<Upload> {
+    fn upload_for(&self, item: &PlanItem) -> Result<Upload> {
         let kind = self.kinds.get(&item.kind)?;
         let bytes = std::fs::read(self.root.join(item.path()))
             .with_context(|| format!("reading {}", item.path()))?;
@@ -375,7 +375,7 @@ impl Sync<'_> {
             .prepare(&extension, &bytes, &item.recipe)
             .with_context(|| format!("preparing {}", item.path()))?;
         // The names the plan printed, so the dry run is what is sent.
-        let names = match plan.policy.names.get(&item.kind) {
+        let names = match &item.names {
             Some(names) => names.clone(),
             None => self.naming.names(&item.kind, &item.hash)?,
         };
@@ -528,9 +528,7 @@ mod tests {
             lock,
             &Kinds::builtin(),
             &naming(),
-            &FixedBatches {
-                policy: opts.policy.clone(),
-            },
+            &FixedBatches,
             &opts,
         )
         .unwrap()
