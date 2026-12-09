@@ -7,9 +7,7 @@
 
 use anyhow::{bail, Context, Result};
 
-use super::{
-    check_extension_and_size, refuse_foreign_options, AssetKind, KindSpec, Prepared, Recipe,
-};
+use super::{check_extension, refuse_foreign_options, AssetKind, KindSpec, Prepared, Recipe};
 
 /// The largest side Roblox takes, in pixels.
 pub const MAX_SIDE: u32 = 8000;
@@ -46,7 +44,7 @@ impl AssetKind for Image {
     }
 
     fn check(&self, extension: &str, bytes: &[u8]) -> Result<()> {
-        check_extension_and_size(&SPEC, extension, bytes.len())?;
+        check_extension(&SPEC, extension)?;
         let (width, height) =
             rbx_core::image::dimensions(bytes).context("reading the image's size")?;
         if width > MAX_SIDE || height > MAX_SIDE {

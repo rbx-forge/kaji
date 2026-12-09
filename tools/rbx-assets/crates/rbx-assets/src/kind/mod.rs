@@ -32,7 +32,9 @@ pub struct KindSpec {
     pub extensions: &'static [(&'static str, &'static str)],
     /// Roblox's `assetType`.
     pub asset_type: &'static str,
-    /// The largest file Roblox takes for this kind, in bytes.
+    /// The largest file Roblox takes for this kind, in bytes. The plan
+    /// applies it to the prepared bytes of an upload; a local copy is not
+    /// sent to Roblox, so has no such limit.
     pub max_bytes: u64,
     /// Recipe options this kind accepts. An option set on an input of a kind
     /// that does not list it is refused.
@@ -110,7 +112,9 @@ pub trait AssetKind: Send + Sync {
     /// kind requires (images require `bleed` to be said).
     fn check_recipe(&self, recipe: &Recipe) -> Result<()>;
 
-    /// Refuse a file Roblox would refuse, before anything is sent.
+    /// Refuse a file this kind cannot take, whatever the target: its
+    /// extension, format or dimensions. The size limit is not checked here:
+    /// the plan applies [`KindSpec::max_bytes`] to what an upload sends.
     fn check(&self, extension: &str, bytes: &[u8]) -> Result<()>;
 
     /// The bytes to upload, from the source bytes and the recipe.
@@ -179,21 +183,14 @@ pub fn refuse_foreign_options(spec: &KindSpec, recipe: &Recipe) -> Result<()> {
     Ok(())
 }
 
-/// For any kind, built in or not: the extension and the size.
-pub fn check_extension_and_size(spec: &KindSpec, extension: &str, len: usize) -> Result<()> {
+/// For any kind, built in or not: the extension.
+pub fn check_extension(spec: &KindSpec, extension: &str) -> Result<()> {
     if spec.mime(extension).is_none() {
         let known: Vec<&str> = spec.extensions.iter().map(|(e, _)| *e).collect();
         bail!(
             "`.{extension}` is not a {} file this tool uploads ({})",
             spec.name,
             known.join(", ")
-        );
-    }
-    if len as u64 > spec.max_bytes {
-        bail!(
-            "{len} bytes is over the {} MB Roblox takes for {} files",
-            spec.max_bytes / 1_000_000,
-            spec.name
         );
     }
     Ok(())
@@ -234,8 +231,8 @@ mod tests {
             fn check_recipe(&self, recipe: &Recipe) -> Result<()> {
                 refuse_foreign_options(&SPEC, recipe)
             }
-            fn check(&self, extension: &str, bytes: &[u8]) -> Result<()> {
-                check_extension_and_size(&SPEC, extension, bytes.len())
+            fn check(&self, extension: &str, _: &[u8]) -> Result<()> {
+                check_extension(&SPEC, extension)
             }
             fn prepare(&self, _: &str, bytes: &[u8], _: &Recipe) -> Result<Prepared> {
                 Ok(Prepared {
@@ -249,7 +246,7 @@ mod tests {
         kinds.register(Box::new(Text));
         let text = kinds.get("text").unwrap();
         assert!(text.check("txt", b"hello").is_ok());
-        assert!(text.check("txt", b"far too long").is_err());
+        assert!(text.check("md", b"hello").is_err());
         assert!(text.check_recipe(&Recipe { bleed: Some(true) }).is_err());
     }
 }
