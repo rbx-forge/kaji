@@ -81,7 +81,11 @@ const FORMS: &[Form] = &[
         route: "/legacy-badges/v1/universes/{universeId}/badges",
         method: "post",
         deprecated_on_purpose: &[],
-        declined: &[],
+        declined: &[(
+            "idempotencyKey",
+            "a create is resent only after a 429 or a failed connect, when nothing landed, so a \
+             key would never be reused; a resend with one fails instead of returning the badge",
+        )],
     },
     Form {
         file: "crates/rbx-shop/src/api/badges.rs",
