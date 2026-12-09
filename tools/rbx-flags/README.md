@@ -128,13 +128,16 @@ To `%LOCALAPPDATA%\Roblox\ClientSettings\ClientAppSettings.json`, a JSON object 
 
 The file is shared by every project on the machine, and by anyone who edits it by hand. rbx-flags keeps the keys it did not write, keeps the file's key order, appends new keys at the end, and writes through a temp file renamed over the old one. A file that is not a JSON object is never written over: the run stops. A read-only file stops the run too; its attribute is never changed.
 
-rbx-flags keeps the file's layout when it writes it: a UTF-8 BOM, CRLF or LF line breaks, the indentation (spaces or tabs), and a final line break or none. Values are written in serde_json's spelling, so a number typed `1.0E2` comes back `100.0`. A key the file holds **more than once** is reported by `apply`, `check` and `show` (`duplicate_keys`); the last value is the one read, and a write keeps only that one.
+A known limit: when the flags file is a symbolic link, a write replaces the link with a regular file (the temp file is renamed over it); the file it pointed to is left as it was.
+
+rbx-flags keeps the file's layout when it writes it: a UTF-8 BOM, CRLF or LF line breaks, the indentation (spaces or tabs), and a final line break or none. A value rbx-flags does not change keeps its exact text, so an integer too large for 64 bits is not rounded and `1.0E2` stays `1.0E2`; a value it writes is spelled the usual way (`true`, `4`). A key the file holds **more than once** is reported by `apply`, `check` and `show` (`duplicate_keys`); the last value is the one read, and a write keeps only that one.
 
 ## Where the betas go
 
 To the registry, `HKCU\Software\Roblox\RobloxStudio`, value `BetaFeatureInformation`, a `REG_BINARY` that Qt's `QSettings` writes as `@Variant(` + a `QDataStream` (`Qt_4_0`) `QVariantMap` + `)`, in UTF-16LE. rbx-flags decodes it and **refuses to write unless encoding it again gives back the exact bytes Studio wrote**, so nothing it does not understand is lost. Changing a beta sets its `enabled` and stamps its `date` with the current UTC time, as Studio does; every other field and every other beta stays as it was.
 
-- **Studio running**: with a beta to change, the run is refused (or the betas skipped, with `studio_running = "skip-betas"`). That Studio writes the betas back when it exits is likely but was not measured; the refusal costs little. rbx-flags never stops a Studio.
+- **Studio running**: with a beta to change, the run is refused (or the betas skipped, with `studio_running = "skip-betas"`). That Studio writes the betas back when it exits is likely but was not measured; the refusal costs little. rbx-flags never stops a Studio. A Studio counts as running when `RobloxStudioBeta.exe`, its installer `RobloxStudioInstaller.exe` (which updates Studio, then starts it), or the exe the installer records for the current build is running, for any user. A process list Windows cannot walk to its end stops the run rather than reading as "not running".
+- **Read back**: after the write, rbx-flags reads the value again. When it differs (another writer at the same moment), the run says the value was written but reads back different, records the betas as written in the ledger, and names the `.reg` copy that puts back the value before.
 - **The cloud copy**: Studio also keeps a copy of the betas with your account online. rbx-flags writes the registry only; whether the online copy takes over at the next start was not measured.
 - **Roblox turns betas on by itself** at times. A beta `check` reports as changed may be Roblox's doing.
 
@@ -148,7 +151,7 @@ The flags file and the betas belong to your Windows user, a project file to one 
 
 The last `apply` wins. A Studio already open with other flags sees the new ones when it restarts.
 
-The ledger is saved just before the flags file with the write it is about to make, and again just after. A run killed in between leaves that note behind, and the next run looks at the flags file to tell whether the write landed: either way, every key keeps the right owner.
+The ledger is saved just before the flags file and just before the beta value, each time with the write about to be made, and again just after. A run killed in between leaves that note behind. The next run of any command, `check` and `show` included, looks at the flags file or the beta value to tell whether the write landed and saves the answer: either way, every key and beta keeps the right owner, and `reset` puts back whatever rbx-flags changed.
 
 ## Backups
 

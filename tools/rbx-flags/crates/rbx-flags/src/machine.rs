@@ -144,6 +144,9 @@ pub(crate) mod fake {
         pub writes: Cell<u32>,
         /// Makes the next beta write fail, as a denied registry write would.
         pub refuse_beta_write: Cell<bool>,
+        /// Makes the next beta write land something else, as another writer
+        /// at the same time would.
+        pub garble_beta_write: Cell<bool>,
     }
 
     impl FakeMachine {
@@ -157,6 +160,7 @@ pub(crate) mod fake {
                 betas: RefCell::new(None),
                 writes: Cell::new(0),
                 refuse_beta_write: Cell::new(false),
+                garble_beta_write: Cell::new(false),
             }
         }
     }
@@ -179,7 +183,11 @@ pub(crate) mod fake {
                 return Err(Error::System("access denied (a test)".into()));
             }
             self.writes.set(self.writes.get() + 1);
-            *self.betas.borrow_mut() = Some(raw.to_vec());
+            let mut raw = raw.to_vec();
+            if self.garble_beta_write.take() {
+                raw.push(0);
+            }
+            *self.betas.borrow_mut() = Some(raw);
             Ok(())
         }
     }
