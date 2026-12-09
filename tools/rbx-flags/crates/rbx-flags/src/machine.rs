@@ -142,6 +142,8 @@ pub(crate) mod fake {
         pub running: Cell<bool>,
         pub betas: RefCell<Option<Vec<u8>>>,
         pub writes: Cell<u32>,
+        /// Makes the next beta write fail, as a denied registry write would.
+        pub refuse_beta_write: Cell<bool>,
     }
 
     impl FakeMachine {
@@ -154,6 +156,7 @@ pub(crate) mod fake {
                 running: Cell::new(false),
                 betas: RefCell::new(None),
                 writes: Cell::new(0),
+                refuse_beta_write: Cell::new(false),
             }
         }
     }
@@ -172,6 +175,9 @@ pub(crate) mod fake {
             Ok(self.betas.borrow().clone())
         }
         fn write_betas(&self, raw: &[u8]) -> Result<(), Error> {
+            if self.refuse_beta_write.take() {
+                return Err(Error::System("access denied (a test)".into()));
+            }
             self.writes.set(self.writes.get() + 1);
             *self.betas.borrow_mut() = Some(raw.to_vec());
             Ok(())

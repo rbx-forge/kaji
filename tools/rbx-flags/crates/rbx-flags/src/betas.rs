@@ -213,4 +213,20 @@ mod tests {
         let bytes = qvariant::tests::map(&[("other", qvariant::tests::boolean(true))]);
         assert!(Betas::from_registry(&wrap_registry(&bytes)).is_err());
     }
+
+    #[test]
+    fn a_beta_flipped_in_a_value_studio_wrote_changes_that_beta_alone() {
+        let real = Betas::from_registry(qvariant::tests::STUDIO_WRITTEN).unwrap();
+        assert_eq!(real.list().len(), 30);
+        let mut changed = real.clone();
+        assert!(changed
+            .set_enabled("CreateAssetAsync", true, "2026-12-09T10:00:00Z")
+            .unwrap());
+        let again = Betas::from_registry(&changed.to_registry()).unwrap();
+        assert_eq!(again.enabled("CreateAssetAsync"), Some(true));
+        assert_eq!(
+            betas_bytes_without("CreateAssetAsync", &real),
+            betas_bytes_without("CreateAssetAsync", &again)
+        );
+    }
 }

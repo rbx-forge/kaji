@@ -17,9 +17,47 @@ use crate::Error;
 /// The keys of a `ClientAppSettings.json`, in the file's order.
 pub type Settings = Map<String, Json>;
 
-/// Reads a `ClientAppSettings.json`. A missing file is an empty one. A file
-/// that is not a JSON object is an error, and is never written over.
-pub fn read_settings(path: &Path) -> Result<Option<Settings>, Error> {
+/// A `ClientAppSettings.json` as read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SettingsFile {
+    pub keys: Settings,
+    pub layout: Layout,
+    /// Keys the file holds more than once, in file order. Like Studio's JSON
+    /// reader is expected to (not measured), the last value is the one kept,
+    /// and a write leaves only that one.
+    pub duplicates: Vec<String>,
+}
+
+/// How a flags file is laid out, kept when rbx-flags writes it back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layout {
+    /// Starts with a UTF-8 byte order mark.
+    pub bom: bool,
+    /// `"\r\n"` or `"\n"`.
+    pub newline: &'static str,
+    /// One level of indentation: spaces or a tab.
+    pub indent: String,
+    /// Ends with a line break.
+    pub final_newline: bool,
+}
+
+impl Default for Layout {
+    /// The layout of a file rbx-flags creates.
+    fn default() -> Self {
+        Self {
+            bom: false,
+            newline: "\n",
+            indent: "  ".into(),
+            final_newline: true,
+        }
+    }
+}
+
+const BOM: &[u8] = b"\xEF\xBB\xBF";
+
+/// Reads a `ClientAppSettings.json`. A missing file is `None`. A file that is
+/// not a JSON object is an error, and is never written over.
+pub fn read_settings(path: &Path) -> Result<Option<SettingsFile>, Error> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -31,23 +69,103 @@ pub fn read_settings(path: &Path) -> Result<Option<Settings>, Error> {
 }
 
 /// Parses the bytes of a `ClientAppSettings.json`, a UTF-8 BOM accepted.
-pub fn parse_settings(bytes: &[u8]) -> Result<Settings, String> {
-    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    match serde_json::from_slice::<Json>(bytes) {
-        Ok(Json::Object(map)) => Ok(map),
-        Ok(_) => Err("it is not a JSON object, so rbx-flags leaves it alone".into()),
-        Err(e) => Err(format!(
-            "it is not valid JSON ({e}), so rbx-flags leaves it alone"
-        )),
+pub fn parse_settings(bytes: &[u8]) -> Result<SettingsFile, String> {
+    let (bom, body) = match bytes.strip_prefix(BOM) {
+        Some(rest) => (true, rest),
+        None => (false, bytes),
+    };
+    match serde_json::from_slice::<Json>(body) {
+        Ok(Json::Object(_)) => {}
+        Ok(_) => return Err("it is not a JSON object, so rbx-flags leaves it alone".into()),
+        Err(e) => {
+            return Err(format!(
+                "it is not valid JSON ({e}), so rbx-flags leaves it alone"
+            ))
+        }
+    }
+    // Read again entry by entry: a JSON map keeps one value per key, and the
+    // keys found twice have to be reported.
+    let Entries(entries) = serde_json::from_slice(body).map_err(|e| e.to_string())?;
+    let mut keys = Settings::new();
+    let mut duplicates = Vec::new();
+    for (key, value) in entries {
+        if keys.insert(key.clone(), value).is_some() && !duplicates.contains(&key) {
+            duplicates.push(key);
+        }
+    }
+    let text = String::from_utf8_lossy(body);
+    let indent = text
+        .lines()
+        .skip(1)
+        .find_map(|line| {
+            let rest = line.trim_start_matches([' ', '\t']);
+            let width = line.len() - rest.len();
+            (width > 0 && !rest.is_empty()).then(|| line[..width].to_string())
+        })
+        .unwrap_or_else(|| Layout::default().indent);
+    Ok(SettingsFile {
+        keys,
+        layout: Layout {
+            bom,
+            newline: if text.contains("\r\n") { "\r\n" } else { "\n" },
+            indent,
+            final_newline: text.ends_with('\n'),
+        },
+        duplicates,
+    })
+}
+
+/// A JSON object's entries in file order, duplicates included.
+struct Entries(Vec<(String, Json)>);
+
+impl<'de> serde::Deserialize<'de> for Entries {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit;
+        impl<'de> serde::de::Visitor<'de> for Visit {
+            type Value = Entries;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON object")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Entries, A::Error> {
+                let mut entries = Vec::new();
+                while let Some(entry) = map.next_entry::<String, Json>()? {
+                    entries.push(entry);
+                }
+                Ok(Entries(entries))
+            }
+        }
+        deserializer.deserialize_map(Visit)
     }
 }
 
-/// The text written for `settings`: pretty-printed, keys in their order, a
-/// trailing newline.
-pub fn render_settings(settings: &Settings) -> String {
-    let mut text = serde_json::to_string_pretty(settings).expect("a JSON map always serializes");
-    text.push('\n');
-    text
+/// The bytes written for `settings`: pretty-printed in the file's layout,
+/// keys in their order. Values are written in serde_json's spelling (a
+/// number written `1.0E2` by hand comes back `100.0`).
+pub fn render_settings(settings: &Settings, layout: &Layout) -> Vec<u8> {
+    use serde::Serialize as _;
+    let mut pretty = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(layout.indent.as_bytes());
+    let mut serializer = serde_json::Serializer::with_formatter(&mut pretty, formatter);
+    settings
+        .serialize(&mut serializer)
+        .expect("a JSON map always serializes");
+    let mut text = String::from_utf8(pretty).expect("serde_json writes UTF-8");
+    if layout.final_newline {
+        text.push('\n');
+    }
+    // A JSON string never holds a raw line break, so every one is layout.
+    if layout.newline != "\n" {
+        text = text.replace('\n', layout.newline);
+    }
+    let mut out = Vec::with_capacity(text.len() + BOM.len());
+    if layout.bom {
+        out.extend_from_slice(BOM);
+    }
+    out.extend_from_slice(text.as_bytes());
+    out
 }
 
 /// Refuses a read-only file before anything is written.
@@ -141,7 +259,43 @@ mod tests {
         assert!(read_settings(&path).unwrap().is_none());
         fs::write(&path, b"\xEF\xBB\xBF{\"FFlagA\": true}").unwrap();
         let settings = read_settings(&path).unwrap().unwrap();
-        assert_eq!(settings["FFlagA"], Json::Bool(true));
+        assert_eq!(settings.keys["FFlagA"], Json::Bool(true));
+    }
+
+    #[test]
+    fn a_write_keeps_the_layout_it_found() {
+        let text = "\u{FEFF}{\r\n\t\"FFlagA\": true,\r\n\t\"FIntB\": 2\r\n}";
+        let mut file = parse_settings(text.as_bytes()).unwrap();
+        assert!(file.layout.bom);
+        assert_eq!(
+            (file.layout.newline, file.layout.indent.as_str()),
+            ("\r\n", "\t")
+        );
+        assert!(!file.layout.final_newline);
+        file.keys.insert("FFlagC".into(), Json::Bool(false));
+        let written = String::from_utf8(render_settings(&file.keys, &file.layout)).unwrap();
+        assert_eq!(
+            written,
+            "\u{FEFF}{\r\n\t\"FFlagA\": true,\r\n\t\"FIntB\": 2,\r\n\t\"FFlagC\": false\r\n}"
+        );
+
+        let four = parse_settings(b"{\n    \"A\": 1\n}\n").unwrap();
+        assert_eq!(four.layout.indent, "    ");
+        assert_eq!(
+            render_settings(&four.keys, &four.layout),
+            b"{\n    \"A\": 1\n}\n"
+        );
+    }
+
+    #[test]
+    fn a_key_found_twice_is_reported_and_its_last_value_kept() {
+        let file =
+            parse_settings(br#"{"FFlagA": true, "FIntB": 1, "FFlagA": false, "FFlagA": true}"#)
+                .unwrap();
+        assert_eq!(file.duplicates, ["FFlagA"]);
+        assert_eq!(file.keys.len(), 2);
+        assert_eq!(file.keys["FFlagA"], Json::Bool(true));
+        assert!(parse_settings(b"{}").unwrap().duplicates.is_empty());
     }
 
     #[test]
@@ -157,10 +311,10 @@ mod tests {
     #[test]
     fn key_order_is_kept_through_a_read_and_a_write() {
         let text = "{\"Zed\": 1, \"Alpha\": \"x\", \"Mid\": true}";
-        let settings = parse_settings(text.as_bytes()).unwrap();
+        let settings = parse_settings(text.as_bytes()).unwrap().keys;
         let keys: Vec<&String> = settings.keys().collect();
         assert_eq!(keys, ["Zed", "Alpha", "Mid"]);
-        let rendered = render_settings(&settings);
+        let rendered = String::from_utf8(render_settings(&settings, &Layout::default())).unwrap();
         assert!(rendered.find("Zed").unwrap() < rendered.find("Alpha").unwrap());
         assert!(rendered.ends_with("}\n"));
     }

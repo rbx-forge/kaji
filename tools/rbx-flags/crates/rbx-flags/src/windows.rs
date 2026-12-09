@@ -9,7 +9,9 @@
 
 use std::path::PathBuf;
 
-use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE, TRUE};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE, TRUE,
+};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -69,7 +71,7 @@ impl Machine for WindowsMachine {
     }
 
     fn studio_running(&self) -> Result<bool, Error> {
-        process_running(STUDIO_EXE)
+        process_running(STUDIO_PROCESSES)
     }
 
     fn read_betas(&self) -> Result<Option<Vec<u8>>, Error> {
@@ -119,17 +121,20 @@ impl Drop for Handle {
     }
 }
 
-/// Whether a process with this executable name runs, with threads (a process
-/// with none has exited and waits for its last handle to close).
-fn process_running(exe: &str) -> Result<bool, Error> {
+/// The processes that mean a Studio runs or is about to: Studio itself, and
+/// its launcher, which may start one (or update it) any moment.
+const STUDIO_PROCESSES: &[&str] = &[STUDIO_EXE, "RobloxStudioLauncherBeta.exe"];
+
+/// Whether a process with one of these executable names runs, with threads (a
+/// process with none has exited and waits for its last handle to close). A
+/// process list Windows could not walk to its end is an error: "no Studio
+/// found" must mean none runs, never that the list was cut short.
+fn process_running(names: &[&str]) -> Result<bool, Error> {
     // SAFETY: plain values in, a handle or INVALID_HANDLE_VALUE out; it reads
     // no memory of ours.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if snapshot == INVALID_HANDLE_VALUE {
-        return Err(Error::System(format!(
-            "could not list running processes: {}",
-            std::io::Error::last_os_error()
-        )));
+        return Err(listing_failed(std::io::Error::last_os_error()));
     }
     let snapshot = Handle(snapshot);
     let mut entry = PROCESSENTRY32W {
@@ -155,11 +160,49 @@ fn process_running(exe: &str) -> Result<bool, Error> {
             .position(|&c| c == 0)
             .unwrap_or(entry.szExeFile.len());
         let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
-        if name.eq_ignore_ascii_case(exe) && entry.cntThreads > 0 {
+        if entry.cntThreads > 0 && names.iter().any(|n| name.eq_ignore_ascii_case(n)) {
             return Ok(true);
         }
         // SAFETY: as for Process32FirstW above.
         more = unsafe { Process32NextW(snapshot.0, &mut entry) } == TRUE;
     }
+    enumeration_end(std::io::Error::last_os_error())?;
     Ok(false)
+}
+
+/// Process32FirstW and Process32NextW answer FALSE both at the end of the list
+/// and on a failure; only ERROR_NO_MORE_FILES is the end.
+fn enumeration_end(last: std::io::Error) -> Result<(), Error> {
+    if last.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
+        Ok(())
+    } else {
+        Err(listing_failed(last))
+    }
+}
+
+fn listing_failed(error: std::io::Error) -> Error {
+    Error::System(format!(
+        "could not list the running processes, so whether Studio runs is unknown: {error}"
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_end_of_the_list_ends_an_enumeration_cleanly() {
+        let end = std::io::Error::from_raw_os_error(ERROR_NO_MORE_FILES as i32);
+        assert!(enumeration_end(end).is_ok());
+        // ERROR_ACCESS_DENIED, ERROR_BAD_LENGTH: a cut-short list, not "no Studio".
+        for code in [5, 24] {
+            assert!(enumeration_end(std::io::Error::from_raw_os_error(code)).is_err());
+        }
+    }
+
+    #[test]
+    fn the_process_list_can_be_walked_here() {
+        // Reads the process list only; whatever runs, the walk must end cleanly.
+        assert!(process_running(&["no-such-process-rbx-flags.exe"]).is_ok_and(|r| !r));
+    }
 }

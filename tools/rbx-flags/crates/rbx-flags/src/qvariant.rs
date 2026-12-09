@@ -12,8 +12,11 @@
 //!   "is null" byte (that byte appeared in `Qt_4_2`);
 //! - a `QString` is its length in bytes as a `u32` (`0xFFFFFFFF` for a null
 //!   string), then UTF-16BE;
-//! - a `QVariantMap` is its count, then key and value pairs, from the
-//!   greatest key down (Qt streams a `QMap` backwards).
+//! - a `QVariantMap` is its count, then key and value pairs. Studio is built
+//!   on Qt 5, whose `QMap` streams from the greatest key down; Qt 6 streams
+//!   from the smallest up. Decoding and encoding keep the streamed order
+//!   whatever it is, and [`set`] places a new key by the order the map
+//!   already has.
 //!
 //! Only the types a settings value uses are read. Every writer of this crate
 //! first checks that decoding then encoding the value gives back the exact
@@ -361,15 +364,26 @@ pub fn get_mut<'a>(entries: &'a mut [(String, QVariant)], key: &str) -> Option<&
 }
 
 /// Sets `key` in a map's entries. A key already there keeps its place; a new
-/// one goes where Qt would stream it, before the first smaller key.
+/// one goes where Qt would stream it. Qt 5 (Studio's) streams the greatest
+/// key first; a map whose keys already stream smallest first (Qt 6) gets the
+/// new key in that order instead.
 pub fn set(entries: &mut Vec<(String, QVariant)>, key: &str, value: QVariant) {
     if let Some(slot) = get_mut(entries, key) {
         *slot = value;
         return;
     }
+    let ascending = entries.len() >= 2
+        && entries
+            .windows(2)
+            .all(|pair| qt_cmp(&pair[0].0, &pair[1].0) == Ordering::Less);
+    let goes_before = if ascending {
+        Ordering::Greater
+    } else {
+        Ordering::Less
+    };
     let at = entries
         .iter()
-        .position(|(k, _)| qt_cmp(k, key) == Ordering::Less)
+        .position(|(k, _)| qt_cmp(k, key) == goes_before)
         .unwrap_or(entries.len());
     entries.insert(at, (key.to_string(), value));
 }
@@ -542,5 +556,44 @@ pub(crate) mod tests {
             ]
         );
         assert_eq!(get(&entries, "MVAlphaMode"), Some(&QVariant::Bool(true)));
+    }
+
+    #[test]
+    fn a_map_streamed_smallest_first_keeps_that_order() {
+        let mut entries = vec![
+            ("Alpha".to_string(), QVariant::Bool(false)),
+            ("Mid".to_string(), QVariant::Bool(false)),
+            ("Zed".to_string(), QVariant::Bool(false)),
+        ];
+        set(&mut entries, "Beta", QVariant::Bool(true));
+        let keys: Vec<&str> = entries.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, ["Alpha", "Beta", "Mid", "Zed"]);
+    }
+
+    /// `BetaFeatureInformation` as a real Studio (Qt 5) wrote it in the
+    /// registry, 8 332 bytes. Captured read-only from a developer machine
+    /// and kept byte for byte, never passed through this codec; only the 30
+    /// `date` strings were overwritten in place with
+    /// `2026-01-01T00:00:00Z`, the same length. It holds beta ids and map
+    /// keys, nothing about the account.
+    pub const STUDIO_WRITTEN: &[u8] = include_bytes!("testdata/beta-feature-information.bin");
+
+    #[test]
+    fn a_value_studio_wrote_reads_and_writes_back_byte_for_byte() {
+        let variant = decode_registry(STUDIO_WRITTEN).unwrap();
+        assert_eq!(encode_registry(&variant), STUDIO_WRITTEN);
+        // Qt 5 order: every map streams its greatest key first.
+        fn descending(variant: &QVariant) -> bool {
+            match variant {
+                QVariant::Map(entries) => {
+                    entries
+                        .windows(2)
+                        .all(|p| qt_cmp(&p[0].0, &p[1].0) == Ordering::Greater)
+                        && entries.iter().all(|(_, v)| descending(v))
+                }
+                _ => true,
+            }
+        }
+        assert!(descending(&variant));
     }
 }

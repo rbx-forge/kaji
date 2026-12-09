@@ -16,7 +16,7 @@ use crate::betas::Betas;
 use crate::config::{Beta, Flag, Foreign, Legacy, Project, StudioRunning};
 use crate::files::{self, Settings};
 use crate::flag::{same_json, FlagValue};
-use crate::ledger::{json_to_toml, toml_to_json, Ledger, OwnedBeta, OwnedFlag};
+use crate::ledger::{self, json_to_toml, toml_to_json, Ledger, OwnedBeta, OwnedFlag, Pending};
 use crate::machine::{self, Machine, Paths, BETA_VALUE, STUDIO_KEY};
 use crate::time::Utc;
 use crate::Error;
@@ -43,9 +43,16 @@ pub struct Snapshot {
     /// The flags file's bytes, `None` when it does not exist.
     pub settings_bytes: Option<Vec<u8>>,
     pub settings: Settings,
+    /// How the flags file is laid out, kept when it is written.
+    pub settings_layout: files::Layout,
+    /// Keys the flags file holds more than once.
+    pub duplicate_keys: Vec<String>,
     pub legacy_files: Vec<PathBuf>,
     pub betas: BetasRead,
+    /// The ledger, a write the last run did not finish settled.
     pub ledger: Ledger,
+    /// The ledger on disk still holds an unfinished write: save it settled.
+    pub ledger_unsettled: bool,
     pub studio_running: bool,
 }
 
@@ -57,12 +64,14 @@ impl Snapshot {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => return Err(Error::io(&paths.settings_file, e)),
         };
-        let settings = match &settings_bytes {
-            None => Settings::new(),
+        let file = match &settings_bytes {
+            None => files::SettingsFile::default(),
             Some(bytes) => files::parse_settings(bytes).map_err(|why| {
                 Error::Settings(format!("{}: {why}", paths.settings_file.display()))
             })?,
         };
+        let mut ledger = Ledger::load(&paths.ledger())?;
+        let ledger_unsettled = ledger.settle(settings_bytes.as_deref());
         let betas = match machine.read_betas()? {
             None => BetasRead::Absent,
             Some(raw) => match Betas::from_registry(&raw) {
@@ -72,10 +81,13 @@ impl Snapshot {
         };
         Ok(Self {
             legacy_files: machine::legacy_files(&paths.versions_dir),
-            ledger: Ledger::load(&paths.ledger())?,
+            ledger,
+            ledger_unsettled,
             studio_running: machine.studio_running()?,
             settings_bytes,
-            settings,
+            settings: file.keys,
+            settings_layout: file.layout,
+            duplicate_keys: file.duplicates,
             betas,
             paths,
         })
@@ -169,29 +181,13 @@ pub struct LegacyRow {
     pub action: Legacy,
 }
 
+/// Why a run is refused or a change skipped. [`Error`] has the same cases,
+/// `Error::from(why)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Why {
     StudioRunning,
     ChangedByHand,
-}
-
-impl Why {
-    pub fn message(self) -> &'static str {
-        match self {
-            Why::StudioRunning => {
-                "Roblox Studio is running and a beta feature has to change. Studio may write \
-                 the betas back when it exits (not measured, so rbx-flags does not risk it): \
-                 close every Studio, or set `studio_running = \"skip-betas\"` (or pass \
-                 `--studio-running skip-betas`) to write the flags alone. Nothing was written."
-            }
-            Why::ChangedByHand => {
-                "a flag or a beta rbx-flags wrote was changed by hand since. It was left as it \
-                 is: change the project file to match, or pass --force to overwrite it. \
-                 Nothing was written."
-            }
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -204,6 +200,9 @@ pub struct Skipped {
 struct Writes {
     /// The flags file: its bytes as read, then the new ones.
     settings: Option<(Option<Vec<u8>>, Vec<u8>)>,
+    /// The ledger saved just before the flags file: the ownership before,
+    /// and what it becomes once the file is written.
+    ledger_intent: Option<Ledger>,
     /// The ledger once the flags are written.
     ledger_after_flags: Option<Ledger>,
     legacy_remove: Vec<PathBuf>,
@@ -221,7 +220,12 @@ pub struct Plan {
     /// The apps that read it, as measured.
     pub read_by: &'static [&'static str],
     pub studio_running: bool,
+    /// Legacy files, which never count as drift under `legacy = "report"`:
+    /// Studio reads the flags file instead whenever it exists (measured).
     pub legacy_files: Vec<LegacyRow>,
+    /// Keys the flags file holds more than once: a write keeps the last
+    /// value only.
+    pub duplicate_keys: Vec<String>,
     pub flags: Vec<FlagRow>,
     pub betas: Vec<BetaRow>,
     pub skipped: Vec<Skipped>,
@@ -236,7 +240,7 @@ pub struct Plan {
 impl Plan {
     /// Whether the machine differs from what the project wants.
     pub fn drift(&self) -> bool {
-        !self.legacy_files.is_empty()
+        self.legacy_files.iter().any(|r| r.action == Legacy::Remove)
             || self.flags.iter().any(|r| r.action.is_drift())
             || self.betas.iter().any(|r| r.action.is_drift())
     }
@@ -461,14 +465,18 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
     flags.sort_by(|a, b| a.name.cmp(&b.name));
 
     let mut writes = Writes::default();
-    if next != *current {
-        writes.settings = Some((
-            snap.settings_bytes.clone(),
-            files::render_settings(&next).into_bytes(),
-        ));
-    }
     let mut ledger_after_flags = snap.ledger.clone();
     ledger_after_flags.flags = ledger.flags.clone();
+    if next != *current {
+        let new = files::render_settings(&next, &snap.settings_layout);
+        let mut intent = snap.ledger.clone();
+        intent.pending = Some(Pending {
+            file: ledger::digest(&new),
+            flags: ledger.flags.clone(),
+        });
+        writes.ledger_intent = Some(intent);
+        writes.settings = Some((snap.settings_bytes.clone(), new));
+    }
 
     // The betas.
     let mut betas = Vec::new();
@@ -600,10 +608,11 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
         }
     }
 
-    if ledger_after_flags != snap.ledger {
+    // After a flags write the intent on disk is cleared, changed or not.
+    if ledger_after_flags != snap.ledger || writes.settings.is_some() {
         writes.ledger_after_flags = Some(ledger_after_flags);
     }
-    if ledger != snap.ledger {
+    if ledger != snap.ledger || snap.ledger_unsettled {
         writes.ledger = Some(ledger);
     }
     writes.betas = beta_write;
@@ -615,6 +624,7 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
         read_by: READ_BY,
         studio_running: snap.studio_running,
         legacy_files,
+        duplicate_keys: snap.duplicate_keys.clone(),
         flags,
         betas,
         skipped,
@@ -625,7 +635,7 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
 }
 
 /// What a run wrote.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Done {
     pub wrote_flags: bool,
     pub wrote_betas: bool,
@@ -635,21 +645,53 @@ pub struct Done {
     pub backups: Vec<PathBuf>,
 }
 
-/// Writes what `plan` says, in this order: the flags file, the legacy files,
-/// the betas, saving the ledger after the flags and at the end. A refused
-/// plan writes nothing. A file or a value that changed since the plan was
-/// made stops the run before it is written over.
-pub fn execute(plan: &Plan, machine: &dyn Machine, now: Utc) -> Result<Done, Error> {
+impl Done {
+    /// Whether anything on the machine changed.
+    pub fn wrote_anything(&self) -> bool {
+        self.wrote_flags || self.wrote_betas || !self.removed_legacy.is_empty()
+    }
+}
+
+/// A run that stopped on `error`, after writing what `done` says: the flags
+/// may be written and the betas not, and `done.backups` lists the copies
+/// kept so far.
+#[derive(Debug, thiserror::Error)]
+#[error("{error}")]
+pub struct Stopped {
+    pub done: Done,
+    pub error: Error,
+}
+
+impl From<Stopped> for Error {
+    /// Drops what was written: for callers that only need the reason.
+    fn from(stopped: Stopped) -> Self {
+        stopped.error
+    }
+}
+
+/// Writes what `plan` says, in this order: the flags file (the ledger
+/// recording the write before it, and settled after it), the legacy files,
+/// the betas, then the ledger. A refused plan writes nothing. A file or a
+/// value that changed since the plan was made stops the run before it is
+/// written over. A run that stops part way says what it already wrote.
+pub fn execute(plan: &Plan, machine: &dyn Machine, now: Utc) -> Result<Done, Stopped> {
+    let mut done = Done::default();
+    match write_plan(plan, machine, now, &mut done) {
+        Ok(()) => Ok(done),
+        Err(error) => Err(Stopped { done, error }),
+    }
+}
+
+fn write_plan(plan: &Plan, machine: &dyn Machine, now: Utc, done: &mut Done) -> Result<(), Error> {
     if let Some(why) = plan.refused {
-        return Err(Error::Refused(why.message().to_string()));
+        return Err(why.into());
     }
     let w = &plan.writes;
     if w.betas.is_some() && machine.studio_running()? {
-        return Err(Error::Refused(Why::StudioRunning.message().to_string()));
+        return Err(Error::StudioRunning);
     }
     let paths = machine.paths();
     let stamp = now.stamp();
-    let mut done = Done::default();
 
     if let Some((old, new)) = &w.settings {
         let file = &paths.settings_file;
@@ -659,16 +701,16 @@ pub fn execute(plan: &Plan, machine: &dyn Machine, now: Utc) -> Result<Done, Err
             Err(e) => return Err(Error::io(file, e)),
         };
         if found != *old {
-            return Err(Error::Settings(format!(
-                "{} changed while rbx-flags was working: nothing was written, run it again",
-                file.display()
-            )));
+            return Err(Error::ChangedMeanwhile(file.display().to_string()));
         }
         files::ensure_writable(file)?;
         if let Some(old) = old {
             let backup =
                 files::back_up(&paths.backups(), "ClientAppSettings", "json", &stamp, old)?;
             done.backups.push(backup);
+        }
+        if let Some(intent) = &w.ledger_intent {
+            intent.save(&paths.ledger())?;
         }
         files::replace(file, new)?;
         done.wrote_flags = true;
@@ -693,19 +735,12 @@ pub fn execute(plan: &Plan, machine: &dyn Machine, now: Utc) -> Result<Done, Err
 
     if let Some((old, new)) = &w.betas {
         if machine.studio_running()? {
-            return Err(Error::Refused(format!(
-                "{} The flags were written; the betas were not.",
-                Why::StudioRunning
-                    .message()
-                    .trim_end_matches(" Nothing was written.")
-            )));
+            return Err(Error::StudioRunning);
         }
         if machine.read_betas()?.as_deref() != Some(old.as_slice()) {
-            return Err(Error::Betas(
-                "the value changed while rbx-flags was working: the betas were not written, run \
-                 it again"
-                    .into(),
-            ));
+            return Err(Error::ChangedMeanwhile(format!(
+                "HKCU\\{STUDIO_KEY}\\{BETA_VALUE}"
+            )));
         }
         let backup = files::back_up(
             &paths.backups(),
@@ -728,7 +763,7 @@ pub fn execute(plan: &Plan, machine: &dyn Machine, now: Utc) -> Result<Done, Err
     if let Some(ledger) = &w.ledger {
         ledger.save(&paths.ledger())?;
     }
-    Ok(done)
+    Ok(())
 }
 
 #[cfg(test)]

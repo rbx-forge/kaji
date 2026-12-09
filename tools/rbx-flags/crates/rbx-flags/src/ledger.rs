@@ -47,6 +47,32 @@ pub struct Ledger {
     pub flags: BTreeMap<String, OwnedFlag>,
     #[serde(default)]
     pub betas: BTreeMap<String, OwnedBeta>,
+    /// Set just before the flags file is written, cleared just after: what
+    /// `flags` becomes once the write lands. A run cut off in between leaves
+    /// it, and the next read settles it by looking at the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending: Option<Pending>,
+}
+
+/// A flags file write under way.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pending {
+    /// [`digest`] of the flags file as the write leaves it.
+    pub file: String,
+    /// The flags rbx-flags owns once that file is written.
+    pub flags: BTreeMap<String, OwnedFlag>,
+}
+
+/// A fingerprint of a file's bytes (64-bit FNV-1a, in hex): enough to tell
+/// whether the flags file is the one rbx-flags was writing.
+pub fn digest(bytes: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{hash:016x}")
 }
 
 const HEADER: &str = "\
@@ -76,7 +102,21 @@ impl Ledger {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.flags.is_empty() && self.betas.is_empty()
+        self.flags.is_empty() && self.betas.is_empty() && self.pending.is_none()
+    }
+
+    /// Settles a write the last run did not finish: when the flags file is
+    /// the one it was writing, the write landed and its ownership holds;
+    /// otherwise it never landed and the ownership before holds. Returns
+    /// whether there was one to settle, so the settled ledger gets saved.
+    pub fn settle(&mut self, settings_file: Option<&[u8]>) -> bool {
+        let Some(pending) = self.pending.take() else {
+            return false;
+        };
+        if settings_file.map(digest).as_deref() == Some(pending.file.as_str()) {
+            self.flags = pending.flags;
+        }
+        true
     }
 }
 
@@ -111,6 +151,49 @@ pub fn toml_to_json(value: &toml::Value) -> Json {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn owning(name: &str, value: bool) -> BTreeMap<String, OwnedFlag> {
+        BTreeMap::from([(
+            name.to_string(),
+            OwnedFlag {
+                value: toml::Value::Boolean(value),
+                before: None,
+            },
+        )])
+    }
+
+    #[test]
+    fn a_write_cut_off_is_settled_by_the_file_it_left() {
+        let before = owning("FFlagOld", true);
+        let after = owning("FFlagNew", true);
+        let written = br#"{"FFlagNew": true}"#;
+        let ledger = Ledger {
+            flags: before.clone(),
+            betas: BTreeMap::new(),
+            pending: Some(Pending {
+                file: digest(written),
+                flags: after.clone(),
+            }),
+        };
+        // Saved and read back, as a crash would leave it.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.toml");
+        ledger.save(&path).unwrap();
+        let ledger = Ledger::load(&path).unwrap();
+
+        let mut landed = ledger.clone();
+        assert!(landed.settle(Some(written)));
+        assert_eq!((landed.flags, landed.pending), (after, None));
+
+        let mut not_landed = ledger.clone();
+        assert!(not_landed.settle(Some(br#"{"FFlagOld": true}"#)));
+        assert_eq!(not_landed.flags, before);
+        let mut no_file = ledger;
+        assert!(no_file.settle(None));
+        assert_eq!(no_file.flags, before);
+
+        assert!(!Ledger::default().settle(None));
+    }
 
     #[test]
     fn a_ledger_round_trips_through_its_file() {
