@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `api::assets::AssetsClient`, a typed client for the Open Cloud Assets API: `create` (multipart, through the create retry policy, so a 5xx is never resent and an unconfirmed create says so), `operation`, `get` and `rename` (display name and description). With `Creator`, `AssetPrivacy`, `ModerationState`, `NewAsset`, `AssetRecord` and `Operation`. For rbx-assets.
+- `public`, the keyless public reads: `asset_thumbnails` (at most `THUMBNAIL_BATCH`, 100 ids, per call; Roblox answers 400 past that) and `asset_details` (economy v2). Best effort: these endpoints are undocumented.
+
 ## [0.5.2] - 2026-11-30
 
 ### Added
