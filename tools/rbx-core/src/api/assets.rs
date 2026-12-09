@@ -312,6 +312,11 @@ impl AssetsClient {
 
     /// `POST /assets/v1/assets`. Answers the operation that makes the asset.
     pub async fn create(&self, asset: &NewAsset) -> Result<Operation> {
+        // Checked before anything is sent: a part without its MIME would go
+        // out without its file name either, and Roblox would guess.
+        multipart::Part::bytes(Vec::new())
+            .mime_str(&asset.mime)
+            .with_context(|| format!("`{}` is not a valid MIME type", asset.mime))?;
         let url = self.base.join("/assets/v1/assets");
         let mut context = serde_json::json!({ "creator": asset.creator.to_json() });
         if let Some(privacy) = asset.privacy {
@@ -339,7 +344,7 @@ impl AssetsClient {
                         multipart::Part::bytes(asset.bytes.clone())
                             .file_name(asset.file_name.clone())
                             .mime_str(&asset.mime)
-                            .unwrap_or_else(|_| multipart::Part::bytes(asset.bytes.clone())),
+                            .expect("the MIME was checked before the first attempt"),
                     );
                 self.client
                     .post(&url)
@@ -494,6 +499,18 @@ mod tests {
         assert!(body.contains(r#""assetPrivacy":"Default""#), "{body}");
         assert!(body.contains(r#""displayName":"Image""#), "{body}");
         assert!(body.contains("Content-Type: image/png"), "{body}");
+    }
+
+    /// An invalid MIME is an error before anything is sent, not a part
+    /// silently stripped of its MIME and file name.
+    #[tokio::test]
+    async fn an_invalid_mime_is_refused_before_sending() {
+        let server = MockServer::start().await;
+        let mut asset = image();
+        asset.mime = "not a mime".into();
+        let error = client(&server).create(&asset).await.unwrap_err();
+        assert!(format!("{error:#}").contains("not a mime"), "{error:#}");
+        assert!(server.received_requests().await.unwrap().is_empty());
     }
 
     /// A 5xx after the create left may hide an asset that exists: it is not
