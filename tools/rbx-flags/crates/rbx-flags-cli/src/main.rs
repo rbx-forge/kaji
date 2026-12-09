@@ -693,7 +693,7 @@ mod tests {
     fn init_writes_the_template_once() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join(CONFIG_FILE);
-        init(&path, OutputFormat::Human).unwrap();
+        let _code = init(&path, OutputFormat::Human).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), rbx_flags::TEMPLATE);
         assert!(init(&path, OutputFormat::Human).is_err());
     }
