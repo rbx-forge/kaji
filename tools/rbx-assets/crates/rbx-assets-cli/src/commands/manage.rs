@@ -204,6 +204,10 @@ struct ExistingWritten {
     /// `(input, key, id kept, asphalt's id)`: the key was there with another
     /// id, which is kept.
     kept: Vec<(String, String, u64, u64)>,
+    /// `(input, key, file, asphalt's id)`: a file here gives the key too.
+    /// asphalt lets the file win without a word; the file wins here as well,
+    /// and the id is not written, since codegen refuses a key given twice.
+    shadowed: Vec<(String, String, String, u64)>,
     /// Asphalt inputs with no input of that name and a `codegen` table here:
     /// their ids, to place by hand.
     unplaced: BTreeMap<String, BTreeMap<String, u64>>,
@@ -223,12 +227,21 @@ fn write_existing(
     let mut doc: toml_edit::DocumentMut = text
         .parse()
         .with_context(|| format!("reading {}", loaded.path.display()))?;
+    let project = loaded.project()?;
     for (name, keys) in existing {
         let target = loaded
             .config
             .inputs
             .get(name)
             .filter(|i| i.codegen.is_some());
+        let files = match (target, project.inputs.iter().find(|i| &i.name == name)) {
+            (Some(config), Some(spec)) => rbx_assets::codegen::file_keys(
+                &project,
+                spec,
+                config.codegen.as_ref().is_some_and(|c| c.strip_extensions),
+            )?,
+            _ => BTreeMap::new(),
+        };
         let table = target.and_then(|_| {
             doc.get_mut("inputs")
                 .and_then(|t| t.get_mut(name.as_str()))
@@ -251,6 +264,11 @@ fn write_existing(
             bail!("[inputs.{name}] existing is not a table");
         };
         for (key, &id) in keys {
+            if let Some(file) = files.get(key) {
+                out.shadowed
+                    .push((name.clone(), key.clone(), file.clone(), id));
+                continue;
+            }
             match present.get(key).and_then(|v| v.as_integer()) {
                 Some(current) if current as u64 == id => {}
                 Some(current) => {
@@ -280,6 +298,12 @@ fn print_existing(e: &ExistingWritten) {
     }
     for (input, key, kept, theirs) in &e.kept {
         println!("  [inputs.{input}] existing `{key}` stays {kept}; asphalt says {theirs}");
+    }
+    for (input, key, file, id) in &e.shadowed {
+        println!(
+            "  [inputs.{input}] `web` id {id} for `{key}` skipped: the file {file} gives that \
+             key (asphalt let the file win too)"
+        );
     }
     for (input, keys) in &e.unplaced {
         println!(

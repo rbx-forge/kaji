@@ -310,10 +310,7 @@ pub fn resolve(
     for file in project.files(input)? {
         let bytes = std::fs::read(&file.abs)?;
         let hash = rbx_core::image::hash_bytes(&bytes);
-        let key = match file.rel.strip_prefix(&base) {
-            Some(rest) if !base.is_empty() => rest.trim_start_matches('/').to_string(),
-            _ => file.rel.clone(),
-        };
+        let key = relative_to(&file.rel, &base);
         // The cloud id only when it was uploaded with this input's recipe.
         let cloud = lock
             .get(label, &hash)
@@ -331,6 +328,34 @@ pub fn resolve(
         }
     }
     Ok(out)
+}
+
+/// `rel` relative to the folder an input's pattern starts at.
+fn relative_to(rel: &str, base: &str) -> String {
+    match rel.strip_prefix(base) {
+        Some(rest) if !base.is_empty() => rest.trim_start_matches('/').to_string(),
+        _ => rel.to_string(),
+    }
+}
+
+/// The key each file of `input` gets in its module, with the file's path:
+/// what an existing id must not repeat.
+pub fn file_keys(
+    project: &crate::plan::Project,
+    input: &crate::plan::InputSpec,
+    strip_extensions: bool,
+) -> Result<BTreeMap<String, String>> {
+    let base = input.pattern.base();
+    Ok(project
+        .files(input)?
+        .into_iter()
+        .map(|file| {
+            (
+                key(&relative_to(&file.rel, &base), strip_extensions),
+                file.rel,
+            )
+        })
+        .collect())
 }
 
 /// Whether a generated text holds a local id.

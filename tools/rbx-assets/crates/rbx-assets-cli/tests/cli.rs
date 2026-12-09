@@ -263,6 +263,37 @@ fn web_ids_feed_codegen_only() {
     );
 }
 
+/// A `web` key a file also gives is skipped at import and reported, as
+/// asphalt lets the file win, so codegen still runs.
+#[test]
+fn a_web_key_shadowed_by_a_file_is_skipped_at_import() {
+    let dir = project();
+    let red = hash_of(&dir.path().join("art/red.png"));
+    let blue = hash_of(&dir.path().join("art/blue.png"));
+    write_lock(dir.path(), &[(red, 11, "Approved"), (blue, 22, "Approved")]);
+    std::fs::write(
+        dir.path().join("asphalt.toml"),
+        "[codegen]\nstrip_extensions = true\n\n\
+         [inputs.art]\npath = \"art/*.png\"\noutput_path = \"src\"\nbleed = false\n\n\
+         [inputs.art.web]\n\"red.png\" = { id = 55 }\n\"sfx/click.ogg\" = { id = 33 }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("asphalt.lock.toml"), "version = 2\n").unwrap();
+    let out = bin(dir.path())
+        .args(["import", "asphalt"])
+        .assert()
+        .success();
+    let stdout = String::from_utf8_lossy(&out.get_output().stdout).to_string();
+    assert!(
+        stdout.contains("id 55") && stdout.contains("art/red.png"),
+        "{stdout}"
+    );
+    let config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    assert!(config.contains("\"sfx/click\" = 33"), "{config}");
+    assert!(!config.contains("55"), "{config}");
+    bin(dir.path()).arg("codegen").assert().success();
+}
+
 /// The local target copies every file, writes local ids, and `check`
 /// refuses them. A narrowed local run is refused before it deletes the
 /// copies outside its selection.
