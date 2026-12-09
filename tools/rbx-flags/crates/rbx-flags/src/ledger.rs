@@ -43,6 +43,10 @@ pub struct OwnedBeta {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ledger {
+    /// The flags file did not exist before rbx-flags wrote it: once nothing
+    /// is left in it, it is deleted rather than left as `{}`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub created_file: bool,
     #[serde(default)]
     pub flags: BTreeMap<String, OwnedFlag>,
     #[serde(default)]
@@ -65,19 +69,21 @@ pub struct Pending<T> {
     pub digest: String,
     /// What rbx-flags owns once that write lands.
     pub owned: BTreeMap<String, T>,
+    /// For the flags file: [`Ledger::created_file`] once the write lands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_file: Option<bool>,
 }
 
 impl<T> Pending<T> {
-    /// What rbx-flags owns, given the bytes found now: the write landed when
-    /// they are the bytes it was writing.
-    fn settle(self, found: Option<&[u8]>, before: BTreeMap<String, T>) -> BTreeMap<String, T> {
-        if found.map(digest).as_deref() == Some(self.digest.as_str()) {
-            self.owned
-        } else {
-            before
-        }
+    /// Whether the write landed: the bytes found now (`None`: absent) are the
+    /// ones it was leaving.
+    fn landed(&self, found: Option<&[u8]>) -> bool {
+        found.map_or_else(|| ABSENT.to_string(), digest) == self.digest
     }
 }
+
+/// The [`Pending::digest`] of a write that deletes the file.
+pub const ABSENT: &str = "absent";
 
 /// A fingerprint of some bytes (64-bit FNV-1a, in hex): enough to tell
 /// whether the flags file or the beta value is the one rbx-flags wrote.
@@ -117,7 +123,8 @@ impl Ledger {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.flags.is_empty()
+        !self.created_file
+            && self.flags.is_empty()
             && self.betas.is_empty()
             && self.pending_flags.is_none()
             && self.pending_betas.is_none()
@@ -135,10 +142,17 @@ impl Ledger {
     pub fn settle(&mut self, settings_file: Option<&[u8]>, beta_value: Option<&[u8]>) -> bool {
         let pending = self.is_pending();
         if let Some(flags) = self.pending_flags.take() {
-            self.flags = flags.settle(settings_file, std::mem::take(&mut self.flags));
+            if flags.landed(settings_file) {
+                self.flags = flags.owned;
+                if let Some(created) = flags.created_file {
+                    self.created_file = created;
+                }
+            }
         }
         if let Some(betas) = self.pending_betas.take() {
-            self.betas = betas.settle(beta_value, std::mem::take(&mut self.betas));
+            if betas.landed(beta_value) {
+                self.betas = betas.owned;
+            }
         }
         pending
     }
@@ -196,6 +210,7 @@ mod tests {
             pending_flags: Some(Pending {
                 digest: digest(written),
                 owned: after.clone(),
+                created_file: None,
             }),
             ..Ledger::default()
         };
@@ -233,6 +248,7 @@ mod tests {
             pending_betas: Some(Pending {
                 digest: digest(written),
                 owned: after.clone(),
+                created_file: None,
             }),
             ..Ledger::default()
         };

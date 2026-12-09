@@ -423,6 +423,7 @@ fn the_plan_document_has_the_documented_fields() {
         "skipped",
         "refused",
         "restart_needed",
+        "removes_file",
     ] {
         assert!(doc.get(key).is_some(), "{key} missing from {doc}");
     }
@@ -502,7 +503,7 @@ fn a_run_cut_off_around_the_flags_write_leaves_the_right_owner() {
         if landed {
             fs::write(
                 &machine.paths.settings_file,
-                &w.settings.as_ref().unwrap().1,
+                w.settings.as_ref().unwrap().1.as_ref().unwrap(),
             )
             .unwrap();
         }
@@ -613,4 +614,91 @@ fn a_beta_write_read_back_different_is_reported_as_written() {
             before: false
         }
     );
+}
+
+#[test]
+fn reset_deletes_the_file_rbx_flags_created_once_it_is_empty() {
+    let machine = FakeMachine::new();
+    apply(
+        &machine,
+        &project("", &flag("FFlagMine", "true")),
+        Options::default(),
+    )
+    .unwrap();
+    assert!(Ledger::load(&machine.paths.ledger()).unwrap().created_file);
+
+    let snap = Snapshot::read(&machine).unwrap();
+    let reset = plan_reset(&snap, Options::default(), NOW).unwrap();
+    assert!(reset.removes_file);
+    let done = execute(&reset, &machine, NOW).unwrap();
+    assert!(done.wrote_flags);
+    assert!(
+        !machine.paths.settings_file.exists(),
+        "absent before, absent after"
+    );
+    assert_eq!(
+        fs::read(&done.backups[0]).unwrap(),
+        b"{\n  \"FFlagMine\": true\n}\n"
+    );
+    // The ledger stays, empty.
+    assert!(Ledger::load(&machine.paths.ledger()).unwrap().is_empty());
+}
+
+#[test]
+fn reset_keeps_a_created_file_that_holds_foreign_keys() {
+    let machine = FakeMachine::new();
+    apply(
+        &machine,
+        &project("", &flag("FFlagMine", "true")),
+        Options::default(),
+    )
+    .unwrap();
+    write_settings(&machine, "{\"FFlagMine\": true, \"FFlagHand\": true}");
+    let snap = Snapshot::read(&machine).unwrap();
+    let reset = plan_reset(&snap, Options::default(), NOW).unwrap();
+    assert!(!reset.removes_file);
+    execute(&reset, &machine, NOW).unwrap();
+    assert_eq!(settings(&machine), json!({"FFlagHand": true}));
+    assert!(Ledger::load(&machine.paths.ledger()).unwrap().is_empty());
+}
+
+#[test]
+fn a_file_that_existed_before_is_never_deleted() {
+    let machine = FakeMachine::new();
+    write_settings(&machine, "{}");
+    apply(
+        &machine,
+        &project("", &flag("FFlagMine", "true")),
+        Options::default(),
+    )
+    .unwrap();
+    let snap = Snapshot::read(&machine).unwrap();
+    let reset = plan_reset(&snap, Options::default(), NOW).unwrap();
+    assert!(!reset.removes_file);
+    execute(&reset, &machine, NOW).unwrap();
+    assert_eq!(settings(&machine), json!({}));
+}
+
+#[test]
+fn a_cut_off_deletion_settles_on_the_file_being_gone() {
+    let machine = FakeMachine::new();
+    apply(
+        &machine,
+        &project("", &flag("FFlagMine", "true")),
+        Options::default(),
+    )
+    .unwrap();
+    let snap = Snapshot::read(&machine).unwrap();
+    let reset = plan_reset(&snap, Options::default(), NOW).unwrap();
+    reset
+        .writes
+        .ledger_intent
+        .as_ref()
+        .unwrap()
+        .save(&machine.paths.ledger())
+        .unwrap();
+    fs::remove_file(&machine.paths.settings_file).unwrap();
+    let snap = Snapshot::read(&machine).unwrap();
+    assert!(snap.settled_on_read);
+    assert!(snap.ledger.is_empty(), "{:?}", snap.ledger);
 }

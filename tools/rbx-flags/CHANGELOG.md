@@ -10,7 +10,7 @@ First release.
 - **A ledger**, `%LOCALAPPDATA%\rbx-flags\state.toml`, records what rbx-flags wrote and the value before, so a key a project no longer declares is put back, and a key or beta changed by hand since is never overwritten without `--force`. It records each flags file and beta write before making it, and the next read of any command settles one cut off, so every key and beta keeps the right owner.
 - **Legacy files** left in a Studio version folder are listed with a warning, not as drift (`legacy = "report"`), or deleted after a copy (`legacy = "remove"`).
 - **Backups** of the flags file, of deleted legacy files and of the beta value (as a `.reg` file) in `%LOCALAPPDATA%\rbx-flags\backups\` before each change.
-- `apply [--dry-run] [--force]`, `check [--online]` (exit 0 in step, 2 drift, 1 error), `show [--betas]`, `reset [--dry-run] [--force]`, `--json` on every command with `schema_version`.
+- `apply [--dry-run] [--force]`, `check [--online]` (exit 0 in step, 2 drift, 1 error), `show [--betas]`, `reset [--dry-run] [--force]` (which also deletes the flags file when rbx-flags created it and nothing is left in it), `--json` on every command with `schema_version`.
 - Flag names are looked for in the installed Studio's executable and Lua, cached per build; a miss is a warning.
 - `check --online` shows the value Roblox serves for each forced flag, and says when forcing it is redundant.
 - Roblox Studio only, Windows only.

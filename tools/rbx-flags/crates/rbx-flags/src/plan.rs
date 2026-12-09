@@ -203,10 +203,14 @@ pub struct Skipped {
     pub why: Why,
 }
 
+/// A file's bytes, `None` when it does not exist.
+type FileBytes = Option<Vec<u8>>;
+
 #[derive(Debug, Clone, Default)]
 struct Writes {
-    /// The flags file: its bytes as read, then the new ones.
-    settings: Option<(Option<Vec<u8>>, Vec<u8>)>,
+    /// The flags file: its bytes as read, then the new ones (`None`: the
+    /// file is deleted).
+    settings: Option<(FileBytes, FileBytes)>,
     /// The ledger saved just before the flags file: the ownership before,
     /// and what it becomes once the file is written.
     ledger_intent: Option<Ledger>,
@@ -243,6 +247,9 @@ pub struct Plan {
     pub refused: Option<Why>,
     /// A running Studio has to restart to read what is written.
     pub restart_needed: bool,
+    /// The flags file is deleted: rbx-flags created it, and nothing is left
+    /// in it.
+    pub removes_file: bool,
     #[serde(skip)]
     writes: Writes,
 }
@@ -475,14 +482,28 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
     flags.sort_by(|a, b| a.name.cmp(&b.name));
 
     let mut writes = Writes::default();
+    // A file rbx-flags created goes away once nothing is left in it, so a
+    // reset leaves the machine as it found it.
+    let removes_file = next.is_empty() && snap.ledger.created_file && snap.settings_bytes.is_some();
+    if removes_file || ledger.flags.is_empty() {
+        // Deleted, or left holding only keys rbx-flags does not own: no
+        // longer its file to delete.
+        ledger.created_file = false;
+    } else if snap.settings_bytes.is_none() && !next.is_empty() {
+        ledger.created_file = true;
+    }
     let mut ledger_after_flags = snap.ledger.clone();
     ledger_after_flags.flags = ledger.flags.clone();
-    if next != *current {
-        let new = files::render_settings(&next, &snap.settings_layout);
+    ledger_after_flags.created_file = ledger.created_file;
+    if next != *current || removes_file {
+        let new = (!removes_file).then(|| files::render_settings(&next, &snap.settings_layout));
         let mut intent = snap.ledger.clone();
         intent.pending_flags = Some(Pending {
-            digest: ledger::digest(&new),
+            digest: new
+                .as_deref()
+                .map_or_else(|| ledger::ABSENT.to_string(), ledger::digest),
             owned: ledger.flags.clone(),
+            created_file: Some(ledger.created_file),
         });
         writes.ledger_intent = Some(intent);
         writes.settings = Some((snap.settings_bytes.clone(), new));
@@ -623,6 +644,7 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
         intent.pending_betas = Some(Pending {
             digest: ledger::digest(new),
             owned: ledger.betas.clone(),
+            created_file: None,
         });
         writes.ledger_beta_intent = Some(intent);
     }
@@ -648,6 +670,7 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
         skipped,
         refused,
         restart_needed: snap.studio_running && changes_machine && refused.is_none(),
+        removes_file,
         writes,
     })
 }
@@ -730,7 +753,10 @@ fn write_plan(plan: &Plan, machine: &dyn Machine, now: Utc, done: &mut Done) -> 
         if let Some(intent) = &w.ledger_intent {
             intent.save(&paths.ledger())?;
         }
-        files::replace(file, new)?;
+        match new {
+            Some(new) => files::replace(file, new)?,
+            None => std::fs::remove_file(file).map_err(|e| Error::io(file, e))?,
+        }
         done.wrote_flags = true;
     }
     if let Some(ledger) = &w.ledger_after_flags {

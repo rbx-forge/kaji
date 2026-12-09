@@ -363,18 +363,9 @@ fn write(
     match done {
         None => format.note("\nNothing to change."),
         Some(done) => {
-            format.note(format!("\n{}", "Written.".green().bold()));
-            for backup in &done.backups {
-                format.note(format!("  kept a copy: {}", backup.display()));
+            for line in written_lines(&done) {
+                format.note(line);
             }
-            if plan.restart_needed {
-                format.note(
-                    "Studio is running: it reads the flags at start, so restart it for them to \
-                     take effect.",
-                );
-            }
-            // The plan above already said that the betas' online copy was
-            // not touched.
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -661,13 +652,34 @@ fn print_plan(plan: &Plan) {
         };
         println!("{} {}: {why}", "Skipped:".yellow().bold(), skipped.what);
     }
-    if plan.studio_running {
+    if plan.removes_file {
         println!(
-            "{} flags are written all the same, and a running Studio reads them at its \
-             next start; betas are never written while Studio runs.",
-            "Studio is running:".yellow().bold()
+            "  {}",
+            "rbx-flags created this file and nothing is left in it: it is deleted.".dimmed()
         );
     }
+    if let Some(notice) = running_notice(plan) {
+        println!("{} {notice}", "Studio is running:".yellow().bold());
+    }
+}
+
+/// What a finished run says after the plan. The plan above it already said
+/// whether Studio has to restart and that the betas' online copy was not
+/// touched, so neither is said twice.
+fn written_lines(done: &Done) -> Vec<String> {
+    let mut lines = vec![format!("\n{}", "Written.".green().bold())];
+    for backup in &done.backups {
+        lines.push(format!("  kept a copy: {}", backup.display()));
+    }
+    lines
+}
+
+/// Said once per plan when a Studio runs: flags go in, betas never do.
+fn running_notice(plan: &Plan) -> Option<&'static str> {
+    plan.studio_running.then_some(
+        "flags are written all the same, and a running Studio reads them at its next start \
+         (restart it); betas are never written while Studio runs.",
+    )
 }
 
 fn print_duplicates(keys: &[String]) {
@@ -773,6 +785,18 @@ mod tests {
         for error in [Error::StudioRunning, Error::HandEdited] {
             assert!(!error.to_string().contains("--"), "{error}");
         }
+    }
+
+    #[test]
+    fn the_running_studio_notice_is_said_by_the_plan_alone() {
+        let done = Done {
+            wrote_flags: true,
+            backups: vec![PathBuf::from("C:/dev/scratch/backup.json")],
+            ..Done::default()
+        };
+        let lines = written_lines(&done).join("\n");
+        assert!(!lines.contains("Studio"), "{lines}");
+        assert!(lines.contains("kept a copy"));
     }
 
     #[test]
