@@ -1,0 +1,42 @@
+[package]
+name = "rbx-flags-cli"
+version = "0.1.0"
+edition.workspace = true
+# Set by a dependency, not by this crate's own sources: `image`, which arrives
+# through `rbx-core`, declares 1.88.
+rust-version.workspace = true
+license.workspace = true
+description = "Set Roblox Studio's local fast flags and beta features from a project file, from the command line"
+repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-flags/"
+authors = ["rbx-forge"]
+keywords = ["roblox", "studio", "fastflags", "cli"]
+categories = ["command-line-utilities", "game-development"]
+readme = "../../README.md"
+# crates.io refuses a crate with a path dependency that is not published.
+# The binary ships through GitHub releases.
+publish = false
+
+[[bin]]
+name = "rbx-flags"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+colored = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Only `check --online` uses it: one request, so a current-thread runtime.
+tokio = { version = "1", features = ["rt"] }
+rbx-flags = { path = "../rbx-flags" }
+# The `--json` envelope and `schema_version`, and the HTTP client and retry
+# layer for `check --online`. The library has neither: it has no CLI and no
+# network code.
+rbx-core.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

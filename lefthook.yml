@@ -137,6 +137,16 @@ pre-commit:
       glob: "*.rs"
       run: cargo clippy $(ls crates | sed 's/^/-p /') --all-targets --locked -- -D warnings
       fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-flags-fmt:
+      root: "tools/rbx-flags/"
+      glob: "*.rs"
+      run: cargo fmt $(ls crates | sed 's/^/-p /') -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-flags-clippy:
+      root: "tools/rbx-flags/"
+      glob: "*.rs"
+      run: cargo clippy $(ls crates | sed 's/^/-p /') --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
     rbx-deploy-doc:
       # rbx-deploy only, as before the merge. `rustdoc::private_intra_doc_links`
       # fires when a public doc comment links to a private item, which neither

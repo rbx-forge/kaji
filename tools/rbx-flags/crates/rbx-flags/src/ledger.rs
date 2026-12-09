@@ -1,0 +1,157 @@
+//! The ownership ledger, `state.toml` in the state folder.
+//!
+//! The flags file and the betas belong to the machine's user, while a project
+//! file belongs to one project. The ledger records each key rbx-flags wrote,
+//! the value it wrote and the value the key had before, and the same for each
+//! beta it changed. That is what lets `apply` take back the keys a project no
+//! longer declares, leave every key it did not write alone, notice a key
+//! changed by hand since, and lets `reset` put everything back.
+//!
+//! Plain TOML, machine-local, never meant for a repository.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value as Json;
+
+use crate::files;
+use crate::Error;
+
+/// A flag rbx-flags wrote.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnedFlag {
+    /// The value written.
+    pub value: toml::Value,
+    /// The value the key had before rbx-flags first wrote it; absent when the
+    /// key was absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<toml::Value>,
+}
+
+/// A beta rbx-flags changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnedBeta {
+    /// The state written.
+    pub enabled: bool,
+    /// The state before rbx-flags first changed it.
+    pub before: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ledger {
+    #[serde(default)]
+    pub flags: BTreeMap<String, OwnedFlag>,
+    #[serde(default)]
+    pub betas: BTreeMap<String, OwnedBeta>,
+}
+
+const HEADER: &str = "\
+# Written by rbx-flags: the keys it wrote in Roblox Studio's ClientAppSettings.json and the
+# beta features it changed, each with the value it had before. `rbx-flags reset` puts those
+# back. Machine-local: never commit this file.
+";
+
+impl Ledger {
+    /// Reads the ledger; a missing file is an empty ledger.
+    pub fn load(path: &Path) -> Result<Self, Error> {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(e) => return Err(Error::io(path, e)),
+        };
+        toml::from_str(&text).map_err(|e| Error::State(format!("{}: {e}", path.display())))
+    }
+
+    pub fn render(&self) -> String {
+        let body = toml::to_string(self).expect("the ledger always serializes");
+        format!("{HEADER}\n{body}")
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), Error> {
+        files::replace(path, self.render().as_bytes())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.flags.is_empty() && self.betas.is_empty()
+    }
+}
+
+/// A JSON scalar as a TOML value; `None` for null, an array or an object,
+/// which TOML cannot hold the same way.
+pub fn json_to_toml(value: &Json) -> Option<toml::Value> {
+    match value {
+        Json::Bool(b) => Some(toml::Value::Boolean(*b)),
+        Json::Number(n) => n
+            .as_i64()
+            .map(toml::Value::Integer)
+            .or_else(|| n.as_f64().map(toml::Value::Float)),
+        Json::String(s) => Some(toml::Value::String(s.clone())),
+        _ => None,
+    }
+}
+
+/// The inverse of [`json_to_toml`].
+pub fn toml_to_json(value: &toml::Value) -> Json {
+    match value {
+        toml::Value::Boolean(b) => Json::Bool(*b),
+        toml::Value::Integer(i) => Json::from(*i),
+        toml::Value::Float(f) => serde_json::Number::from_f64(*f)
+            .map(Json::Number)
+            .unwrap_or(Json::Null),
+        toml::Value::String(s) => Json::String(s.clone()),
+        other => Json::String(other.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_ledger_round_trips_through_its_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.toml");
+        assert!(Ledger::load(&path).unwrap().is_empty());
+        let mut ledger = Ledger::default();
+        ledger.flags.insert(
+            "FFlagA".into(),
+            OwnedFlag {
+                value: toml::Value::Boolean(true),
+                before: None,
+            },
+        );
+        ledger.flags.insert(
+            "FIntB".into(),
+            OwnedFlag {
+                value: toml::Value::Integer(4),
+                before: Some(toml::Value::String("2".into())),
+            },
+        );
+        ledger.betas.insert(
+            "Beta".into(),
+            OwnedBeta {
+                enabled: true,
+                before: false,
+            },
+        );
+        ledger.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# Written by rbx-flags"), "{text}");
+        assert_eq!(Ledger::load(&path).unwrap(), ledger);
+    }
+
+    #[test]
+    fn json_scalars_convert_both_ways() {
+        for value in [json!(true), json!(3), json!(2.5), json!("True")] {
+            assert_eq!(toml_to_json(&json_to_toml(&value).unwrap()), value);
+        }
+        for value in [json!(null), json!([1]), json!({"a": 1})] {
+            assert!(json_to_toml(&value).is_none());
+        }
+    }
+}

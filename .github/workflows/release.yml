@@ -37,6 +37,7 @@ on:
       - "rbx-apikey-v*"
       - "rbx-assets-v*"
       - "rbx-download-v*"
+      - "rbx-flags-v*"
       - "rbx-grant-v*"
       - "rbx-observe-v*"
       - "rbx-open-v*"
@@ -128,6 +129,12 @@ jobs:
               tool=rbx-account; package=rbx-account; binary=rbx-account
               # Windows only: anywhere else this binary can only print "not
               # supported on this platform".
+              targets="$windows" ;;
+            rbx-flags)
+              # The binary comes from the CLI crate beside the library.
+              tool=rbx-flags; package=rbx-flags-cli; binary=rbx-flags
+              # Windows only, as rbx-account: anywhere else this binary can
+              # only print "Windows only for now".
               targets="$windows" ;;
             rbx-questionnaire)
               tool=rbx-questionnaire; package=rbx-questionnaire; binary=rbx-questionnaire
