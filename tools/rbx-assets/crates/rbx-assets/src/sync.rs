@@ -21,7 +21,7 @@ use serde::Serialize;
 use crate::batching::WaitFor;
 use crate::engine::{CreateError, Engine, Upload, WaitOutcome};
 use crate::kind::Kinds;
-use crate::lock::{Entry, Lock, LockStore};
+use crate::lock::{Entry, GuardLeft, Lock, LockStore};
 use crate::naming::Naming;
 use crate::plan::{Action, Plan, PlanItem, Target};
 
@@ -233,7 +233,10 @@ impl Sync<'_> {
         for (n, batch) in plan.batches.iter().enumerate() {
             // Another run on this repository may have uploaded some of these
             // since: the lock on disk says so, and they are not sent again.
+            // What they uploaded is awaited like this batch's own uploads, so
+            // a run that ends Done leaves nothing of its plan pending.
             lock = self.store.load()?;
+            let mut created_ids = Vec::new();
             let batch: Vec<usize> = batch
                 .iter()
                 .copied()
@@ -242,6 +245,9 @@ impl Sync<'_> {
                     match already_held(&lock, label, item) {
                         Some(entry) => {
                             observer.on(Event::Skipped { item, id: entry.id });
+                            if !entry.is_approved() {
+                                created_ids.push(entry.id);
+                            }
                             false
                         }
                         None => true,
@@ -253,7 +259,6 @@ impl Sync<'_> {
                 of: total,
                 size: batch.len(),
             });
-            let mut created_ids = Vec::new();
             let mut failure: Option<Outcome> = None;
             let mut sends = FuturesUnordered::new();
             for &index in &batch {
@@ -290,13 +295,17 @@ impl Sync<'_> {
                                 entries.insert(item.hash.clone(), entry);
                                 Ok(())
                             })
-                            .with_context(|| {
-                                format!(
-                                    "asset {} was created for {} but the lock could not be \
-                                     written",
+                            .map_err(|e| {
+                                let what = if e.downcast_ref::<GuardLeft>().is_some() {
+                                    "and recorded in the lock, then the run stopped"
+                                } else {
+                                    "but the lock could not be written"
+                                };
+                                e.context(format!(
+                                    "asset {} was created for {} {what}",
                                     created.id,
                                     item.path()
-                                )
+                                ))
                             })?;
                         observer.on(Event::Created {
                             item,
@@ -537,7 +546,16 @@ mod tests {
         .unwrap()
     }
 
-    async fn run(server: &MockServer, dir: &Path, plan: &Plan, store: &MemoryLock) -> Report {
+    async fn run(server: &MockServer, dir: &Path, plan: &Plan, store: &dyn LockStore) -> Report {
+        try_run(server, dir, plan, store).await.unwrap()
+    }
+
+    async fn try_run(
+        server: &MockServer,
+        dir: &Path,
+        plan: &Plan,
+        store: &dyn LockStore,
+    ) -> Result<Report> {
         let kinds = Kinds::builtin();
         let names = naming();
         let engine = engine(server);
@@ -549,7 +567,137 @@ mod tests {
             store,
             today: "2026-12-09".into(),
         };
-        sync.run(plan, &mut |_: Event<'_>| {}).await.unwrap()
+        sync.run(plan, &mut |_: Event<'_>| {}).await
+    }
+
+    /// A store another run writes to: from its `at`-th load on, `entry` is
+    /// in it under `hash`.
+    struct OtherRun {
+        inner: MemoryLock,
+        loads: std::sync::atomic::AtomicUsize,
+        at: usize,
+        hash: String,
+        entry: Entry,
+    }
+
+    impl LockStore for OtherRun {
+        fn load(&self) -> Result<Lock> {
+            let n = self.loads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+            if n == self.at {
+                let mut lock = self.inner.load()?;
+                lock.section_mut("owner")
+                    .insert(self.hash.clone(), self.entry.clone());
+                self.inner.save(&lock)?;
+            }
+            self.inner.load()
+        }
+
+        fn save(&self, lock: &Lock) -> Result<()> {
+            self.inner.save(lock)
+        }
+
+        fn describe(&self) -> String {
+            "a lock another run writes to".into()
+        }
+    }
+
+    /// A content another run uploaded meanwhile, still `Reviewing`, is
+    /// awaited like the run's own: the run does not end `Done` with it
+    /// pending.
+    #[tokio::test]
+    async fn a_content_skipped_while_reviewing_is_awaited() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 1);
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/assets/v1/assets/900"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "assetId": "900", "moderationResult": { "moderationState": "Approved" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let plan = plan_for(dir.path(), &Lock::new(), 1);
+        let item = &plan.items[0];
+        let store = OtherRun {
+            inner: MemoryLock::default(),
+            loads: 0.into(),
+            at: 2,
+            hash: item.hash.clone(),
+            entry: Entry {
+                id: 900,
+                kind: "image".into(),
+                bleed: item.recipe.bleed,
+                moderation: Some(ModerationState::Reviewing),
+                since: None,
+                uploaded: None,
+                path: None,
+                source: None,
+                also: vec![],
+            },
+        };
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert_eq!(report.outcome, Outcome::Done);
+        assert!(report.uploaded.is_empty());
+        let lock = store.inner.load().unwrap();
+        assert!(lock.get("owner", &item.hash).unwrap().is_approved());
+    }
+
+    /// Saves, then cannot remove its guard.
+    #[derive(Default)]
+    struct GuardStuck {
+        inner: MemoryLock,
+    }
+
+    impl LockStore for GuardStuck {
+        fn load(&self) -> Result<Lock> {
+            self.inner.load()
+        }
+
+        fn save(&self, lock: &Lock) -> Result<()> {
+            self.inner.save(lock)
+        }
+
+        fn update(&self, change: &mut dyn FnMut(&mut Lock) -> Result<()>) -> Result<Lock> {
+            let mut lock = self.load()?;
+            change(&mut lock)?;
+            self.save(&lock)?;
+            Err(GuardLeft {
+                guard: "rbxassets.lock.toml.guard".into(),
+                error: std::io::Error::other("denied"),
+            }
+            .into())
+        }
+
+        fn describe(&self) -> String {
+            "a lock whose guard sticks".into()
+        }
+    }
+
+    /// The id of an asset created just before the guard failed is in the
+    /// lock, and the error says so instead of claiming it was not written.
+    #[tokio::test]
+    async fn an_id_created_before_a_stuck_guard_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 1);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(Creates {
+                next: 100.into(),
+                state: "Approved",
+            })
+            .mount(&server)
+            .await;
+        let plan = plan_for(dir.path(), &Lock::new(), 1);
+        let store = GuardStuck::default();
+        let error = try_run(&server, dir.path(), &plan, &store)
+            .await
+            .unwrap_err();
+        let text = format!("{error:#}");
+        assert!(text.contains("recorded in the lock"), "{text}");
+        assert!(text.contains("could not be removed"), "{text}");
+        let lock = store.inner.load().unwrap();
+        assert_eq!(lock.get("owner", &plan.items[0].hash).unwrap().id, 100);
     }
 
     #[tokio::test]
