@@ -134,7 +134,7 @@ release is cut by hand, and a Dependabot PR is merged by hand like any other.
 | `.github/workflows/supply-chain.yml` | push / PR on `main` touching the dependency graph, **and weekly** (Monday 06:00 UTC) | `cargo deny check` for advisories, licenses, bans and sources |
 | `.github/workflows/release.yml` | pushing an `rbx-v*` tag | builds four targets (Linux x86-64 gnu and musl, Windows x86-64, macOS aarch64), zips them, generates `SHA256SUMS`, attests build provenance, creates the GitHub Release |
 | `.github/workflows/update-openapi.yml` | daily, 06:17 UTC | refreshes the vendored Roblox OpenAPI document, runs the drift check against it, and opens a PR if it changed |
-| `.github/workflows/docs.yml` | push on `main`, PRs touching `docs/` or `mkdocs.yml` | builds the MkDocs site from `docs/`; deploys to GitHub Pages on `main` only |
+| `.github/workflows/docs.yml` | push on `main`, PRs touching any tool's `docs/` or README, or the root `mkdocs.yml` | builds the one MkDocs site of every tool, this `docs/` included; deploys to GitHub Pages on `main` only |
 | `.github/workflows/scheduled-failure.yml` | a scheduled run of Supply chain or Update OpenAPI spec failing | opens an issue for that workflow, or comments on the one already open |
 | Dependabot | weekly, Monday 06:00 Paris | version update PRs for cargo, GitHub Actions and pip (the two `requirements-*.txt`): patch updates grouped, each minor or major on its own |
 

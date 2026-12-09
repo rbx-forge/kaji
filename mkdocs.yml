@@ -1,0 +1,219 @@
+# The documentation site of every tool, published at
+# https://rbx-forge.github.io/kaji/ by .github/workflows/docs.yml.
+#
+# One site, one section per tool, each under its own prefix:
+# https://rbx-forge.github.io/kaji/<tool>/. The pages are not here. Each tool
+# keeps them in tools/<tool>/docs/, next to its code, where its tests read
+# them; docs-hooks/tools.py adds them to the site under the tool's name, and a
+# tool with no docs/ is rendered from its README.md. This docs/ holds only what
+# belongs to no tool: the landing page and the stylesheet.
+#
+# Material for MkDocs, from one pinned Python package (requirements-docs.txt).
+# Nothing rendered is committed: the site is built by CI.
+
+site_name: rbx-forge tools
+site_description: Command-line tools for Roblox developers.
+site_url: https://rbx-forge.github.io/kaji/
+repo_url: https://github.com/rbx-forge/kaji
+repo_name: rbx-forge/kaji
+# The repository root, not docs/: most pages live under tools/. The hook gives
+# every page the path of its real file, so "edit this page" opens that file.
+edit_uri: edit/main/
+copyright: MPL-2.0
+
+docs_dir: docs
+site_dir: site
+
+# A missing nav file, a broken link or a link to a heading that does not exist
+# fails the build. Every subcommand of the tools is a heading other pages link
+# to, so a renamed heading must not break them silently.
+strict: true
+validation:
+  nav:
+    omitted_files: info
+    not_found: warn
+  links:
+    not_found: warn
+  anchors: warn
+
+hooks:
+  # Adds tools/<tool>/docs/ (or the tool's README.md) and rbx-deploy's
+  # schemas/ to the site. Runs first: the link hook needs the full file list.
+  - docs-hooks/tools.py
+  # Resolves each relative link from the page's real file: a file the site
+  # serves becomes a link to its page, any other file of the repository a link
+  # to it on GitHub, and a link to nothing fails the build.
+  - docs-hooks/repo_links.py
+
+theme:
+  name: material
+  language: en
+  icon:
+    repo: fontawesome/brands/github
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    # One tab per tool across the top, and the sidebar shows the tool the
+    # reader is in, not the seventy pages of all ten.
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - navigation.instant
+    - navigation.instant.progress
+    # Previous / next at the bottom of a page, so each tool's reading order is
+    # followable without going back to the sidebar.
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    # The pages are dense with command lines, and the thing a reader does with
+    # one is run it.
+    - content.code.copy
+    - content.action.edit
+    - content.tooltips
+  palette:
+    # Follows the reader's own setting first, and the two explicit choices are
+    # reachable from there. `primary: custom` hands the colours to
+    # stylesheets/extra.css.
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Follow the system
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Follow the system
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - tables
+  - toc:
+      title: On this page
+      permalink: true
+      permalink_title: Link to this section
+  - admonition
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - attr_list
+  - md_in_html
+
+plugins:
+  - search
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/rbx-forge/kaji
+      name: rbx-forge/kaji on GitHub
+
+# Each tool's own reading order, under its prefix. The three tools that had a
+# site keep their nav as it was; a tool documented by its README is one page.
+nav:
+  - Home: index.md
+
+  - rbx-deploy:
+      - Home: rbx-deploy/index.md
+      # The two ways in: from nothing, or from a universe that already exists.
+      - Get started:
+          - Quick start: rbx-deploy/quickstart.md
+          - rbx init: rbx-deploy/init.md
+          - rbx import: rbx-deploy/import.md
+      # In the order `rbx --help` prints them. PAGES in the rbx crate's
+      # docs_coverage.rs is read off this list.
+      - Commands:
+          - rbx env: rbx-deploy/env.md
+          - rbx check and rbx status: rbx-deploy/check.md
+          - rbx place: rbx-deploy/place.md
+          - rbx meta:
+              - Commands: rbx-deploy/meta.md
+              - Configuration: rbx-deploy/meta-config.md
+          - rbx config: rbx-deploy/config.md
+          - rbx rtbf: rbx-deploy/rtbf.md
+          - rbx shop:
+              - Commands: rbx-deploy/shop.md
+              - Configuration: rbx-deploy/shop-config.md
+              - Code generation: rbx-deploy/shop-codegen.md
+          - rbx probe: rbx-deploy/probe.md
+          - rbx completions: rbx-deploy/completions.md
+      - Guides:
+          - Working in a team: rbx-deploy/teams.md
+          - The Studio cookie: rbx-deploy/cookie.md
+      # What every command shares.
+      - Reference:
+          - Global flags: rbx-deploy/reference/global-flags.md
+          - Config files: rbx-deploy/reference/config-files.md
+          - Editor support: rbx-deploy/reference/editor-support.md
+          - Exit codes and --json: rbx-deploy/reference/exit-codes-and-json.md
+          - Scopes by command: rbx-deploy/reference/scopes.md
+          - Stability and support: rbx-deploy/reference/stability.md
+          - What rbx does not do: rbx-deploy/reference/non-goals.md
+
+  - rbx-ops:
+      - Home: rbx-ops/index.md
+      - Quick start: rbx-ops/quickstart.md
+      - Commands:
+          - servers: rbx-ops/servers.md
+          - sessions: rbx-ops/sessions.md
+          - analytics: rbx-ops/analytics.md
+          - ban: rbx-ops/ban.md
+          - group: rbx-ops/group.md
+          - restart: rbx-ops/restart.md
+          - data: rbx-ops/data.md
+          - memorystore: rbx-ops/memorystore.md
+          - message: rbx-ops/message.md
+          - secret: rbx-ops/secret.md
+          - ads: rbx-ops/ads.md
+          - user: rbx-ops/user.md
+      - Reference:
+          - Configuration: rbx-ops/reference/configuration.md
+          - API keys and scopes: rbx-ops/reference/scopes.md
+          - Safety model: rbx-ops/reference/safety.md
+          - JSON output: rbx-ops/reference/json.md
+
+  - rbx-apikey:
+      - Home: rbx-apikey/index.md
+      - Quick start: rbx-apikey/quickstart.md
+      - Configuration: rbx-apikey/configuration.md
+      - Commands: rbx-apikey/commands.md
+      - doctor: rbx-apikey/doctor.md
+      - Reference:
+          - Authentication: rbx-apikey/reference/authentication.md
+          - Secret storage: rbx-apikey/reference/secrets.md
+          - JSON output: rbx-apikey/reference/json.md
+
+  - rbx-open: rbx-open/index.md
+  - rbx-account: rbx-account/index.md
+  - rbx-grant: rbx-grant/index.md
+  - rbx-download: rbx-download/index.md
+
+  # The README, then the two pages it sends a reader to.
+  - rbx-observe:
+      - Home: rbx-observe/index.md
+      - Commands: rbx-observe/commands.md
+      - Endpoints: rbx-observe/endpoints.md
+
+  - rbx-questionnaire: rbx-questionnaire/index.md
+  # A library, not a tool: the README says what is in it.
+  - rbx-core: rbx-core/index.md

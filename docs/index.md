@@ -1,0 +1,18 @@
+# rbx-forge tools
+
+Command-line tools for Roblox developers, built from one repository. Each tool installs and runs on its own; pick the one for the job.
+
+| Tool | What it does |
+|---|---|
+| [rbx-deploy](../tools/rbx-deploy/docs/index.md) | `rbx`: describe an experience in TOML files you commit, and make Roblox match them, env by env. |
+| [rbx-ops](../tools/rbx-ops/docs/index.md) | Operate a live experience: servers, players, data, messages, secrets and ad campaigns. |
+| [rbx-apikey](../tools/rbx-apikey/docs/index.md) | Declare Open Cloud API keys in a file, keep Roblox in step with it, and find out why a key does not work. |
+| [rbx-open](../tools/rbx-open/README.md) | Open a place in Studio, or join it in the client, by name, id, file or template. |
+| [rbx-account](../tools/rbx-account/README.md) | Switch the account Studio, or the Player, is signed in as, without opening either. |
+| [rbx-grant](../tools/rbx-grant/README.md) | Grant a universe permission to use assets by id, such as audio uploaded by another account. |
+| [rbx-download](../tools/rbx-download/README.md) | Download assets by id: images, audio, meshes, models, animations, places and more. |
+| [rbx-observe](../tools/rbx-observe/README.md) | Read the public storefront of an experience: passes, products, prices, badges and their asset ids. |
+| [rbx-questionnaire](../tools/rbx-questionnaire/README.md) | Declare, review and submit an experience's content questionnaire, which decides its age rating. |
+| [rbx-core](../tools/rbx-core/README.md) | The library the tools share. Not a tool: nothing to install. |
+
+Source, issues and releases: [rbx-forge/kaji](https://github.com/rbx-forge/kaji).

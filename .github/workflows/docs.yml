@@ -1,23 +1,17 @@
 name: Docs
 
-# Publishes the three MkDocs sites (rbx-deploy, rbx-ops, rbx-apikey) as ONE
-# GitHub Pages site, because a repository has exactly one Pages site:
+# Publishes the one MkDocs site of every tool (mkdocs.yml at the root) to
+# GitHub Pages:
 #
-#   https://rbx-forge.github.io/kaji/                     landing page
-#   https://rbx-forge.github.io/kaji/rbx-deploy/          tools/rbx-deploy/docs/
+#   https://rbx-forge.github.io/kaji/                     landing page, docs/index.md
+#   https://rbx-forge.github.io/kaji/<tool>/              tools/<tool>/docs/, or the
+#                                                         tool's README.md if it has none
 #   https://rbx-forge.github.io/kaji/rbx-deploy/schemas/  tools/rbx-deploy/schemas/
-#   https://rbx-forge.github.io/kaji/rbx-ops/             tools/rbx-ops/docs/
-#   https://rbx-forge.github.io/kaji/rbx-apikey/          tools/rbx-apikey/docs/
 #
-# Each site keeps its own mkdocs.yml and is built in its own directory, so
-# nothing in a tool's docs has to know about the others. Their `site_url`,
-# `repo_url` and `edit_uri` have to follow the new addresses (see the notes
-# that came with this file): the build does not fail on a stale one, the links
-# it renders just point at the old repositories.
-#
-# The site is a rendering of those directories, not a copy of them: this
-# workflow is the only thing that ever turns them into HTML, and nothing
-# rendered is committed.
+# The pages stay in each tool's directory; docs-hooks/tools.py adds them to the
+# site under the tool's name. The site is a rendering of those files, not a
+# copy of them: this workflow is the only thing that ever turns them into HTML,
+# and nothing rendered is committed.
 #
 # One-time repository setting this depends on: Settings > Pages > Source must
 # be "GitHub Actions". With the default "Deploy from a branch" the deploy step
@@ -25,36 +19,34 @@ name: Docs
 on:
   push:
     branches: [main]
+    # Everything the site is built from. A link from a page to another file of
+    # the repository (a LICENSE, a SECURITY.md) is checked too, but deleting
+    # that file does not trigger a build: the next docs change will find it.
     paths:
-      - "tools/rbx-deploy/docs/**"
-      - "tools/rbx-deploy/mkdocs.yml"
-      - "tools/rbx-deploy/requirements-docs.txt"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "docs/**"
+      - "docs-hooks/**"
+      - "tools/*/docs/**"
+      - "tools/*/README.md"
       - "tools/rbx-deploy/schemas/**"
-      - "tools/rbx-ops/docs/**"
-      - "tools/rbx-ops/mkdocs.yml"
-      - "tools/rbx-ops/requirements-docs.txt"
-      - "tools/rbx-apikey/docs/**"
-      - "tools/rbx-apikey/mkdocs.yml"
-      - "tools/rbx-apikey/requirements-docs.txt"
       - ".github/workflows/docs.yml"
-  # Build (without deploying) on pull requests that touch a site. `strict:
-  # true` in each mkdocs.yml turns a nav entry pointing at a missing file, or a
-  # link to an anchor that is not there, into a build failure rather than a
-  # dead link nobody notices.
+  # Build (without deploying) on pull requests that touch the site. `strict:
+  # true` in mkdocs.yml turns a nav entry pointing at a missing file, a link to
+  # a page or an anchor that is not there, or a link to a repository file that
+  # does not exist, into a build failure rather than a dead link nobody
+  # notices.
   pull_request:
     branches: [main]
     # Same list as `push` above.
     paths:
-      - "tools/rbx-deploy/docs/**"
-      - "tools/rbx-deploy/mkdocs.yml"
-      - "tools/rbx-deploy/requirements-docs.txt"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "docs/**"
+      - "docs-hooks/**"
+      - "tools/*/docs/**"
+      - "tools/*/README.md"
       - "tools/rbx-deploy/schemas/**"
-      - "tools/rbx-ops/docs/**"
-      - "tools/rbx-ops/mkdocs.yml"
-      - "tools/rbx-ops/requirements-docs.txt"
-      - "tools/rbx-apikey/docs/**"
-      - "tools/rbx-apikey/mkdocs.yml"
-      - "tools/rbx-apikey/requirements-docs.txt"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -78,70 +70,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # The three tools pinned the same Material version in three identical
-      # files, so one install builds all three sites. This step keeps that
-      # assumption honest until the files are merged into one.
-      - name: The three requirements-docs.txt must agree
-        run: |
-          cmp tools/rbx-deploy/requirements-docs.txt tools/rbx-ops/requirements-docs.txt
-          cmp tools/rbx-deploy/requirements-docs.txt tools/rbx-apikey/requirements-docs.txt
-
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
-          cache-dependency-path: tools/rbx-deploy/requirements-docs.txt
+          cache-dependency-path: requirements-docs.txt
 
       # Pinned in requirements-docs.txt, not floating: a minor Material release
       # changing how a page renders is not something a docs push should find
       # out about.
-      - run: pip install -r tools/rbx-deploy/requirements-docs.txt
+      - run: pip install -r requirements-docs.txt
 
-      # Built from inside each tool's directory: `docs_dir` and any snippet
-      # path resolve from there, exactly as they did in the tool's own
-      # repository.
-      - name: Build the three sites
-        run: |
-          set -euo pipefail
-          for tool in rbx-deploy rbx-ops rbx-apikey; do
-            echo "::group::$tool"
-            (cd "tools/$tool" && mkdocs build --strict --site-dir "$GITHUB_WORKSPACE/_site/$tool")
-            echo "::endgroup::"
-          done
+      # From the root, where mkdocs.yml is. `strict` is set there already; on
+      # the command line too, so a warning fails the build even if someone
+      # drops it from the file.
+      - run: mkdocs build --strict --site-dir _site
 
-      # rbx-deploy's JSON schemas ride along, at .../rbx-deploy/schemas/, for
-      # the editor associations in its docs (reference/editor-support.md):
-      # the people the schemas exist for installed `rbx` and have no checkout
-      # to point a relative path at. Copied *after* the build, which writes the
-      # site directory from scratch. Tracks `main`.
-      - name: Publish rbx-deploy's schemas alongside its site
-        run: cp -r tools/rbx-deploy/schemas _site/rbx-deploy/schemas
-
-      # A plain page at the root, so the bare site address is not a 404.
-      - name: Write the landing page
-        run: |
-          cat > _site/index.html <<'HTML'
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>rbx-forge tools</title>
-          </head>
-          <body>
-            <h1>rbx-forge tools</h1>
-            <ul>
-              <li><a href="rbx-deploy/">rbx-deploy</a>: the <code>rbx</code> CLI</li>
-              <li><a href="rbx-ops/">rbx-ops</a></li>
-              <li><a href="rbx-apikey/">rbx-apikey</a></li>
-            </ul>
-            <p>Source: <a href="https://github.com/rbx-forge/kaji">rbx-forge/kaji</a></p>
-          </body>
-          </html>
-          HTML
-
-      # Skipped on pull requests: a PR build exists to prove the sites still
-      # build, and must not be able to publish anything.
+      # Skipped on pull requests: a PR build exists to prove the site still
+      # builds, and must not be able to publish anything.
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:

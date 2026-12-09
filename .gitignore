@@ -18,8 +18,9 @@
 __pycache__/
 *.pyc
 
-# `mkdocs build` output (rbx-apikey, rbx-deploy, rbx-ops). The sites are built
-# by CI from docs/; nothing rendered is ever committed.
+# `mkdocs build` output, from the root mkdocs.yml. The site is built by CI;
+# nothing rendered is ever committed. The tools built their own sites before
+# the merge, into tools/<tool>/site/.
 /site/
 /tools/*/site/
 

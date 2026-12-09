@@ -61,15 +61,14 @@ updates:
       prefix: chore
       include: scope
 
-  # requirements-docs.txt (the documentation sites of rbx-apikey, rbx-deploy
-  # and rbx-ops) and requirements-zigbuild.txt (cargo-zigbuild and the Zig
+  # requirements-docs.txt at the root (the documentation site, all tools) and
+  # tools/rbx-deploy/requirements-zigbuild.txt (cargo-zigbuild and the Zig
   # that builds rbx-deploy's musl release). Dependabot rewrites the hashes in
   # the second along with the versions.
   - package-ecosystem: pip
     directories:
-      - /tools/rbx-apikey
+      - /
       - /tools/rbx-deploy
-      - /tools/rbx-ops
     schedule:
       interval: weekly
       day: monday
