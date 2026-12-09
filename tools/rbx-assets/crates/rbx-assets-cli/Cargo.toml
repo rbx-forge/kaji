@@ -36,7 +36,6 @@ rbx-assets = { path = "../rbx-assets" }
 assert_cmd.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile.workspace = true
-wiremock.workspace = true
 
 [lints]
 workspace = true

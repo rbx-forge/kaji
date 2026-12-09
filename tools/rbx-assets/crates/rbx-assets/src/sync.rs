@@ -489,7 +489,7 @@ fn rejected(item: &PlanItem, id: u64) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::batching::FixedBatches;
+    use crate::batching::{FixedBatches, WaitFor};
     use crate::engine::tests::engine;
     use crate::lock::MemoryLock;
     use crate::naming::ConstantNaming;
@@ -721,6 +721,98 @@ mod tests {
             store,
             today: "2026-12-09".into(),
         }
+    }
+
+    /// `wait = "operation"` takes `Reviewing` as enough: no state is read,
+    /// every batch goes, and the entries stay `Reviewing`.
+    #[tokio::test]
+    async fn the_operation_wait_does_not_read_states() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 3);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(Creates {
+                next: 100.into(),
+                state: "Reviewing",
+            })
+            .mount(&server)
+            .await;
+        let mut opts = options(1);
+        opts.policy.wait = WaitFor::Operation;
+        let plan = build(
+            &project(dir.path(), "art/**/*.png"),
+            &Lock::new(),
+            &Kinds::builtin(),
+            &naming(),
+            &FixedBatches,
+            &opts,
+        )
+        .unwrap();
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert_eq!(report.outcome, Outcome::Done);
+        assert_eq!(report.batches_sent, 3);
+        let requests = server.received_requests().await.unwrap();
+        assert!(requests.iter().all(|r| r.method.as_str() == "POST"));
+        let lock = store.load().unwrap();
+        assert!(lock
+            .section("owner")
+            .unwrap()
+            .values()
+            .all(|e| e.moderation == Some(ModerationState::Reviewing)));
+    }
+
+    /// Answers the second create of a run with a refusal, the others with an
+    /// approved asset.
+    struct SecondRefused {
+        calls: std::sync::atomic::AtomicU64,
+    }
+
+    impl Respond for SecondRefused {
+        fn respond(&self, _: &Request) -> ResponseTemplate {
+            let n = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if n == 1 {
+                return ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                    "code": "INVALID_ARGUMENT", "message": "refused"
+                }));
+            }
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "operationId": format!("op{n}"), "done": true,
+                "response": { "assetId": (100 + n).to_string(),
+                              "moderationResult": { "moderationState": "Approved" } }
+            }))
+        }
+    }
+
+    /// One refused create in a batch: the others of that batch are recorded,
+    /// and the next batch is not sent.
+    #[tokio::test]
+    async fn a_batch_where_one_upload_fails_keeps_the_others_and_stops() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 4);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(SecondRefused { calls: 0.into() })
+            .mount(&server)
+            .await;
+        let plan = plan_for(dir.path(), &Lock::new(), 3);
+        assert_eq!(plan.batches.len(), 2);
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert!(
+            matches!(
+                report.outcome,
+                Outcome::CreateFailed {
+                    unconfirmed: false,
+                    ..
+                }
+            ),
+            "{report:?}"
+        );
+        assert_eq!(report.uploaded.len(), 2);
+        assert_eq!(report.batches_sent, 1);
+        assert_eq!(server.received_requests().await.unwrap().len(), 3);
+        assert_eq!(store.load().unwrap().section("owner").unwrap().len(), 2);
     }
 
     /// A plan saved before a run, replayed after it, sends nothing again.

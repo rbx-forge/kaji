@@ -29,6 +29,7 @@ pub mod lock;
 pub mod naming;
 pub mod plan;
 pub mod refresh;
+pub mod rename;
 pub mod scan;
 pub mod sync;
 pub mod whois;
