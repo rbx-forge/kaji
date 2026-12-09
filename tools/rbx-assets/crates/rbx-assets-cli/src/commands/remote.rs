@@ -8,6 +8,7 @@ use colored::Colorize;
 use rbx_assets::engine::Engine;
 use rbx_assets::lock::LockStore;
 use rbx_assets::naming::Naming;
+use rbx_assets::refresh::refresh;
 use rbx_assets::whois::{self, Details, PublicHosts};
 use rbx_core::generated::Drift;
 use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
@@ -32,37 +33,21 @@ pub async fn moderation(g: &Global, format: OutputFormat) -> Result<()> {
     let loaded = load(g)?;
     let resolved = who(g, &loaded)?;
     let store = store(&loaded);
-    let mut lock = store.load()?;
     let index = loaded.project()?.index()?;
     let mut unreadable: BTreeMap<u64, String> = BTreeMap::new();
 
-    if has_key(g) {
-        let client = client(g)?;
-        let day = today();
-        let mut read = 0;
-        if let Some(section) = lock.creators.get_mut(&resolved.label) {
-            for entry in section.values_mut().filter(|e| !e.is_approved()) {
-                match client.get(entry.id).await {
-                    Ok(record) => {
-                        if let Some(state) = record.moderation {
-                            entry.observe(state, &day);
-                        }
-                        read += 1;
-                    }
-                    Err(e) => {
-                        unreadable.insert(entry.id, format!("{e:#}"));
-                    }
-                }
-            }
-        }
-        store.save(&lock)?;
-        format.note(format!("{read} entr(ies) read again"));
+    let lock = if has_key(g) {
+        let refreshed = refresh(&client(g)?, &store, &resolved.label, None, &today()).await?;
+        format.note(format!("{} entr(ies) read again", refreshed.read));
+        unreadable = refreshed.unreadable;
+        refreshed.lock
     } else {
         eprintln!(
             "{} no API key: the lock as last written, nothing read again",
             "warning:".yellow()
         );
-    }
+        store.load()?
+    };
 
     let rows: Vec<Row> = lock
         .section(&resolved.label)

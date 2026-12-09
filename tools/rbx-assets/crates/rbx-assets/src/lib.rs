@@ -28,6 +28,7 @@ pub mod local;
 pub mod lock;
 pub mod naming;
 pub mod plan;
+pub mod refresh;
 pub mod scan;
 pub mod sync;
 pub mod whois;

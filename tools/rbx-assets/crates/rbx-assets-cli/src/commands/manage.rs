@@ -173,6 +173,9 @@ pub fn import_asphalt(g: &Global, format: OutputFormat, config: &Path) -> Result
                     .join(", ")
             );
         }
+        for (hash, what) in &r.recipe_conflicts {
+            println!("  one content, two recipes: {hash}: {what}");
+        }
         if !r.skipped.is_empty() {
             println!(
                 "Left out ({}), still in the asphalt lock: kinds this tool does not upload.",

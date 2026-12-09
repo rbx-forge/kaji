@@ -375,6 +375,19 @@ pub fn build(
             let kind = kinds.get(&f.item.kind)?;
             let bytes = std::fs::read(&f.abs)?;
             match kind.prepare(&f.extension, &bytes, &f.item.recipe) {
+                // Preparing can grow a file (a bled JPEG becomes a PNG): the
+                // limit is on what is sent.
+                Ok(prepared) if prepared.bytes.len() as u64 > kind.spec().max_bytes => {
+                    f.item.action = Action::Blocked {
+                        why: format!(
+                            "prepared, it is {} bytes, over the {} bytes Roblox takes for {} \
+                             files",
+                            prepared.bytes.len(),
+                            kind.spec().max_bytes,
+                            kind.spec().name
+                        ),
+                    }
+                }
                 Ok(prepared) => f.item.bytes = prepared.bytes.len() as u64,
                 Err(e) => {
                     f.item.action = Action::Blocked {
@@ -609,6 +622,61 @@ pub(crate) mod tests {
             opts,
         )
         .unwrap()
+    }
+
+    /// A kind whose preparing doubles the file, over its limit of 10 bytes.
+    struct Grows;
+
+    static GROWS: crate::kind::KindSpec = crate::kind::KindSpec {
+        name: "grows",
+        extensions: &[("txt", "text/plain")],
+        asset_type: "Decal",
+        max_bytes: 10,
+        recipe_options: &[],
+        local: false,
+    };
+
+    impl crate::kind::AssetKind for Grows {
+        fn spec(&self) -> &crate::kind::KindSpec {
+            &GROWS
+        }
+        fn check_recipe(&self, _: &Recipe) -> Result<()> {
+            Ok(())
+        }
+        fn check(&self, _: &str, bytes: &[u8]) -> Result<()> {
+            anyhow::ensure!(bytes.len() as u64 <= GROWS.max_bytes, "too big");
+            Ok(())
+        }
+        fn prepare(&self, _: &str, bytes: &[u8], _: &Recipe) -> Result<crate::kind::Prepared> {
+            Ok(crate::kind::Prepared {
+                bytes: [bytes, bytes].concat(),
+                mime: "text/plain",
+                extension: "txt",
+            })
+        }
+    }
+
+    #[test]
+    fn a_file_over_the_limit_once_prepared_is_blocked() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.txt"), b"eight by").unwrap();
+        let mut kinds = Kinds::empty();
+        kinds.register(Box::new(Grows));
+        let mut project = project(dir.path(), "art/*.txt");
+        project.inputs[0].kind = "grows".into();
+        project.inputs[0].recipe = Recipe::default();
+        let p = build(
+            &project,
+            &Lock::new(),
+            &kinds,
+            &naming(),
+            &FixedBatches,
+            &options(10),
+        )
+        .unwrap();
+        assert_eq!(p.uploads(), 0);
+        assert_eq!(p.blocked().len(), 1);
     }
 
     /// A naming policy that uses the content key.
