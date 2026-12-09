@@ -1088,4 +1088,47 @@ mod tests {
             "{text}"
         );
     }
+
+    /// A model holding a ModuleScript goes like any model, its source in the
+    /// file part, untouched.
+    #[tokio::test]
+    async fn a_model_holding_a_module_script_is_sent_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let bytes = crate::kind::model_files::rbxmx_with_module();
+        std::fs::write(dir.path().join("models/kit.rbxmx"), &bytes).unwrap();
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/assets/v1/assets"))
+            .respond_with(Creates {
+                next: 600.into(),
+                state: "Approved",
+            })
+            .expect(1)
+            .mount(&server)
+            .await;
+        let plan = build(
+            &model_project(dir.path()),
+            &Lock::new(),
+            &Kinds::builtin(),
+            &naming(),
+            &FixedBatches,
+            &options(10),
+        )
+        .unwrap();
+        assert_eq!(plan.uploads(), 1);
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert_eq!(report.outcome, Outcome::Done);
+
+        let sent = &server.received_requests().await.unwrap()[0];
+        let body = String::from_utf8_lossy(&sent.body);
+        assert!(body.contains(r#""assetType":"Model""#), "{body}");
+        assert!(
+            body.contains(r#"name="fileContent"; filename="asset.rbxmx""#),
+            "{body}"
+        );
+        assert!(body.contains("Content-Type: model/x-rbxm"), "{body}");
+        assert!(body.contains("return { speed = 16 }"), "{body}");
+    }
 }

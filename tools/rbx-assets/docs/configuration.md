@@ -140,13 +140,22 @@ source = "my-pack"
 codegen = { output = "src/shared/ModelIds.luau", style = "nested", strip_extensions = true }
 ```
 
-Each file is one new `Model` asset, sent as it is: no preparation step. `.rbxm` and `.rbxmx` go as `model/x-rbxm`, `.fbx` as `model/fbx`, `.gltf` as `model/gltf+json` and `.glb` as `model/gltf-binary`, the content types Open Cloud documents. Roblox imports a 3D file as a `Model` holding `MeshPart`s, and keeps every model made this way as a package. The module holds `rbxassetid://<id>`, as for the other kinds.
+Each file is one new `Model` asset, sent as it is: no preparation step. `.rbxm` and `.rbxmx` go as `model/x-rbxm`, `.fbx` as `model/fbx`, `.gltf` as `model/gltf+json` and `.glb` as `model/gltf-binary`, the content types Open Cloud documents. Roblox imports a 3D file as a `Model` holding `MeshPart`s, and keeps every model made this way as a package. A Roblox model file goes whole, scripts and `ModuleScript`s included.
+
+Using one in a game:
+
+- The asset is private to its creator: it is not on the Creator Store. `InsertService:LoadAsset` loads it from a server script only when the asset is created or owned by the game's creator (the same user or group), or shared with it; upload under the owner the game is published under.
+- The module holds `"rbxassetid://<id>"`, as for the other kinds, and `LoadAsset` takes the number: `InsertService:LoadAsset(tonumber(string.match(ModelIds.crate, "%d+")))`. asphalt's modules hold the same string, with no numeric form.
+- A model file is read from disk and uploaded as it is. A script inside it that holds a secret (an API key, a webhook) is in the asset and in the repository: keep secrets out of the file, and do not commit a source file that holds one.
 
 Before anything is sent, a file the plan can tell is wrong is blocked:
 
-- an `.rbxm` or `.rbxmx` that does not read as a Roblox model, or holds no instance;
+- a file over 20 MB, before anything else is read;
+- an `.rbxm` or `.rbxmx` that does not read as a Roblox model, or holds no instance. A binary file whose header or chunk headers declare lengths or counts that do not fit the file is refused before it is decoded;
 - one whose first top-level instance is a `KeyframeSequence` or a `CurveAnimation`: that is an animation, which Roblox takes as an `Animation` asset, and this tool does not upload animations;
-- a `.gltf` or `.glb` that refers to a buffer or an image in another file: only the one file is sent, and its hash would not see the other change. Embed them, or export a `.glb`.
+- a `.gltf` or `.glb` that refers to a buffer or an image in another file: only the one file is sent, and its hash would not see the other change. Embed them, or export a `.glb`. A `.glb` whose declared length is not its size is refused too.
+
+The content is read only for a file the run sends: a model the lock already holds is not decoded again on each plan.
 
 An uploaded model is never updated in place: a changed file is a new content, so a new asset, like an image.
 

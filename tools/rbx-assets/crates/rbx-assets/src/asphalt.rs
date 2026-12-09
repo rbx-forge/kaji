@@ -197,7 +197,9 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
                     report.skipped.push((
                         hash.clone(),
                         format!(
-                            "input `{input_name}`: asphalt uploads a `.{}` as a Model or an                              Animation depending on what it holds, and no file with this                              content is here to tell which",
+                            "input `{input_name}`: asphalt uploads a `.{}` as a Model or an \
+                             Animation depending on what it holds, and no file with this content is \
+                             here to tell which",
                             extension.as_deref().unwrap_or_default()
                         ),
                     ));
@@ -207,7 +209,11 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
                 (Some(kind), Some(path), Some(ext @ ("rbxm" | "rbxmx"))) => {
                     let checked = std::fs::read(root.join(path))
                         .map_err(anyhow::Error::from)
-                        .and_then(|bytes| kinds.get(kind)?.check(ext, &bytes));
+                        .and_then(|bytes| {
+                            let kind = kinds.get(kind)?;
+                            kind.check(ext, &bytes)?;
+                            kind.check_content(ext, &bytes)
+                        });
                     if let Err(e) = checked {
                         report
                             .skipped
@@ -383,34 +389,16 @@ mod tests {
         let gone_hash = rbx_core::image::hash_bytes(&rbxmx("Model"));
         std::fs::write(
             dir.path().join("asphalt.toml"),
-            "[inputs.Models]
-path = \"models/*.rbxm\"
-
-[inputs.Xml]
-path = \"xml/*.rbxmx\"
-
-             [inputs.Meshes]
-path = \"meshes/*.glb\"
-",
+            "[inputs.Models]\npath = \"models/*.rbxm\"\n\n[inputs.Xml]\npath = \"xml/*.rbxmx\"\n\n\
+             [inputs.Meshes]\npath = \"meshes/*.glb\"\n",
         )
         .unwrap();
         std::fs::write(
             dir.path().join("asphalt.lock.toml"),
             format!(
-                "version = 2
-
-[inputs.Models.{crate_hash}]
-asset_id = 1
-
-                 [inputs.Models.{walk_hash}]
-asset_id = 2
-
-[inputs.Xml.{gone_hash}]
-                 asset_id = 3
-
-[inputs.Meshes.dddd]
-asset_id = 4
-"
+                "version = 2\n\n[inputs.Models.{crate_hash}]\nasset_id = 1\n\n\
+                 [inputs.Models.{walk_hash}]\nasset_id = 2\n\n[inputs.Xml.{gone_hash}]\n\
+                 asset_id = 3\n\n[inputs.Meshes.dddd]\nasset_id = 4\n"
             ),
         )
         .unwrap();
@@ -441,6 +429,10 @@ asset_id = 4
         assert!(
             skipped[gone_hash.as_str()].contains("tell which"),
             "{skipped:?}"
+        );
+        assert!(
+            skipped.values().all(|why| !why.contains("  ")),
+            "a lost line continuation: {skipped:?}"
         );
     }
 }
