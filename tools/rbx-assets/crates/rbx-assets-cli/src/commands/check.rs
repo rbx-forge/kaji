@@ -38,6 +38,9 @@ struct Findings {
     /// last recorded, so they show under `not_approved` too.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     unreadable: Vec<(u64, String)>,
+    /// `existing` ids written into modules. This tool did not upload them,
+    /// so it takes them as approved by declaration and never reads them.
+    declared: usize,
 }
 
 impl Findings {
@@ -89,6 +92,13 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
     let mut f = Findings {
         schema_version: SCHEMA_VERSION,
         unreadable,
+        declared: loaded
+            .config
+            .inputs
+            .values()
+            .filter(|i| i.codegen.is_some())
+            .map(|i| i.existing.len())
+            .sum(),
         ..Findings::default()
     };
     for item in &plan.items {
@@ -162,6 +172,12 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
 }
 
 fn report(f: &Findings) {
+    if f.declared > 0 {
+        println!(
+            "{} existing id(s) taken as approved: declared in `existing`, not uploaded here.",
+            f.declared
+        );
+    }
     if f.is_clean() {
         println!(
             "{} every file is uploaded and approved, every module is current.",

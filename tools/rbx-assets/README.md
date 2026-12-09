@@ -40,7 +40,7 @@ cargo install --git https://github.com/rbx-forge/kaji rbx-assets-cli --locked
 - **A plan you can read first.** `sync --dry-run` prints the plan, `--plan-out` saves it, and `sync --plan <file>` sends exactly that plan, refused if a file changed since.
 - **Who is behind an id.** `whois <id>` joins the lock, the declared source and licence of the file, Open Cloud's moderation state and the public thumbnail and details, to answer a moderation or takedown notice.
 - **A Studio-only target.** `sync --target local` copies the files into Studio's content folder and writes `rbxasset://` ids, for iterating without uploading; `check` refuses to let them reach a publish.
-- **Moving from asphalt.** `import asphalt` reads `asphalt.toml` and its lock and records the ids, so nothing is uploaded twice.
+- **Moving from asphalt.** `import asphalt` reads `asphalt.toml` and its lock and records the ids, so nothing is uploaded twice. Its `web` ids become the input's `existing` ids, which feed the module only.
 
 ## The library
 

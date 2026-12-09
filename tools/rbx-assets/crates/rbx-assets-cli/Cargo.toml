@@ -28,6 +28,8 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 toml.workspace = true
+# Writes `existing` into a person's rbxassets.toml keeping its comments.
+toml_edit = "0.25"
 
 rbx-core.workspace = true
 rbx-assets = { path = "../rbx-assets" }

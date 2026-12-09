@@ -25,12 +25,14 @@ Flags:
 
 - `--dry-run`: print the plan and send nothing.
 - `--batch N`: batch size for this run, replacing every configured size.
-- `--only <input or glob>`: only these inputs, or files matching these globs. Repeatable.
+- `--only <input or glob>`: only these inputs, or files matching these globs. Repeatable. The modules whose files all have an id are written; the others are left as they are and named. Not with `--target local`, which always copies every file.
 - `--plan-out <file>`: save the plan as JSON.
-- `--plan <file>`: send exactly a saved plan. Refused if a file's bytes changed since, or if it was made for another lock section.
+- `--plan <file>`: send exactly a saved plan. Refused if a file's bytes changed since, if it was made for another lock section, or if the lock already holds one of its uploads (a plan replayed after its run).
 - `-y, --yes`: upload without asking. A run with nobody to ask (no terminal, or `--json`) refuses without it: an uploaded asset cannot be deleted.
 - `--target local`: copy the files into Studio's content folder and write local ids; nothing is uploaded (see [`[local]`](configuration.md#local)).
 - `--content-dir <dir>`: Studio's content folder, for `--target local`.
+
+Each file is hashed again as it is sent; one edited since the plan stops the run. Two runs at once share the lock: each write holds `<lock>.guard` while it merges, and a content the other run uploaded meanwhile is skipped.
 
 A failed upload after a network error or a 5xx is not sent again: Roblox may have created the asset anyway. The run says the upload is unconfirmed rather than risk a duplicate.
 
@@ -45,7 +47,7 @@ The offline publish gate, for CI. Exits 2, listing what to do, when:
 - a module, or a file under `[local] scan`, holds a local Studio id;
 - a lock entry names a source no `[sources]` table describes.
 
-`--live` reads the entries that are not `Approved` again first (needs a key), and records what it read.
+`--live` reads the used entries that are not `Approved` again first (needs a key), and records what it read. An id that cannot be read is listed, and the others are still read.
 
 An `Approved` asset may still be taken down later; `check` reads the lock. `moderation` and `whois --all` read Roblox.
 
@@ -59,7 +61,7 @@ Gives every asset of the lock section the configured name and description. Each 
 
 ## `import asphalt [path]`
 
-Reads `asphalt.toml` (default in the current folder) and the `asphalt.lock.toml` beside it, and records their ids in this run's lock section, so nothing is uploaded twice. asphalt keys its lock by the bytes of the file, so each entry is found again by content; `bleed` comes from the asphalt input (asphalt's default is on). When one content has several ids, the first is kept and the others are recorded under `also`. Kinds this tool does not upload are left out and listed. Moderation states are unknown after an import: run `moderation`.
+Reads `asphalt.toml` (default in the current folder) and the `asphalt.lock.toml` beside it, and records their ids in this run's lock section, so nothing is uploaded twice. asphalt keys its lock by the bytes of the file, so each entry is found again by content; `bleed` comes from the asphalt input (asphalt's default is on). When one content has several ids, the first is kept and the others are recorded under `also`. Kinds this tool does not upload are left out and listed. An asphalt input's `web` ids go to the [`existing`](configuration.md#existing-ids-uploaded-by-other-means) table of the input of the same name, keyed as asphalt's modules show them; with no such input, the table to add is printed. Two inputs whose `bleed` differ for one content are reported, and the first is recorded. Moderation states are unknown after an import: run `moderation`.
 
 ## `codegen`
 

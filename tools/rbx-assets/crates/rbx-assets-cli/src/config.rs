@@ -109,6 +109,10 @@ pub struct InputConfig {
     pub batch_size: Option<usize>,
     #[serde(default)]
     pub codegen: Option<CodegenConfig>,
+    /// Ids uploaded by other means, keyed as the module shows them: they
+    /// feed codegen only.
+    #[serde(default)]
+    pub existing: BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -167,6 +171,12 @@ impl Loaded {
                     input.source
                 );
             }
+            if !input.existing.is_empty() && input.codegen.is_none() {
+                bail!(
+                    "[inputs.{name}] has `existing` ids and no `codegen` table: they feed \
+                     codegen only"
+                );
+            }
             if !c.naming.contains_key(&input.kind) {
                 bail!(
                     "[inputs.{name}] holds {} files, and no [naming.{}] table names them",
@@ -202,6 +212,7 @@ impl Loaded {
                 recipe: Recipe { bleed: input.bleed },
                 privacy: Some(input.privacy),
                 source: input.source.clone(),
+                existing: input.existing.clone(),
             });
         }
         let source_rules = self

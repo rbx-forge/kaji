@@ -218,6 +218,51 @@ fn import_asphalt_records_ids_by_content() {
     assert_eq!(uploads, 1, "{doc}");
 }
 
+/// asphalt's `web` ids land in the input's `existing` table, codegen writes
+/// them, and they never reach the lock. A key that is also a file is an
+/// error naming both.
+#[test]
+fn web_ids_feed_codegen_only() {
+    let dir = project();
+    let red = hash_of(&dir.path().join("art/red.png"));
+    let blue = hash_of(&dir.path().join("art/blue.png"));
+    write_lock(dir.path(), &[(red, 11, "Approved"), (blue, 22, "Approved")]);
+    std::fs::write(
+        dir.path().join("asphalt.toml"),
+        "[creator]\ntype = \"group\"\nid = 1234567890\n\n[codegen]\nstrip_extensions = true\n\n\
+         [inputs.art]\npath = \"art/*.png\"\noutput_path = \"src\"\nbleed = false\n\n\
+         [inputs.art.web]\n\"sfx/click.ogg\" = { id = 33 }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("asphalt.lock.toml"), "version = 2\n").unwrap();
+    bin(dir.path())
+        .args(["import", "asphalt"])
+        .assert()
+        .success();
+    let config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    assert!(config.contains("\"sfx/click\" = 33"), "{config}");
+    let lock = std::fs::read_to_string(dir.path().join("rbxassets.lock.toml")).unwrap();
+    assert!(!lock.contains("id = 33"), "{lock}");
+
+    bin(dir.path()).arg("codegen").assert().success();
+    let module = std::fs::read_to_string(dir.path().join("src/Art.luau")).unwrap();
+    assert!(
+        module.contains("[\"sfx/click\"] = \"rbxassetid://33\""),
+        "{module}"
+    );
+    // Not uploaded here, so taken as approved: check is clean.
+    bin(dir.path()).arg("check").assert().success();
+
+    let clash = config.replace("\"sfx/click\" = 33", "red = 44");
+    std::fs::write(dir.path().join("rbxassets.toml"), clash).unwrap();
+    let out = bin(dir.path()).arg("codegen").assert().failure();
+    let stderr = String::from_utf8_lossy(&out.get_output().stderr).to_string();
+    assert!(
+        stderr.contains("`red.png`") && stderr.contains("existing id 44"),
+        "{stderr}"
+    );
+}
+
 /// The local target copies every file, writes local ids, and `check`
 /// refuses them. A narrowed local run is refused before it deletes the
 /// copies outside its selection.

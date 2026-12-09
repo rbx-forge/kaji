@@ -153,7 +153,7 @@ pub(crate) fn render_modules(
             .and_then(|s| s.to_str())
             .unwrap_or(&name)
             .to_string();
-        let text = generator.render(&module, &resolved.entries)?;
+        let text = generator.render(&module, &resolved.entries, &resolved.existing)?;
         modules.push(Module {
             file: GeneratedFile::new(loaded.root.join(&settings.output), text),
             missing: resolved.missing,
