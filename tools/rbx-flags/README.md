@@ -104,7 +104,7 @@ A run that stops part way, for instance on a failed beta write after the flags f
 
 Compares the machine with the project and writes nothing. It never prompts.
 
-- Exit `0`: in step. Exit `2`: something differs (a flag or a beta to set, a key or beta to put back, a change by hand, a beta skipped while Studio runs, a legacy file `legacy = "remove"` would delete). A legacy file under `legacy = "report"` is a warning only. Exit `1`: it could not answer. An error wins over drift.
+- Exit `0`: in step. Exit `2`: something differs (a flag or a beta to set, a key or beta to put back, a change by hand, a beta skipped while Studio runs, a legacy file `legacy = "remove"` would delete). A legacy file under `legacy = "report"` is a warning only. Exit `1`: it could not answer. An error wins over drift. Right after Studio is closed, its process can take a moment to end, so a `check` run at once may still see it running.
 - `--online` also fetches the values Roblox serves for Studio, from `https://clientsettingscdn.roblox.com/v2/settings/application/PCStudioApp` (public, no credential), and shows each forced flag's served value: **redundant** when Roblox already serves the forced value, **dynamic** for a `DF` flag (Roblox may serve a new value during a session). It does not claim a served value beats a local one. This is the only network call rbx-flags makes.
 
 `apply --dry-run` and `check` show the same rows.
@@ -115,7 +115,7 @@ The flags file as it is: every key, its value, whether rbx-flags wrote it, and w
 
 ### `reset`
 
-Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
+Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%bx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
 
 ## Where the flags go
 
@@ -197,6 +197,7 @@ With `--json`, stdout carries one JSON document and nothing else; warnings stay 
   "skipped": [],
   "refused": null,
   "restart_needed": false,
+  "removes_file": false,
   "names": { "version": "version-0123456789abcdef", "unknown": [] },
   "done": { "wrote_flags": true, "wrote_betas": true, "removed_legacy": [], "backups": ["..."] },
   "error": null
