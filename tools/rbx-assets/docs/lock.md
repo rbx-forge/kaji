@@ -22,7 +22,7 @@ Each key is the BLAKE3 hash, in hex, of the source file's raw bytes. The same by
 | Field | Meaning |
 |---|---|
 | `id` | The asset id |
-| `kind` | `image` or `audio` |
+| `kind` | `image`, `audio` or `model` |
 | `bleed` | Images: whether alpha bleed was applied before the upload. A different `bleed` in the config uploads again |
 | `moderation` | The last state read: `Approved`, `Reviewing`, `Rejected`. Absent after an import, until one is read |
 | `since` | The date `moderation` was first seen with its current value |

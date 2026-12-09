@@ -502,7 +502,7 @@ mod tests {
     use crate::engine::tests::engine;
     use crate::lock::MemoryLock;
     use crate::naming::ConstantNaming;
-    use crate::plan::tests::{naming, options, png, project};
+    use crate::plan::tests::{model_project, naming, options, png, project};
     use crate::plan::{build, Plan};
     use wiremock::matchers::{method, path, path_regex};
     use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
@@ -1023,5 +1023,69 @@ mod tests {
         assert!(error.contains("changed during the run"), "{error}");
         assert_eq!(server.received_requests().await.unwrap().len(), 1);
         assert_eq!(store.load().unwrap().section("owner").unwrap().len(), 1);
+    }
+
+    /// A model goes as asphalt and the API send it: `assetType` `Model`, the
+    /// file part `model/x-rbxm` under a neutral name, the model names, and a
+    /// lock entry of kind `model` with no recipe.
+    #[tokio::test]
+    async fn a_model_is_sent_as_a_model_and_recorded() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let bytes = crate::kind::model_files::rbxm("Model");
+        std::fs::write(dir.path().join("models/crate.rbxm"), &bytes).unwrap();
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/assets/v1/assets"))
+            .respond_with(Creates {
+                next: 500.into(),
+                state: "Approved",
+            })
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let plan = build(
+            &model_project(dir.path()),
+            &Lock::new(),
+            &Kinds::builtin(),
+            &naming(),
+            &FixedBatches,
+            &options(10),
+        )
+        .unwrap();
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert_eq!(report.outcome, Outcome::Done);
+
+        let sent = &server.received_requests().await.unwrap()[0];
+        let body = String::from_utf8_lossy(&sent.body);
+        assert!(body.contains(r#""assetType":"Model""#), "{body}");
+        assert!(body.contains(r#""displayName":"Model""#), "{body}");
+        assert!(
+            body.contains(r#"name="fileContent"; filename="asset.rbxm""#),
+            "{body}"
+        );
+        assert!(body.contains("Content-Type: model/x-rbxm"), "{body}");
+        assert!(
+            !body.contains("crate"),
+            "a file name reached Roblox: {body}"
+        );
+        // The file goes as it is: no preparation step for models.
+        assert!(sent
+            .body
+            .windows(bytes.len())
+            .any(|w| w == bytes.as_slice()));
+
+        let lock = store.load().unwrap();
+        let entry = lock.get("owner", &plan.items[0].hash).unwrap();
+        assert_eq!((entry.id, entry.kind.as_str()), (500, "model"));
+        assert_eq!(entry.bleed, None);
+        assert!(entry.is_approved());
+        let text = lock.render("");
+        assert!(
+            text.contains(r#"kind = "model""#) && !text.contains("bleed"),
+            "{text}"
+        );
     }
 }

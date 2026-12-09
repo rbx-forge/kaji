@@ -1,5 +1,5 @@
-//! Upload a game's images and sounds to Roblox, once per content, in batches
-//! whose moderation is awaited, and map each file to its asset id.
+//! Upload a game's images, sounds and models to Roblox, once per content, in
+//! batches whose moderation is awaited, and map each file to its asset id.
 //!
 //! This is the library: no command line, no config file. A caller builds a
 //! [`plan::Project`] in code, and the same pieces serve the `rbx-assets`

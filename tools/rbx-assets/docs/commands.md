@@ -30,7 +30,7 @@ Flags:
 - `--plan-out <file>`: save the plan as JSON.
 - `--plan <file>`: send exactly a saved plan. Refused if a file's bytes changed since, if it was made for another lock section, or if the lock already holds one of its uploads (a plan replayed after its run).
 - `-y, --yes`: upload without asking. A run with nobody to ask (no terminal, or `--json`) refuses without it: an uploaded asset cannot be deleted.
-- `--target local`: copy the files into Studio's content folder and write local ids; nothing is uploaded (see [`[local]`](configuration.md#local)).
+- `--target local`: copy the files into Studio's content folder and write local ids; nothing is uploaded (see [`[local]`](configuration.md#local)). Models are not copied: Studio loads them by asset id only, so a model keeps its cloud id and one never uploaded blocks the run (see [Models](configuration.md#models)).
 - `--content-dir <dir>`: Studio's content folder, for `--target local`.
 
 A creator with id 0 (`group:0` or `user:0`) is refused when the plan is built, `--dry-run` included, and the error names where it came from: nothing is an owner with id 0, it is how an unset value reads.
@@ -64,7 +64,7 @@ Gives every asset of the lock section the configured name and description. Each 
 
 ## `import asphalt [path]`
 
-Reads `asphalt.toml` (default in the current folder) and the `asphalt.lock.toml` beside it, and records their ids in this run's lock section, so nothing is uploaded twice. asphalt keys its lock by the bytes of the file, so each entry is found again by content; `bleed` comes from the asphalt input (asphalt's default is on). When one content has several ids, the first is kept and the others are recorded under `also`. Kinds this tool does not upload are left out and listed. An asphalt input's `web` ids go to the [`existing`](configuration.md#existing-ids-uploaded-by-other-means) table of the input of the same name, keyed as asphalt's modules show them; with no such input, the table to add is printed. A `web` key that a file also gives is skipped and reported: asphalt lets the file win, and so does this tool. Two inputs whose `bleed` differ for one content are reported, and the first is recorded. Moderation states are unknown after an import: run `moderation`.
+Reads `asphalt.toml` (default in the current folder) and the `asphalt.lock.toml` beside it, and records their ids in this run's lock section, so nothing is uploaded twice. asphalt keys its lock by the bytes of the file, so each entry is found again by content; `bleed` comes from the asphalt input (asphalt's default is on). When one content has several ids, the first is kept and the others are recorded under `also`. Kinds this tool does not upload (animations, videos, `.svg`, `.bmp`, `.tga`) are left out and listed. asphalt uploads an `.rbxm` or `.rbxmx` as a `Model` or an `Animation` depending on what it holds, so such an entry is recorded as a model only when its file is found and holds no animation; one whose file is gone is left out, since its kind cannot be told. An asphalt input's `web` ids go to the [`existing`](configuration.md#existing-ids-uploaded-by-other-means) table of the input of the same name, keyed as asphalt's modules show them; with no such input, the table to add is printed. A `web` key that a file also gives is skipped and reported: asphalt lets the file win, and so does this tool. Two inputs whose `bleed` differ for one content are reported, and the first is recorded. Moderation states are unknown after an import: run `moderation`.
 
 ## `codegen`
 

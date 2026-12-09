@@ -14,8 +14,14 @@
 //!   entry's `also`, and the report names them: no id is lost.
 //! - The kind comes from the extension of a file found with that hash, else
 //!   from the extension the input's pattern names (`*.png`). An entry whose
-//!   kind cannot be told, or is not one this crate uploads (models, meshes),
-//!   is left out and counted; it stays in the asphalt lock.
+//!   kind cannot be told, or is not one this crate uploads (animations,
+//!   videos, `.svg`, `.bmp`, `.tga`), is left out and counted; it stays in
+//!   the asphalt lock.
+//! - asphalt decides between `Model` and `Animation` for `.rbxm` and
+//!   `.rbxmx` by reading the file, so such an entry is read too: one whose
+//!   file holds an animation (or cannot be read as a model) is left out
+//!   rather than recorded as a model, and one with no file found is left
+//!   out, since its kind cannot be told.
 //! - An input's `web` table (ids uploaded by other means) is returned apart,
 //!   keyed as asphalt's modules show it, for the input's `existing` ids.
 //! - Moderation states are not known: the first `moderation` run reads them.
@@ -185,6 +191,33 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
                     .find(|spec| spec.mime(ext).is_some())
                     .map(|spec| spec.name)
             });
+            let kind = match (kind, &path, extension.as_deref()) {
+                // asphalt reads these to pick Model or Animation.
+                (Some(_), None, Some("rbxm" | "rbxmx")) => {
+                    report.skipped.push((
+                        hash.clone(),
+                        format!(
+                            "input `{input_name}`: asphalt uploads a `.{}` as a Model or an                              Animation depending on what it holds, and no file with this                              content is here to tell which",
+                            extension.as_deref().unwrap_or_default()
+                        ),
+                    ));
+                    continue;
+                }
+                // Read as a plan reads them: an animation is not a model.
+                (Some(kind), Some(path), Some(ext @ ("rbxm" | "rbxmx"))) => {
+                    let checked = std::fs::read(root.join(path))
+                        .map_err(anyhow::Error::from)
+                        .and_then(|bytes| kinds.get(kind)?.check(ext, &bytes));
+                    if let Err(e) = checked {
+                        report
+                            .skipped
+                            .push((hash.clone(), format!("input `{input_name}`: {path}: {e:#}")));
+                        continue;
+                    }
+                    Some(kind)
+                }
+                (kind, _, _) => kind,
+            };
             let Some(kind) = kind else {
                 report.skipped.push((
                     hash.clone(),
@@ -330,6 +363,84 @@ mod tests {
         assert_eq!(
             import.existing["Sounds"],
             BTreeMap::from([("click".to_string(), 11), ("ui/close".to_string(), 12)])
+        );
+    }
+
+    /// Models are recorded: a `.rbxm` found by content, a `.glb` from the
+    /// pattern alone. An `.rbxm` holding an animation, and an `.rbxmx` with
+    /// no file to read, are left out with the reason.
+    #[test]
+    fn models_are_recorded_and_animations_left_out() {
+        use crate::kind::model_files::{rbxm, rbxmx};
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let crate_file = rbxm("Model");
+        let walk = rbxm("KeyframeSequence");
+        std::fs::write(dir.path().join("models/crate.rbxm"), &crate_file).unwrap();
+        std::fs::write(dir.path().join("models/walk.rbxm"), &walk).unwrap();
+        let crate_hash = rbx_core::image::hash_bytes(&crate_file);
+        let walk_hash = rbx_core::image::hash_bytes(&walk);
+        let gone_hash = rbx_core::image::hash_bytes(&rbxmx("Model"));
+        std::fs::write(
+            dir.path().join("asphalt.toml"),
+            "[inputs.Models]
+path = \"models/*.rbxm\"
+
+[inputs.Xml]
+path = \"xml/*.rbxmx\"
+
+             [inputs.Meshes]
+path = \"meshes/*.glb\"
+",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("asphalt.lock.toml"),
+            format!(
+                "version = 2
+
+[inputs.Models.{crate_hash}]
+asset_id = 1
+
+                 [inputs.Models.{walk_hash}]
+asset_id = 2
+
+[inputs.Xml.{gone_hash}]
+                 asset_id = 3
+
+[inputs.Meshes.dddd]
+asset_id = 4
+"
+            ),
+        )
+        .unwrap();
+
+        let import = import(
+            &dir.path().join("asphalt.toml"),
+            dir.path(),
+            &Kinds::builtin(),
+        )
+        .unwrap();
+        let model = &import.entries[&crate_hash];
+        assert_eq!(model.id, 1);
+        assert_eq!(model.kind, "model");
+        assert_eq!(model.bleed, None);
+        assert_eq!(model.path.as_deref(), Some("models/crate.rbxm"));
+        assert_eq!(import.entries["dddd"].kind, "model");
+        assert_eq!(import.report.entries, 2);
+        let skipped: BTreeMap<&str, &str> = import
+            .report
+            .skipped
+            .iter()
+            .map(|(h, why)| (h.as_str(), why.as_str()))
+            .collect();
+        assert!(
+            skipped[walk_hash.as_str()].contains("animation"),
+            "{skipped:?}"
+        );
+        assert!(
+            skipped[gone_hash.as_str()].contains("tell which"),
+            "{skipped:?}"
         );
     }
 }
