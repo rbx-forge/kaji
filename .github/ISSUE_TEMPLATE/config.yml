@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/rbx-forge/kaji/security/advisories/new
+    about: Report privately. Never in a public issue.
+  - name: Documentation
+    url: https://rbx-forge.github.io/kaji/
+    about: One section per tool, with every command and the CI guides. Check here first.

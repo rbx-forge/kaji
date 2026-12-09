@@ -1,5 +1,5 @@
 name: Bug report
-description: Something the tool does that it shouldn't, or doesn't do that it should
+description: Something a tool does that it shouldn't, or doesn't do that it should
 labels: ["bug"]
 body:
   - type: markdown
@@ -7,16 +7,35 @@ body:
       value: |
         Found a security problem instead? Don't file it here: use a
         [private advisory](https://github.com/rbx-forge/kaji/security/advisories/new).
-        See [SECURITY.md](https://github.com/rbx-forge/kaji/blob/main/tools/rbx-deploy/SECURITY.md).
 
         **Redact before pasting.** Universe ids, place ids and key prefixes are
         rarely needed to understand a failure; API keys and cookies never are.
 
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options:
+        - rbx-deploy (rbx)
+        - rbx-ops
+        - rbx-apikey
+        - rbx-open
+        - rbx-account
+        - rbx-grant
+        - rbx-download
+        - rbx-observe
+        - rbx-questionnaire
+        - rbx-core (the shared library)
+        - Not sure
+    validations:
+      required: true
+
   - type: input
     id: version
     attributes:
-      label: rbx --version
-      placeholder: "rbx 0.11.0"
+      label: Version
+      description: The output of `<tool> --version`.
+      placeholder: "rbx 0.22.2"
     validations:
       required: true
 
@@ -62,9 +81,9 @@ body:
     attributes:
       label: Relevant config
       description: >
-        The section of `rbxplace.toml`, `rbxshop.toml`, `rbxmeta.toml`,
-        `rbxconfig.toml` or `rbxrtbf.toml` the command reads,
-        with ids replaced by placeholders. Skip if not relevant.
+        The section of the TOML file the command reads (`rbxplace.toml`,
+        `rbxshop.toml`, `rbxapikey.toml`...), with ids replaced by
+        placeholders. Skip if not relevant.
       render: toml
     validations:
       required: false

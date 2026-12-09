@@ -1,18 +1,38 @@
 name: Feature request
-description: Something the tool should be able to do
+description: Something a tool should be able to do
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Read the non-goals first:**
-        [What this tool does not do](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy#what-this-tool-does-not-do).
+        **Read the tool's non-goals first** (rbx-deploy:
+        [what rbx does not do](https://rbx-forge.github.io/kaji/rbx-deploy/reference/non-goals/)).
         Several plausible-sounding features are deliberately out of scope, with
         the reasoning written down. If yours is on that list, the interesting
         conversation is about the reasoning, not the feature: say which part
         you think is wrong.
 
         This is a solo-maintained project. Issues are triaged, not promised.
+
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options:
+        - rbx-deploy (rbx)
+        - rbx-ops
+        - rbx-apikey
+        - rbx-open
+        - rbx-account
+        - rbx-grant
+        - rbx-download
+        - rbx-observe
+        - rbx-questionnaire
+        - rbx-core (the shared library)
+        - Not sure
+        - A new tool
+    validations:
+      required: true
 
   - type: textarea
     id: problem
@@ -44,15 +64,3 @@ body:
         those don't work is what makes the case.
     validations:
       required: false
-
-  - type: dropdown
-    id: scope
-    attributes:
-      label: Which part of the tool
-      options:
-        - Declarative reconciliation (place, shop, meta, config, rtbf, env, init, import, check)
-        - Utilities (probe, completions)
-        - Something new, none of the above
-        - Not sure
-    validations:
-      required: true
