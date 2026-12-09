@@ -123,6 +123,14 @@ pub trait AssetKind: Send + Sync {
     /// the plan applies [`KindSpec::max_bytes`] to what an upload sends.
     fn check(&self, extension: &str, bytes: &[u8]) -> Result<()>;
 
+    /// Refuse a file this kind cannot take, by reading its content: run only
+    /// for a file the plan will send or copy, after [`check`](Self::check),
+    /// so a costly read (a whole model decoded) is not paid on every plan for
+    /// files the lock already holds. Nothing by default.
+    fn check_content(&self, _extension: &str, _bytes: &[u8]) -> Result<()> {
+        Ok(())
+    }
+
     /// The bytes to upload, from the source bytes and the recipe.
     fn prepare(&self, extension: &str, bytes: &[u8], recipe: &Recipe) -> Result<Prepared>;
 }

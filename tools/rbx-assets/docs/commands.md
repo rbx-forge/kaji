@@ -72,7 +72,7 @@ Writes the id modules from the lock, without sending anything. Refused while a f
 
 ## `forget <hash or path>...`
 
-Drops entries from the lock and prints their ids. Nothing is sent: an asset cannot be deleted. For a content moderation rejected, once the file is replaced, so the next `sync` stops refusing.
+Drops entries from the lock and prints their ids. Nothing is sent: an asset cannot be deleted. For a content moderation rejected, once the file is replaced, so the next `sync` stops refusing. Also for a content the lock records under another kind than its input now says: the plan blocks it rather than reuse that id or upload over it.
 
 ## `whois <id>...`
 

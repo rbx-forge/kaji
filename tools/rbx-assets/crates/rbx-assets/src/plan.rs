@@ -393,6 +393,20 @@ pub fn build(
                     kind.spec(),
                 ),
             };
+            // The content is read only for a file this run sends or copies:
+            // decoding every model again on each plan would cost the same
+            // seconds for files the lock already holds.
+            let action = match action {
+                Action::Upload { .. } | Action::CopyLocal => {
+                    match kind.check_content(&extension, &bytes) {
+                        Ok(()) => action,
+                        Err(e) => Action::Blocked {
+                            why: format!("{e:#}"),
+                        },
+                    }
+                }
+                other => other,
+            };
             by_hash.insert(hash.clone(), found.len());
             found.push(Found {
                 item: PlanItem {
@@ -516,15 +530,25 @@ fn decide(
     let local_ok = kind.local;
     // Studio loads such a kind by asset id only: a local run keeps the cloud
     // id of one uploaded before, and cannot stand in for one that has none.
-    let no_local = |what: &str| {
-        Action::Blocked {
+    let no_local = |what: &str| Action::Blocked {
         why: format!(
-            "{} files cannot be used from Studio's content folder, only by asset id, and {what}:              upload it to the cloud first",
+            "{} files cannot be used from Studio's content folder, only by asset id, and \
+             {what}: upload it to the cloud first",
             kind.name
         ),
-    }
     };
     match entry {
+        // One content is one asset, of one kind. Reusing the id of another
+        // kind would hand a sound's id to a model module; uploading again
+        // would drop the lock's id. Neither is silent: the entry is forgotten
+        // on purpose first.
+        Some(entry) if entry.kind != input.kind => Action::Blocked {
+            why: format!(
+                "the lock records this content as {} asset {}, and input `{}` wants it as {}: \
+                 forget the entry to upload it again as {}",
+                entry.kind, entry.id, input.name, input.kind, input.kind
+            ),
+        },
         Some(entry) if entry.recipe() != input.recipe => match target {
             Target::Cloud => Action::Upload {
                 reason: UploadReason::RecipeChanged,
@@ -1056,8 +1080,96 @@ pub(crate) mod tests {
                     "{why}"
                 );
                 assert!(!why.contains("--"), "a CLI option in the library: {why}");
+                assert!(!why.contains("  "), "a lost line continuation: {why}");
             }
             other => panic!("{other:?}"),
         }
+    }
+
+    fn model_entry(id: u64, kind: &str) -> Entry {
+        Entry {
+            kind: kind.into(),
+            bleed: None,
+            ..entry(id, false, Some(ModerationState::Approved))
+        }
+    }
+
+    /// A model the lock holds is not decoded again: a file that would not
+    /// decode stays `Unchanged`. The same bytes with no entry are read, and
+    /// blocked.
+    #[test]
+    fn a_model_is_read_only_when_it_is_to_be_sent() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let bytes = b"<roblox! not really".to_vec();
+        std::fs::write(dir.path().join("models/old.rbxm"), &bytes).unwrap();
+        let mut lock = Lock::new();
+        lock.section_mut("owner")
+            .insert(rbx_core::image::hash_bytes(&bytes), model_entry(7, "model"));
+
+        let p = model_plan(dir.path(), &lock, &options(10));
+        assert!(
+            matches!(p.items[0].action, Action::Unchanged { id: 7, .. }),
+            "{:?}",
+            p.items[0]
+        );
+        let p = model_plan(dir.path(), &Lock::new(), &options(10));
+        assert_eq!(p.blocked().len(), 1, "{p:?}");
+    }
+
+    /// A model file over 20 MB is blocked by its size, not decoded.
+    #[test]
+    fn a_model_over_the_limit_is_blocked_by_its_size() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let mut bytes = crate::kind::model_files::rbxm("Model");
+        bytes.resize(20_000_001, 0);
+        std::fs::write(dir.path().join("models/big.rbxm"), &bytes).unwrap();
+        let p = model_plan(dir.path(), &Lock::new(), &options(10));
+        match &p.items[0].action {
+            Action::Blocked { why } => assert!(why.contains("over the 20000000 bytes"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The lock's entry for a content was made for another kind: blocked,
+    /// neither reused nor uploaded again over it.
+    #[test]
+    fn a_content_locked_under_another_kind_is_blocked() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let bytes = crate::kind::model_files::rbxm("Model");
+        std::fs::write(dir.path().join("models/crate.rbxm"), &bytes).unwrap();
+        let mut lock = Lock::new();
+        lock.section_mut("owner")
+            .insert(rbx_core::image::hash_bytes(&bytes), model_entry(9, "audio"));
+        for target in [Target::Cloud, Target::Local] {
+            let mut opts = options(10);
+            opts.target = target;
+            let p = model_plan(dir.path(), &lock, &opts);
+            match &p.items[0].action {
+                Action::Blocked { why } => {
+                    assert!(why.contains("as audio asset 9"), "{why}");
+                    assert!(why.contains("forget the entry"), "{why}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+    }
+
+    /// A model with a ModuleScript is planned like any other.
+    #[test]
+    fn a_model_holding_a_module_script_is_an_upload() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("models")).unwrap();
+        let xml = crate::kind::model_files::rbxmx_with_module();
+        std::fs::write(dir.path().join("models/kit.rbxmx"), &xml).unwrap();
+        std::fs::write(
+            dir.path().join("models/kit.rbxm"),
+            crate::kind::model_files::to_binary(&xml),
+        )
+        .unwrap();
+        let p = model_plan(dir.path(), &Lock::new(), &options(10));
+        assert_eq!(p.uploads(), 2, "{p:?}");
     }
 }
