@@ -58,9 +58,7 @@ struct Forgotten {
 pub fn forget(g: &Global, format: OutputFormat, targets: &[String]) -> Result<()> {
     let loaded = load(g)?;
     let resolved = who(g, &loaded)?;
-    let store = store(&loaded);
-    let mut lock = store.load()?;
-    let mut forgotten = Vec::new();
+    let mut hashes = Vec::new();
     for target in targets {
         let is_hash = target.len() == 64 && target.chars().all(|c| c.is_ascii_hexdigit());
         let hash = if is_hash {
@@ -71,15 +69,23 @@ pub fn forget(g: &Global, format: OutputFormat, targets: &[String]) -> Result<()
                 .with_context(|| format!("`{target}` is neither a hash nor a readable file"))?;
             rbx_core::image::hash_bytes(&bytes)
         };
-        let Some(entry) = lock.section_mut(&resolved.label).remove(&hash) else {
-            bail!(
-                "lock section `{}` has no entry for {target}; nothing was changed",
-                resolved.label
-            );
-        };
-        forgotten.push((hash, entry.id));
+        hashes.push((target, hash));
     }
-    store.save(&lock)?;
+    let mut forgotten = Vec::new();
+    // Nothing is written unless every target has an entry.
+    store(&loaded).update(&mut |lock| {
+        forgotten.clear();
+        for (target, hash) in &hashes {
+            let Some(entry) = lock.section_mut(&resolved.label).remove(hash) else {
+                bail!(
+                    "lock section `{}` has no entry for {target}; nothing was changed",
+                    resolved.label
+                );
+            };
+            forgotten.push((hash.clone(), entry.id));
+        }
+        Ok(())
+    })?;
     if format.is_json() {
         rbx_core::output::emit(&Forgotten {
             schema_version: SCHEMA_VERSION,
@@ -104,31 +110,32 @@ pub fn import_asphalt(g: &Global, format: OutputFormat, config: &Path) -> Result
         _ => std::path::PathBuf::from("."),
     };
     let import = rbx_assets::asphalt::import(config, &asphalt_root, &Kinds::builtin())?;
-    let store = store(&loaded);
-    let mut lock = store.load()?;
-    let section = lock.section_mut(&resolved.label);
     let mut added = 0;
     let mut merged = 0;
-    for (hash, entry) in import.entries {
-        match section.get_mut(&hash) {
-            None => {
-                section.insert(hash, entry);
-                added += 1;
-            }
-            Some(existing) => {
-                for id in std::iter::once(entry.id).chain(entry.also) {
-                    if existing.id != id && !existing.also.contains(&id) {
-                        existing.also.push(id);
-                        merged += 1;
-                    }
+    store(&loaded).update(&mut |lock| {
+        (added, merged) = (0, 0);
+        let section = lock.section_mut(&resolved.label);
+        for (hash, entry) in &import.entries {
+            match section.get_mut(hash) {
+                None => {
+                    section.insert(hash.clone(), entry.clone());
+                    added += 1;
                 }
-                if existing.path.is_none() {
-                    existing.path = entry.path;
+                Some(existing) => {
+                    for &id in std::iter::once(&entry.id).chain(&entry.also) {
+                        if existing.id != id && !existing.also.contains(&id) {
+                            existing.also.push(id);
+                            merged += 1;
+                        }
+                    }
+                    if existing.path.is_none() {
+                        existing.path = entry.path.clone();
+                    }
                 }
             }
         }
-    }
-    store.save(&lock)?;
+        Ok(())
+    })?;
 
     #[derive(Serialize)]
     struct Doc<'a> {

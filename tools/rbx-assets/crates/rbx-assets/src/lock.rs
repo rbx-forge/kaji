@@ -231,9 +231,80 @@ fn inline(entry: &Entry) -> String {
 pub trait LockStore {
     /// An absent lock is an empty one.
     fn load(&self) -> Result<Lock>;
+    /// Replace the stored lock. Callers that change it use [`update`]
+    /// instead, so two runs on one repository do not drop each other's ids.
+    ///
+    /// [`update`]: LockStore::update
     fn save(&self, lock: &Lock) -> Result<()>;
+    /// Read the stored lock, apply `change`, write it, as one step another
+    /// run cannot come between, and answer the lock as written. The default
+    /// is only as safe as `load` then `save`; a store shared between
+    /// processes overrides it.
+    fn update(&self, change: &mut dyn FnMut(&mut Lock) -> Result<()>) -> Result<Lock> {
+        let mut lock = self.load()?;
+        change(&mut lock)?;
+        self.save(&lock)?;
+        Ok(lock)
+    }
     /// For messages: a path, or what stands in for one.
     fn describe(&self) -> String;
+}
+
+/// How long a writer waits for another one's guard before giving up.
+const GUARD_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+/// A guard older than this was left by a run that died while writing: a
+/// write takes milliseconds.
+const GUARD_STALE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// `<lock>.guard`, held while one run reads, changes and writes the lock.
+/// Removed when dropped.
+struct Guard {
+    path: PathBuf,
+}
+
+impl Guard {
+    fn take(path: PathBuf) -> Result<Self> {
+        let start = std::time::Instant::now();
+        loop {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
+                Ok(_) => return Ok(Self { path }),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let stale = std::fs::metadata(&path)
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok())
+                        .is_some_and(|age| age > GUARD_STALE);
+                    if stale {
+                        let _ = std::fs::remove_file(&path);
+                        continue;
+                    }
+                    if start.elapsed() > GUARD_WAIT {
+                        bail!(
+                            "another run has been writing the lock for {} s ({} exists); if \
+                             no other run is going, delete that file",
+                            GUARD_WAIT.as_secs(),
+                            path.display()
+                        );
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                Err(e) => {
+                    return Err(anyhow::Error::new(e)
+                        .context(format!("creating the lock guard {}", path.display())))
+                }
+            }
+        }
+    }
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 /// The default store: `rbxassets.lock.toml`, read through rbx-core's version
@@ -260,6 +331,19 @@ impl LockStore for TomlLockFile {
 
     fn save(&self, lock: &Lock) -> Result<()> {
         rbx_core::lockfile::write(&self.path, &lock.render())
+    }
+
+    /// Under `<lock>.guard`: a CI sync and a local one on the same checkout
+    /// each re-read the file before writing, so neither drops the other's
+    /// new entries.
+    fn update(&self, change: &mut dyn FnMut(&mut Lock) -> Result<()>) -> Result<Lock> {
+        let mut guard = self.path.clone().into_os_string();
+        guard.push(".guard");
+        let _guard = Guard::take(PathBuf::from(guard))?;
+        let mut lock = self.load()?;
+        change(&mut lock)?;
+        self.save(&lock)?;
+        Ok(lock)
     }
 
     fn describe(&self) -> String {
@@ -379,5 +463,35 @@ mod tests {
         assert!(Lock::check_label("prod-eu_2").is_ok());
         assert!(Lock::check_label("a.b").is_err());
         assert!(Lock::check_label("").is_err());
+    }
+
+    /// Two runs writing one lock file at once keep every entry.
+    #[test]
+    fn concurrent_updates_lose_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LOCK_FILE);
+        let writers: Vec<_> = (0..2u64)
+            .map(|w| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    let store = TomlLockFile::new(path);
+                    for n in 0..40u64 {
+                        store
+                            .update(&mut |lock| {
+                                lock.section_mut("owner")
+                                    .insert(format!("{w}-{n}"), entry(w * 1000 + n));
+                                Ok(())
+                            })
+                            .unwrap();
+                    }
+                })
+            })
+            .collect();
+        for writer in writers {
+            writer.join().unwrap();
+        }
+        let lock = TomlLockFile::new(&path).load().unwrap();
+        assert_eq!(lock.section("owner").unwrap().len(), 80);
+        assert!(!dir.path().join("rbxassets.lock.toml.guard").exists());
     }
 }

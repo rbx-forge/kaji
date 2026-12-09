@@ -239,6 +239,11 @@ fn progress(format: OutputFormat, event: Event<'_>) {
         Event::CreateFailed { item, error } => {
             format!("  {} {}: {error}", "failed".red(), item.path())
         }
+        Event::Skipped { item, id } => format!(
+            "  {} {}: uploaded by another run meanwhile, as {id}",
+            "skipped".yellow(),
+            item.path()
+        ),
         Event::Waiting { ids } => format!("  waiting for {ids} id(s) to be approved..."),
         Event::StateRead { id, state } => format!("  {id}: {}", print::state(Some(state))),
     };
