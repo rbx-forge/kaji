@@ -1,0 +1,42 @@
+[package]
+name = "rbx-assets-cli"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-assets/"
+description = "Upload a Roblox game's images and sounds once per content, in moderated batches, and generate the id modules"
+authors = ["rbx-forge"]
+keywords = ["roblox", "assets", "upload", "cli"]
+categories = ["command-line-utilities", "game-development"]
+readme = "../../README.md"
+# Shipped as a binary through GitHub releases, never to crates.io. Saying so
+# lets cargo-deny accept its path dependencies, which carry no version.
+publish = false
+
+[[bin]]
+name = "rbx-assets"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+colored.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
+
+rbx-core.workspace = true
+rbx-assets = { path = "../rbx-assets" }
+
+[dev-dependencies]
+assert_cmd.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+tempfile.workspace = true
+wiremock.workspace = true
+
+[lints]
+workspace = true

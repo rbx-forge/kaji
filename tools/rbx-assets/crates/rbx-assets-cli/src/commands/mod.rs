@@ -1,0 +1,193 @@
+//! One module per group of commands, and what they share.
+
+mod check;
+mod manage;
+mod remote;
+mod sync;
+
+use std::path::Path;
+
+use anyhow::{bail, Result};
+use rbx_assets::codegen::{self, Codegen, LocalIds};
+use rbx_assets::lock::{Lock, LockStore, TomlLockFile};
+use rbx_assets::plan::Project;
+use rbx_assets::AssetsClient;
+use rbx_core::generated::GeneratedFile;
+use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
+use serde::Serialize;
+
+use crate::config::Loaded;
+use crate::context::{self, Resolved, CREATOR_VAR};
+use crate::{Cli, Command, Global, ImportCommand, TargetArg};
+
+pub async fn run(cli: Cli) -> Result<()> {
+    let format = OutputFormat::from_json_flag(cli.global.json);
+    let g = &cli.global;
+    let result = match cli.command {
+        Command::Init { force } => manage::init(g, force),
+        Command::Sync {
+            dry_run,
+            batch,
+            only,
+            plan_out,
+            plan,
+            yes,
+            target,
+            content_dir,
+        } => {
+            let args = sync::SyncArgs {
+                dry_run,
+                batch,
+                only,
+                plan_out,
+                plan,
+                yes,
+                content_dir,
+            };
+            match target {
+                TargetArg::Cloud => sync::cloud(g, format, args).await,
+                TargetArg::Local => sync::local(g, format, args),
+            }
+        }
+        Command::Check { live } => check::check(g, format, live).await,
+        Command::Moderation => remote::moderation(g, format).await,
+        Command::Rename { dry_run, yes } => remote::rename(g, format, dry_run, yes).await,
+        Command::Import(ImportCommand::Asphalt { asphalt }) => {
+            manage::import_asphalt(g, format, &asphalt)
+        }
+        Command::Codegen {
+            check,
+            target,
+            content_dir,
+        } => check::codegen(g, format, check, target, content_dir.as_deref()),
+        Command::Forget { targets } => manage::forget(g, format, &targets),
+        Command::Whois { ids, all, details } => remote::whois(g, format, ids, all, details).await,
+    };
+    if let Err(error) = &result {
+        // A run that stops still writes its one document under --json, unless
+        // the stop is a finding (`check` and friends) whose document is out.
+        let finding = error.chain().any(|c| c.is::<rbx_core::generated::Drift>());
+        if format.is_json() && !finding {
+            rbx_core::output::emit(&Stopped {
+                schema_version: SCHEMA_VERSION,
+                error: format!("{error:#}"),
+            })?;
+        }
+    }
+    result
+}
+
+#[derive(Serialize)]
+struct Stopped {
+    schema_version: u32,
+    error: String,
+}
+
+pub(crate) fn load(g: &Global) -> Result<Loaded> {
+    Loaded::load(&g.config)
+}
+
+pub(crate) fn who(g: &Global, loaded: &Loaded) -> Result<Resolved> {
+    let var = std::env::var(CREATOR_VAR).ok();
+    context::resolve(
+        g.env.as_deref(),
+        &g.places,
+        loaded.config.creator,
+        var.as_deref(),
+    )
+}
+
+pub(crate) fn store(loaded: &Loaded) -> TomlLockFile {
+    TomlLockFile::new(loaded.lock_path())
+}
+
+pub(crate) fn client(g: &Global) -> Result<AssetsClient> {
+    let key = rbx_core::api::require_api_key(g.api_key.as_deref())?;
+    Ok(AssetsClient::new(key))
+}
+
+pub(crate) fn has_key(g: &Global) -> bool {
+    rbx_core::api::present_api_key(g.api_key.as_deref()).is_some()
+}
+
+pub(crate) fn today() -> String {
+    chrono::Utc::now().format("%Y-%m-%d").to_string()
+}
+
+/// The modules of every input with a `codegen` table, and the files without
+/// an id.
+pub(crate) fn render_modules(
+    loaded: &Loaded,
+    project: &Project,
+    lock: &Lock,
+    label: &str,
+    local: Option<&LocalIds>,
+) -> Result<(Vec<GeneratedFile>, Vec<String>)> {
+    let mut files = Vec::new();
+    let mut missing = Vec::new();
+    for (name, settings, generator) in loaded.codegen_inputs() {
+        let Some(input) = project.inputs.iter().find(|i| i.name == name) else {
+            continue;
+        };
+        let resolved = codegen::resolve(project, input, lock, label, local)?;
+        missing.extend(resolved.missing);
+        let module = settings
+            .output
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&name)
+            .to_string();
+        let text = generator.render(&module, &resolved.entries)?;
+        files.push(GeneratedFile::new(loaded.root.join(&settings.output), text));
+    }
+    Ok((files, missing))
+}
+
+/// Write the modules; refuse while a file has no id.
+pub(crate) fn write_modules(
+    loaded: &Loaded,
+    project: &Project,
+    lock: &Lock,
+    label: &str,
+    local: Option<&LocalIds>,
+    format: OutputFormat,
+) -> Result<Vec<String>> {
+    let (files, missing) = render_modules(loaded, project, lock, label, local)?;
+    if !missing.is_empty() {
+        bail!(
+            "{} file(s) have no id yet, so the modules were not written: {}{}. Run \
+             `rbx-assets sync` first.",
+            missing.len(),
+            missing
+                .iter()
+                .take(10)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", "),
+            if missing.len() > 10 { ", ..." } else { "" }
+        );
+    }
+    let mut written = Vec::new();
+    for file in files {
+        let current = std::fs::read_to_string(&file.path).ok();
+        if current.as_deref() != Some(file.content.as_str()) {
+            file.write()?;
+            format.note(format!("wrote {}", shown(&loaded.root, &file.path)));
+        }
+        written.push(shown(&loaded.root, &file.path));
+    }
+    Ok(written)
+}
+
+pub(crate) fn lock_of(loaded: &Loaded) -> Result<Lock> {
+    store(loaded).load()
+}
+
+/// Relative display of a path under the root.
+pub(crate) fn shown(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .display()
+        .to_string()
+        .replace('\\', "/")
+}

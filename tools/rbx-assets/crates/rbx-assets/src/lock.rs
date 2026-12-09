@@ -1,0 +1,383 @@
+//! The lock: which asset id each content was uploaded as.
+//!
+//! Plain TOML, one line per asset, readable by anything that reads TOML (Lune
+//! included) without this crate:
+//!
+//! ```toml
+//! version = 1
+//!
+//! [creators.owner]
+//! "0d69...f3ee" = { id = 1234567890, kind = "image", bleed = false, moderation = "Approved", since = "2026-12-09", uploaded = "2026-12-09", path = "assets/a.png", source = "pack-a" }
+//! ```
+//!
+//! - **The key is the BLAKE3 of the source file's bytes**, before any
+//!   preparation, as asphalt keyed its lock, so an asphalt lock imports
+//!   without loss and a Lune script can check it with `serde.hash`. The recipe
+//!   the content was uploaded with (`bleed`) is recorded beside the id, so a
+//!   change of recipe is still seen. `rbx-shop` hashes its prepared icons
+//!   instead; the raw key is the choice here for the two reasons above.
+//! - **One section per creator label**, never per creator id: some
+//!   repositories must not commit a group or user id. The label is `owner`
+//!   unless the run says otherwise, and maps to an id at run time.
+//! - **One content, one asset**, whatever input it is found under.
+//! - `uploaded`, `path` and `source` are written once, at upload, and never
+//!   rewritten: `path` says where the file was then, for `whois`, and is never
+//!   used to match a file. There is no "last checked" stamp, which would
+//!   rewrite every line on each check.
+//! - Local Studio ids are never here: they are derived from the hash.
+//!
+//! Where the lock lives is a [`LockStore`]: [`TomlLockFile`] by default.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use anyhow::{bail, Result};
+use rbx_core::api::assets::ModerationState;
+use rbx_core::lockfile::LockfileFormat;
+use serde::{Deserialize, Serialize};
+
+use crate::kind::Recipe;
+
+pub const LOCK_FILE: &str = "rbxassets.lock.toml";
+pub const VERSION: u32 = 1;
+
+pub const FORMAT: LockfileFormat = LockfileFormat {
+    name: LOCK_FILE,
+    current: VERSION,
+    migrations: &[],
+};
+
+/// The label a run writes to when nothing names another.
+pub const DEFAULT_LABEL: &str = "owner";
+
+/// One uploaded content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub id: u64,
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bleed: Option<bool>,
+    /// The last moderation state read. Absent until one is read (imports).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moderation: Option<ModerationState>,
+    /// The date `moderation` was first seen with its current value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uploaded: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Other ids known for the same content (an import that met two, or an
+    /// upload replaced after a recipe change). Kept so no id is ever lost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<u64>,
+}
+
+impl Entry {
+    pub fn recipe(&self) -> Recipe {
+        Recipe { bleed: self.bleed }
+    }
+
+    pub fn is_approved(&self) -> bool {
+        self.moderation == Some(ModerationState::Approved)
+    }
+
+    /// Record a state read on `today`. `since` moves only when the state does.
+    pub fn observe(&mut self, state: ModerationState, today: &str) {
+        if self.moderation.as_ref() != Some(&state) {
+            self.moderation = Some(state);
+            self.since = Some(today.to_string());
+        }
+    }
+}
+
+/// The whole lock.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lock {
+    #[serde(default = "current_version")]
+    pub version: u32,
+    #[serde(default)]
+    pub creators: BTreeMap<String, BTreeMap<String, Entry>>,
+}
+
+fn current_version() -> u32 {
+    VERSION
+}
+
+/// An empty lock of the current version. Derived, it would say version 0,
+/// and the next load would refuse the file it wrote.
+impl Default for Lock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Lock {
+    pub fn new() -> Self {
+        Self {
+            version: VERSION,
+            creators: BTreeMap::new(),
+        }
+    }
+
+    pub fn section(&self, label: &str) -> Option<&BTreeMap<String, Entry>> {
+        self.creators.get(label)
+    }
+
+    pub fn section_mut(&mut self, label: &str) -> &mut BTreeMap<String, Entry> {
+        self.creators.entry(label.to_string()).or_default()
+    }
+
+    pub fn get(&self, label: &str, hash: &str) -> Option<&Entry> {
+        self.creators.get(label)?.get(hash)
+    }
+
+    /// The entry holding `id`, in any section, as its id or in `also`.
+    pub fn find_id(&self, id: u64) -> Option<(&str, &str, &Entry)> {
+        self.creators.iter().find_map(|(label, entries)| {
+            entries
+                .iter()
+                .find(|(_, e)| e.id == id || e.also.contains(&id))
+                .map(|(hash, e)| (label.as_str(), hash.as_str(), e))
+        })
+    }
+
+    /// The lock as written to disk: one line per entry, sections and entries
+    /// sorted, so a diff shows exactly the assets that changed.
+    pub fn render(&self) -> String {
+        let mut out = String::new();
+        out.push_str(
+            "# Written by rbx-assets. One line per uploaded content, keyed by the BLAKE3 of the\n\
+             # file's bytes, under the label of the creator it was uploaded for. Commit it:\n\
+             # every uploaded asset carries the same neutral name, so this file is the only\n\
+             # map from an asset id back to a file.\n",
+        );
+        out.push_str(&format!("version = {}\n", self.version));
+        for (label, entries) in &self.creators {
+            if entries.is_empty() {
+                continue;
+            }
+            out.push_str(&format!("\n[creators.{}]\n", key(label)));
+            for (hash, entry) in entries {
+                out.push_str(&format!("{} = {}\n", quote(hash), inline(entry)));
+            }
+        }
+        out
+    }
+
+    /// Refuse a label that cannot be a bare TOML key, so the file stays one a
+    /// person reads without quoting rules.
+    pub fn check_label(label: &str) -> Result<()> {
+        if label.is_empty()
+            || !label
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            bail!("`{label}` is not a usable creator label: letters, digits, `-` and `_` only");
+        }
+        Ok(())
+    }
+}
+
+fn quote(text: &str) -> String {
+    toml::Value::String(text.to_string()).to_string()
+}
+
+fn key(text: &str) -> String {
+    if !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        text.to_string()
+    } else {
+        quote(text)
+    }
+}
+
+fn inline(entry: &Entry) -> String {
+    let mut fields = vec![
+        format!("id = {}", entry.id),
+        format!("kind = {}", quote(&entry.kind)),
+    ];
+    if let Some(bleed) = entry.bleed {
+        fields.push(format!("bleed = {bleed}"));
+    }
+    if let Some(state) = &entry.moderation {
+        fields.push(format!("moderation = {}", quote(state.as_str())));
+    }
+    for (name, value) in [
+        ("since", &entry.since),
+        ("uploaded", &entry.uploaded),
+        ("path", &entry.path),
+        ("source", &entry.source),
+    ] {
+        if let Some(value) = value {
+            fields.push(format!("{name} = {}", quote(value)));
+        }
+    }
+    if !entry.also.is_empty() {
+        let ids: Vec<String> = entry.also.iter().map(u64::to_string).collect();
+        fields.push(format!("also = [{}]", ids.join(", ")));
+    }
+    format!("{{ {} }}", fields.join(", "))
+}
+
+/// Where a lock is kept. The engine and the sync only ever see this.
+pub trait LockStore {
+    /// An absent lock is an empty one.
+    fn load(&self) -> Result<Lock>;
+    fn save(&self, lock: &Lock) -> Result<()>;
+    /// For messages: a path, or what stands in for one.
+    fn describe(&self) -> String;
+}
+
+/// The default store: `rbxassets.lock.toml`, read through rbx-core's version
+/// check and written with its atomic write.
+#[derive(Debug, Clone)]
+pub struct TomlLockFile {
+    pub path: PathBuf,
+}
+
+impl TomlLockFile {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl LockStore for TomlLockFile {
+    fn load(&self) -> Result<Lock> {
+        Ok(FORMAT.load::<Lock>(&self.path)?.unwrap_or_default())
+    }
+
+    fn save(&self, lock: &Lock) -> Result<()> {
+        rbx_core::lockfile::write(&self.path, &lock.render())
+    }
+
+    fn describe(&self) -> String {
+        self.path.display().to_string()
+    }
+}
+
+/// A lock kept in memory, for tests and for callers that keep theirs
+/// elsewhere.
+#[derive(Debug, Default)]
+pub struct MemoryLock {
+    pub lock: std::sync::Mutex<Lock>,
+    pub saves: std::sync::atomic::AtomicUsize,
+}
+
+impl LockStore for MemoryLock {
+    fn load(&self) -> Result<Lock> {
+        Ok(self
+            .lock
+            .lock()
+            .map_err(|_| anyhow::anyhow!("lock poisoned"))?
+            .clone())
+    }
+
+    fn save(&self, lock: &Lock) -> Result<()> {
+        *self
+            .lock
+            .lock()
+            .map_err(|_| anyhow::anyhow!("lock poisoned"))? = lock.clone();
+        self.saves.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn describe(&self) -> String {
+        "the in-memory lock".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(id: u64) -> Entry {
+        Entry {
+            id,
+            kind: "image".into(),
+            bleed: Some(false),
+            moderation: Some(ModerationState::Approved),
+            since: Some("2026-12-09".into()),
+            uploaded: Some("2026-12-09".into()),
+            path: Some("assets/a \"b\".png".into()),
+            source: Some("pack-a".into()),
+            also: vec![],
+        }
+    }
+
+    #[test]
+    fn an_entry_is_one_line_and_reads_back() {
+        let mut lock = Lock::new();
+        lock.section_mut("owner")
+            .insert("aaaa".into(), entry(1234567890));
+        let text = lock.render();
+        let line = text.lines().find(|l| l.starts_with("\"aaaa\"")).unwrap();
+        assert!(line.contains("id = 1234567890"), "{line}");
+        assert!(line.contains(r#"moderation = "Approved""#), "{line}");
+
+        let back: Lock = toml::from_str(&text).unwrap();
+        assert_eq!(back, lock);
+    }
+
+    #[test]
+    fn the_file_round_trips_through_the_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = TomlLockFile::new(dir.path().join(LOCK_FILE));
+        assert_eq!(store.load().unwrap(), Lock::new());
+        // A first save from an absent lock reads back: the version is right.
+        store.save(&store.load().unwrap()).unwrap();
+        assert_eq!(store.load().unwrap().version, VERSION);
+        let mut lock = Lock::new();
+        let mut e = entry(7);
+        e.also = vec![8, 9];
+        lock.section_mut("prod").insert("bbbb".into(), e);
+        store.save(&lock).unwrap();
+        assert_eq!(store.load().unwrap(), lock);
+    }
+
+    #[test]
+    fn a_newer_lock_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(LOCK_FILE);
+        std::fs::write(&path, "version = 2\n").unwrap();
+        assert!(TomlLockFile::new(path).load().is_err());
+    }
+
+    #[test]
+    fn since_moves_only_with_the_state() {
+        let mut e = entry(1);
+        e.observe(ModerationState::Approved, "2026-12-10");
+        assert_eq!(e.since.as_deref(), Some("2026-12-09"));
+        e.observe(ModerationState::Rejected, "2026-12-11");
+        assert_eq!(e.since.as_deref(), Some("2026-12-11"));
+    }
+
+    #[test]
+    fn an_id_is_found_in_also() {
+        let mut lock = Lock::new();
+        let mut e = entry(1);
+        e.also = vec![2];
+        lock.section_mut("owner").insert("h".into(), e);
+        assert_eq!(lock.find_id(2).unwrap().1, "h");
+        assert!(lock.find_id(3).is_none());
+    }
+
+    #[test]
+    fn labels_are_bare_keys() {
+        assert!(Lock::check_label("owner").is_ok());
+        assert!(Lock::check_label("prod-eu_2").is_ok());
+        assert!(Lock::check_label("a.b").is_err());
+        assert!(Lock::check_label("").is_err());
+    }
+}

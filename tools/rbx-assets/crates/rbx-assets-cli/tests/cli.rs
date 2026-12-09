@@ -1,0 +1,233 @@
+//! The binary, offline: config, plan, exit codes and the lock commands. What
+//! is sent to Roblox is tested in the library, against a mock server.
+
+use std::path::Path;
+
+use assert_cmd::Command;
+
+const KEY: &str = "test-key-never-printed-0123456789";
+
+fn png(path: &Path, rgb: [u8; 3]) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([rgb[0], rgb[1], rgb[2], 255]))
+        .save(path)
+        .unwrap();
+}
+
+fn bin(dir: &Path) -> Command {
+    let mut cmd = Command::cargo_bin("rbx-assets").unwrap();
+    cmd.current_dir(dir)
+        .env_remove("RBX_API_KEY")
+        .env_remove("RBX_ASSETS_CREATOR")
+        .env("NO_COLOR", "1");
+    cmd
+}
+
+/// A project with two images, a source and a module.
+fn project() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    bin(dir.path()).arg("init").assert().success();
+    let mut config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
+    config.push_str(
+        "\n[creator]\ntype = \"group\"\nid = 1234567890\n\n\
+         [sources.lab]\nname = \"Generated\"\nlicence = \"CC0-1.0\"\n\n\
+         [inputs.art]\nkind = \"image\"\npath = \"art/*.png\"\nbleed = false\n\
+         privacy = \"Default\"\nsource = \"lab\"\n\
+         codegen = { output = \"src/Art.luau\", style = \"flat\", strip_extensions = true }\n",
+    );
+    // The template's commented [creator] stays a comment; this one is real.
+    std::fs::write(dir.path().join("rbxassets.toml"), config).unwrap();
+    png(&dir.path().join("art/red.png"), [200, 30, 30]);
+    png(&dir.path().join("art/blue.png"), [30, 30, 200]);
+    dir
+}
+
+fn hash_of(path: &Path) -> String {
+    rbx_core::image::hash_bytes(&std::fs::read(path).unwrap())
+}
+
+fn write_lock(dir: &Path, lines: &[(String, u64, &str)]) {
+    let mut text = String::from("version = 1\n\n[creators.owner]\n");
+    for (hash, id, state) in lines {
+        text.push_str(&format!(
+            "\"{hash}\" = {{ id = {id}, kind = \"image\", bleed = false, moderation = \"{state}\", source = \"lab\" }}\n"
+        ));
+    }
+    std::fs::write(dir.join("rbxassets.lock.toml"), text).unwrap();
+}
+
+#[test]
+fn init_refuses_to_overwrite() {
+    let dir = project();
+    bin(dir.path()).arg("init").assert().failure();
+    bin(dir.path()).args(["init", "--force"]).assert().success();
+}
+
+#[test]
+fn the_dry_run_plans_every_new_file_and_sends_nothing() {
+    let dir = project();
+    let out = bin(dir.path())
+        .args(["sync", "--dry-run", "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let doc: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(doc["dry_run"], true);
+    let items = doc["plan"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|i| i["action"] == "upload"), "{doc}");
+    assert!(!dir.path().join("rbxassets.lock.toml").exists());
+}
+
+#[test]
+fn sync_without_a_terminal_refuses_before_sending() {
+    let dir = project();
+    let assert = bin(dir.path())
+        .args(["sync", "--json"])
+        .env("RBX_API_KEY", KEY)
+        .assert()
+        .failure();
+    let out = String::from_utf8_lossy(&assert.get_output().stdout).to_string();
+    let err = String::from_utf8_lossy(&assert.get_output().stderr).to_string();
+    assert!(out.contains("refusing to upload"), "{out}");
+    assert!(!out.contains(KEY) && !err.contains(KEY));
+}
+
+#[test]
+fn check_exits_2_until_everything_is_uploaded_and_generated() {
+    let dir = project();
+    bin(dir.path()).arg("check").assert().code(2);
+
+    let red = hash_of(&dir.path().join("art/red.png"));
+    let blue = hash_of(&dir.path().join("art/blue.png"));
+    write_lock(
+        dir.path(),
+        &[
+            (red.clone(), 11, "Approved"),
+            (blue.clone(), 22, "Reviewing"),
+        ],
+    );
+    bin(dir.path()).args(["codegen"]).assert().success();
+    let module = std::fs::read_to_string(dir.path().join("src/Art.luau")).unwrap();
+    assert!(
+        module.contains("[\"red\"] = \"rbxassetid://11\""),
+        "{module}"
+    );
+    // Still 2: one entry is not Approved.
+    bin(dir.path()).arg("check").assert().code(2);
+
+    write_lock(dir.path(), &[(red, 11, "Approved"), (blue, 22, "Approved")]);
+    bin(dir.path()).arg("check").assert().success();
+    bin(dir.path())
+        .args(["codegen", "--check"])
+        .assert()
+        .success();
+
+    // A module edited by hand is stale.
+    std::fs::write(dir.path().join("src/Art.luau"), "return {}\n").unwrap();
+    bin(dir.path())
+        .args(["codegen", "--check"])
+        .assert()
+        .code(2);
+}
+
+#[test]
+fn codegen_refuses_while_a_file_has_no_id() {
+    let dir = project();
+    bin(dir.path()).arg("codegen").assert().failure();
+    assert!(!dir.path().join("src/Art.luau").exists());
+}
+
+#[test]
+fn a_local_id_in_a_scanned_folder_fails_check() {
+    let dir = project();
+    let red = hash_of(&dir.path().join("art/red.png"));
+    let blue = hash_of(&dir.path().join("art/blue.png"));
+    write_lock(dir.path(), &[(red, 11, "Approved"), (blue, 22, "Approved")]);
+    bin(dir.path()).arg("codegen").assert().success();
+    std::fs::write(
+        dir.path().join("src/Pasted.luau"),
+        "return \"rbxasset://.rbx-assets-game/aaaa.png\"\n",
+    )
+    .unwrap();
+    let out = bin(dir.path()).args(["check", "--json"]).assert().code(2);
+    let doc: serde_json::Value = serde_json::from_slice(&out.get_output().stdout).unwrap();
+    assert_eq!(doc["local_ids"].as_array().unwrap().len(), 1, "{doc}");
+}
+
+#[test]
+fn forget_drops_an_entry_by_path() {
+    let dir = project();
+    let red = hash_of(&dir.path().join("art/red.png"));
+    write_lock(dir.path(), &[(red.clone(), 11, "Rejected")]);
+    // A rejected content blocks the plan until it is forgotten.
+    bin(dir.path())
+        .args(["sync", "--dry-run"])
+        .assert()
+        .success();
+    bin(dir.path())
+        .args(["forget", "art/red.png"])
+        .assert()
+        .success();
+    let lock = std::fs::read_to_string(dir.path().join("rbxassets.lock.toml")).unwrap();
+    assert!(!lock.contains(&red));
+    bin(dir.path())
+        .args(["forget", "art/red.png"])
+        .assert()
+        .failure();
+}
+
+#[test]
+fn import_asphalt_records_ids_by_content() {
+    let dir = project();
+    let red = hash_of(&dir.path().join("art/red.png"));
+    std::fs::write(
+        dir.path().join("asphalt.toml"),
+        "[creator]\ntype = \"group\"\nid = 1234567890\n\n\
+         [inputs.art]\npath = \"art/**/*.png\"\noutput_path = \"src\"\nbleed = false\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("asphalt.lock.toml"),
+        format!("version = 2\n\n[inputs.art]\n\"{red}\" = {{ asset_id = 77 }}\n"),
+    )
+    .unwrap();
+    bin(dir.path())
+        .args(["import", "asphalt"])
+        .assert()
+        .success();
+    let lock = std::fs::read_to_string(dir.path().join("rbxassets.lock.toml")).unwrap();
+    assert!(lock.contains(&red) && lock.contains("id = 77"), "{lock}");
+    // Imported, it is no longer planned for upload.
+    let out = bin(dir.path())
+        .args(["sync", "--dry-run", "--json"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let doc: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    let uploads = doc["plan"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["action"] == "upload")
+        .count();
+    assert_eq!(uploads, 1, "{doc}");
+}
+
+#[test]
+fn help_does_not_show_the_key() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = bin(dir.path())
+        .env("RBX_API_KEY", KEY)
+        .args(["sync", "--help"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    assert!(!String::from_utf8_lossy(&out).contains(KEY));
+}

@@ -1,0 +1,295 @@
+//! `check`, the offline publish gate, and `codegen`.
+
+use std::path::Path;
+
+use anyhow::{bail, Result};
+use colored::Colorize;
+use rbx_assets::batching::FixedBatches;
+use rbx_assets::codegen::{holds_local_ids, LocalIds};
+use rbx_assets::kind::Kinds;
+use rbx_assets::lock::LockStore;
+use rbx_assets::plan::{self, Action, PlanCreator, PlanOptions, Target};
+use rbx_assets::ModerationState;
+use rbx_core::generated::{compare, Drift};
+use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
+use serde::Serialize;
+
+use super::{client, load, render_modules, shown, store, today, who, write_modules};
+use crate::{Global, TargetArg};
+
+#[derive(Debug, Default, Serialize)]
+struct Findings {
+    schema_version: u32,
+    /// Files with no id under this run's lock section.
+    not_uploaded: Vec<String>,
+    /// Files that cannot be sent as they are.
+    blocked: Vec<String>,
+    /// `(path, id, state)` of used entries not `Approved`.
+    not_approved: Vec<(String, u64, String)>,
+    /// Modules that differ from what the lock gives.
+    stale_modules: Vec<String>,
+    /// Modules, or scanned files, holding a local Studio id.
+    local_ids: Vec<String>,
+    /// Source ids the lock names and the config does not describe.
+    dangling_sources: Vec<String>,
+}
+
+impl Findings {
+    fn is_clean(&self) -> bool {
+        self.not_uploaded.is_empty()
+            && self.blocked.is_empty()
+            && self.not_approved.is_empty()
+            && self.stale_modules.is_empty()
+            && self.local_ids.is_empty()
+            && self.dangling_sources.is_empty()
+    }
+}
+
+pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
+    let loaded = load(g)?;
+    let resolved = who(g, &loaded)?;
+    let label = resolved.label.as_str();
+    let project = loaded.project()?;
+    let store = store(&loaded);
+    let mut lock = store.load()?;
+
+    if live {
+        let client = client(g)?;
+        let day = today();
+        let mut changed = false;
+        if let Some(section) = lock.creators.get_mut(label) {
+            for entry in section.values_mut().filter(|e| !e.is_approved()) {
+                let record = client.get(entry.id).await?;
+                if let Some(state) = record.moderation {
+                    if entry.moderation.as_ref() != Some(&state) {
+                        entry.observe(state, &day);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if changed {
+            store.save(&lock)?;
+        }
+    }
+
+    let policy = loaded.policy(None);
+    let plan = plan::build(
+        &project,
+        &lock,
+        &Kinds::builtin(),
+        &loaded.naming()?,
+        &FixedBatches {
+            policy: policy.clone(),
+        },
+        &PlanOptions {
+            target: Target::Cloud,
+            creator: PlanCreator {
+                label: label.to_string(),
+                kind: None,
+            },
+            policy,
+            only: vec![],
+        },
+    )?;
+
+    let mut f = Findings {
+        schema_version: SCHEMA_VERSION,
+        ..Findings::default()
+    };
+    for item in &plan.items {
+        match &item.action {
+            Action::Upload { .. } => f.not_uploaded.push(item.path().to_string()),
+            Action::Blocked { why } => f.blocked.push(format!("{}: {why}", item.path())),
+            Action::Unchanged { id, moderation } => {
+                if moderation.as_ref() != Some(&ModerationState::Approved) {
+                    let state = moderation
+                        .as_ref()
+                        .map(|m| m.to_string())
+                        .unwrap_or_else(|| "unknown".into());
+                    f.not_approved.push((item.path().to_string(), *id, state));
+                }
+            }
+            Action::CopyLocal => {}
+        }
+    }
+
+    let (modules, _) = render_modules(&loaded, &project, &lock, label, None)?;
+    for module in &modules {
+        if let Ok(text) = std::fs::read_to_string(&module.path) {
+            if holds_local_ids(&text) {
+                f.local_ids.push(shown(&loaded.root, &module.path));
+            }
+        }
+        if compare(&module.content, &module.path)?.is_drift() {
+            f.stale_modules.push(shown(&loaded.root, &module.path));
+        }
+    }
+    if let Some(local) = &loaded.config.local {
+        let roots: Vec<_> = local.scan.iter().map(|p| loaded.root.join(p)).collect();
+        for hit in rbx_assets::scan::scan(&roots)? {
+            let where_ = format!("{}:{}", shown(&loaded.root, &hit.path), hit.line);
+            if !f.local_ids.iter().any(|m| where_.starts_with(m.as_str())) {
+                f.local_ids.push(where_);
+            }
+        }
+    }
+    for entries in lock.creators.values() {
+        for entry in entries.values() {
+            if let Some(source) = &entry.source {
+                if !loaded.config.sources.contains_key(source)
+                    && !f.dangling_sources.contains(source)
+                {
+                    f.dangling_sources.push(source.clone());
+                }
+            }
+        }
+    }
+
+    if format.is_json() {
+        rbx_core::output::emit(&f)?;
+    } else {
+        report(&f);
+    }
+    if f.is_clean() {
+        Ok(())
+    } else {
+        Err(Drift::new("rbx-assets check found something to act on (see above)").into())
+    }
+}
+
+fn report(f: &Findings) {
+    if f.is_clean() {
+        println!(
+            "{} every file is uploaded and approved, every module is current.",
+            "✓".green()
+        );
+        return;
+    }
+    let list = |title: &str, items: Vec<String>| {
+        if !items.is_empty() {
+            println!("{} {title} ({}):", "✗".red(), items.len());
+            for item in items.iter().take(20) {
+                println!("    {item}");
+            }
+            if items.len() > 20 {
+                println!("    ... and {} more", items.len() - 20);
+            }
+        }
+    };
+    list(
+        "not uploaded: run `rbx-assets sync`",
+        f.not_uploaded.clone(),
+    );
+    list("blocked", f.blocked.clone());
+    list(
+        "not approved: run `rbx-assets moderation`, or `check --live`",
+        f.not_approved
+            .iter()
+            .map(|(p, id, s)| format!("{p}  id {id}  {s}"))
+            .collect(),
+    );
+    list(
+        "stale modules: run `rbx-assets codegen`",
+        f.stale_modules.clone(),
+    );
+    list(
+        "local Studio ids present: run `rbx-assets sync` and regenerate",
+        f.local_ids.clone(),
+    );
+    list(
+        "lock entries naming a source rbxassets.toml does not describe: add its [sources] entry back",
+        f.dangling_sources.clone(),
+    );
+}
+
+pub fn codegen(
+    g: &Global,
+    format: OutputFormat,
+    check: bool,
+    target: TargetArg,
+    content_dir: Option<&Path>,
+) -> Result<()> {
+    let loaded = load(g)?;
+    let resolved = who(g, &loaded)?;
+    let project = loaded.project()?;
+    let lock = store(&loaded).load()?;
+    let local = match target {
+        TargetArg::Cloud => None,
+        TargetArg::Local => {
+            let settings = loaded.local()?;
+            let explicit = content_dir.map(Path::to_path_buf).or_else(|| {
+                (settings.content_dir != "auto").then(|| loaded.root.join(&settings.content_dir))
+            });
+            Some(LocalIds {
+                content: rbx_assets::local::content_dir(explicit.as_deref())?,
+                project: settings.project.clone(),
+            })
+        }
+    };
+    if loaded.codegen_inputs().is_empty() {
+        format.note("No input has a `codegen` table: nothing to write.");
+        return Ok(());
+    }
+    if !check {
+        write_modules(
+            &loaded,
+            &project,
+            &lock,
+            &resolved.label,
+            local.as_ref(),
+            format,
+        )?;
+        return Ok(());
+    }
+    let (modules, missing) =
+        render_modules(&loaded, &project, &lock, &resolved.label, local.as_ref())?;
+    let mut stale = Vec::new();
+    for module in &modules {
+        if compare(&module.content, &module.path)?.is_drift() {
+            stale.push(shown(&loaded.root, &module.path));
+        }
+    }
+    #[derive(Serialize)]
+    struct Doc<'a> {
+        schema_version: u32,
+        stale: &'a [String],
+        not_uploaded: &'a [String],
+    }
+    if format.is_json() {
+        rbx_core::output::emit(&Doc {
+            schema_version: SCHEMA_VERSION,
+            stale: &stale,
+            not_uploaded: &missing,
+        })?;
+    } else {
+        for module in &modules {
+            let path = shown(&loaded.root, &module.path);
+            if stale.contains(&path) {
+                println!("{} {path}", "✗".red());
+            } else {
+                println!("{} {path}", "✓".green());
+            }
+        }
+        if !missing.is_empty() {
+            println!(
+                "{} {} file(s) have no id yet: run `rbx-assets sync`",
+                "✗".red(),
+                missing.len()
+            );
+        }
+    }
+    if !stale.is_empty() || !missing.is_empty() {
+        return Err(Drift::new(format!(
+            "{} module(s) stale, {} file(s) without an id: run `rbx-assets codegen` after \
+             `rbx-assets sync`",
+            stale.len(),
+            missing.len()
+        ))
+        .into());
+    }
+    if modules.is_empty() {
+        bail!("no module to compare");
+    }
+    Ok(())
+}

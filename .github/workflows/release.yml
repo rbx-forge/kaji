@@ -35,6 +35,7 @@ on:
       - "rbx-v*"
       - "rbx-account-v*"
       - "rbx-apikey-v*"
+      - "rbx-assets-v*"
       - "rbx-download-v*"
       - "rbx-grant-v*"
       - "rbx-observe-v*"
@@ -134,6 +135,11 @@ jobs:
               # and a static libstdc++ through zig has not been proven to run.
               # The gnu binary will not start on a distribution older than the
               # runner; build from source there until musl lands.
+              targets="$gnu,$windows,$macos" ;;
+            rbx-assets)
+              # Two crates: the engine library and the command line that ships
+              # the binary.
+              tool=rbx-assets; package=rbx-assets-cli; binary=rbx-assets
               targets="$gnu,$windows,$macos" ;;
             rbx-ops|rbx-observe|rbx-apikey|rbx-download|rbx-grant|rbx-open)
               tool="$prefix"; package="$prefix"; binary="$prefix"

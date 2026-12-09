@@ -16,9 +16,9 @@ name: CI
 # 3. Any tool that depends by path on an affected tool is affected too,
 #    transitively. The dependency graph is read from `cargo metadata`, not
 #    written down here, so today a change under `tools/rbx-core/` tests
-#    rbx-core and its seven consumers (rbx-apikey, rbx-deploy, rbx-download,
-#    rbx-grant, rbx-open, rbx-ops, rbx-questionnaire), and not rbx-account or
-#    rbx-observe, which do not use it.
+#    rbx-core and its eight consumers (rbx-apikey, rbx-assets, rbx-deploy,
+#    rbx-download, rbx-grant, rbx-open, rbx-ops, rbx-questionnaire), and not
+#    rbx-account or rbx-observe, which do not use it.
 # 4. A change to a file every tool builds with tests everything: the root
 #    Cargo.toml and Cargo.lock, .cargo/, rust-toolchain*, deny.toml, the
 #    rustfmt and clippy configs, and this file.
@@ -164,6 +164,12 @@ jobs:
                   msrv=("1.88", U, "--all-targets"), doc=False),
               # Windows: where most people run it, and the TLS stack differs.
               "rbx-grant": dict(
+                  test=[(U, "--all-targets"), (W, "--all-targets")],
+                  clippy=(U, "--all-targets"),
+                  msrv=("1.88", U, "--all-targets"), doc=False),
+              # Windows: the content folder and the lock paths differ there,
+              # and it is where most people run it.
+              "rbx-assets": dict(
                   test=[(U, "--all-targets"), (W, "--all-targets")],
                   clippy=(U, "--all-targets"),
                   msrv=("1.88", U, "--all-targets"), doc=False),

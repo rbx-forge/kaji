@@ -1,0 +1,122 @@
+# Configuration
+
+`rbxassets.toml` lives in the project root: every path in it is relative to its folder. `rbx-assets init` writes it with every default spelled out; nothing the tool sends depends on a value you cannot see in the file. An unknown key is refused, so a typo is an error rather than a setting silently ignored.
+
+## `[naming.<kind>]`
+
+```toml
+[naming.image]
+display_name = "Asset"
+description = "Asset"
+```
+
+The display name and description of every asset of that kind. One neutral text for all: a moderation notice cites the asset, and a file name would say which pack the art came from. Roblox refuses its own brand (`roblox`, `rbx`) in these fields, and a description is at most 1000 characters; both are checked before anything is sent. A kind with no table cannot be uploaded.
+
+## `[batching]`
+
+```toml
+[batching]
+size = 10
+wait = "approved"
+timeout_secs = 600
+```
+
+- `size`: uploads per batch. An input's `batch_size` replaces it for that input's files, and `sync --batch N` replaces every size for one run. A batch never mixes inputs.
+- `wait`: `approved` reads every new id until Roblox says `Approved`; `operation` only waits for each upload to finish and accepts `Reviewing`.
+- `timeout_secs`: how long one batch may wait. Past it the run stops; the ids stay `Reviewing` in the lock and the next `sync` reads them first.
+
+The run stops at the first rejection. Up to `size` uploads are in flight when one is rejected, so `size` is the real safety setting.
+
+## `[lock]`
+
+```toml
+[lock]
+path = "rbxassets.lock.toml"
+```
+
+Where the ids are recorded. Commit it: every asset has the same name, so this file is the only map from an id back to a file. Its format is described in [The lock](lock.md).
+
+## `[creator]`
+
+```toml
+[creator]
+type = "group"
+id = 1234567890
+```
+
+Who uploads, read only when nothing else says. The order is:
+
+1. `RBX_ASSETS_CREATOR=group:<id>` (or `user:<id>`), for a repository that keeps every id out of committed files;
+2. `rbxplace.toml`: `[<env>.owner]` for `--env <env>`, else `[owner]`;
+3. `[creator]` here.
+
+The plan header prints the creator and where it came from.
+
+The lock section is `owner`, unless `--env` names an env that declares its own owner: then it is the env's name. Envs sharing one owner share one section; an env with another owner gets its own, since an asset of one creator is not usable by the other without a grant.
+
+## `[local]`
+
+```toml
+[local]
+project = "my-game"
+content_dir = "auto"
+scan = ["src"]
+```
+
+The Studio-only target, `sync --target local`. Files are copied into Studio's content folder, under `.rbx-assets-<project>/`, named by hash, and the modules get `rbxasset://` ids. Nothing is uploaded.
+
+- `project`: the folder name; letters, digits, `-` and `_`.
+- `content_dir`: a path, or `auto` to ask the Studio install. `--content-dir` replaces it for one run.
+- `scan`: folders `check` searches for a local id pasted by hand (`.luau`, `.lua`, `.json`, `.rbxmx`, `.rbxlx`).
+
+A local id lives on one machine and dies with the next Studio update, which installs a new content folder. `check` refuses any.
+
+## `[sources.<id>]`
+
+```toml
+[sources.my-pack]
+name = "My pack"
+licence = "CC0-1.0"
+url = "https://example.org/my-pack"
+```
+
+Where files come from. Each upload records its source id in the lock, so `whois` can answer a moderation or takedown notice with the pack, its licence and its address. `url` is optional. `check` reports a lock entry whose source has no table here.
+
+## `[[source_rules]]`
+
+```toml
+[[source_rules]]
+path = "assets/images/borrowed/**"
+source = "my-pack"
+```
+
+Files matching a rule come from its source, whatever their input says. The first matching rule wins.
+
+## `[inputs.<name>]`
+
+```toml
+[inputs.images]
+kind = "image"
+path = "assets/images/**/*.png"
+bleed = false
+privacy = "Default"
+source = "my-pack"
+batch_size = 1
+codegen = { output = "src/shared/ImageIds.luau", style = "nested", strip_extensions = true }
+```
+
+One input per folder of files.
+
+- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels and 20 MB) or `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB).
+- `path`: a glob. `*` stops at `/`, `**` crosses it. A matching file the kind cannot take (another extension, too large) is blocked in the plan, not skipped.
+- `bleed`: images only, and required for them. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
+- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you.
+- `source`: the id of a `[sources]` table, required.
+- `batch_size`: replaces `[batching] size` for this input.
+- `codegen`: writes a Luau module of the input's ids. `output` is the module's path; `style` is `nested` (one table per folder) or `flat` (one table, keys are paths); `strip_extensions` drops the extension from keys. Keys are relative to the folder before the first wildcard of `path`.
+
+Two inputs may match the same content; they must then agree on kind and recipe, or the file is blocked in the plan.
+
+## Audio quota
+
+Roblox allows 100 audio uploads a month to an ID-verified account, and 10 otherwise. The plan warns when it holds audio uploads; a refusal for the quota stops the run like any other.
