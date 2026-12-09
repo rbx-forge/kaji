@@ -17,7 +17,7 @@ memchr = "2"
 serde = { version = "1", features = ["derive"] }
 # `preserve_order`: ClientAppSettings.json is shared with other tools and
 # with people, so its keys keep their order through a read and a write.
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 thiserror = "2"
 toml = "1"
 

@@ -7,7 +7,7 @@
 #![allow(unsafe_code)]
 #![warn(clippy::undocumented_unsafe_blocks)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE, TRUE,
@@ -71,7 +71,10 @@ impl Machine for WindowsMachine {
     }
 
     fn studio_running(&self) -> Result<bool, Error> {
-        process_running(STUDIO_PROCESSES)
+        // The exe the installer records, when it can be read: a failure to
+        // read it leaves the fixed names, never "not running".
+        let recorded = self.studio().ok().flatten().map(|s| s.exe);
+        process_running(&studio_processes(recorded.as_deref()))
     }
 
     fn read_betas(&self) -> Result<Option<Vec<u8>>, Error> {
@@ -122,14 +125,26 @@ impl Drop for Handle {
 }
 
 /// The processes that mean a Studio runs or is about to: Studio itself, and
-/// its launcher, which may start one (or update it) any moment.
-const STUDIO_PROCESSES: &[&str] = &[STUDIO_EXE, "RobloxStudioLauncherBeta.exe"];
+/// its installer, which updates Studio and then starts it.
+const STUDIO_PROCESSES: &[&str] = &[STUDIO_EXE, "RobloxStudioInstaller.exe"];
+
+/// [`STUDIO_PROCESSES`], plus the file name of the exe the installer records
+/// for the current build when it is another one.
+fn studio_processes(recorded: Option<&Path>) -> Vec<String> {
+    let mut names: Vec<String> = STUDIO_PROCESSES.iter().map(|n| n.to_string()).collect();
+    if let Some(name) = recorded.and_then(Path::file_name).and_then(|n| n.to_str()) {
+        if !names.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            names.push(name.to_string());
+        }
+    }
+    names
+}
 
 /// Whether a process with one of these executable names runs, with threads (a
 /// process with none has exited and waits for its last handle to close). A
 /// process list Windows could not walk to its end is an error: "no Studio
 /// found" must mean none runs, never that the list was cut short.
-fn process_running(names: &[&str]) -> Result<bool, Error> {
+fn process_running(names: &[String]) -> Result<bool, Error> {
     // SAFETY: plain values in, a handle or INVALID_HANDLE_VALUE out; it reads
     // no memory of ours.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
@@ -203,6 +218,22 @@ mod tests {
     #[test]
     fn the_process_list_can_be_walked_here() {
         // Reads the process list only; whatever runs, the walk must end cleanly.
-        assert!(process_running(&["no-such-process-rbx-flags.exe"]).is_ok_and(|r| !r));
+        let names = ["no-such-process-rbx-flags.exe".to_string()];
+        assert!(process_running(&names).is_ok_and(|r| !r));
+    }
+
+    #[test]
+    fn studio_its_installer_and_the_recorded_exe_count_as_studio() {
+        let fixed = studio_processes(None);
+        assert_eq!(fixed, ["RobloxStudioBeta.exe", "RobloxStudioInstaller.exe"]);
+        let same = studio_processes(Some(Path::new(
+            "C:/dev/scratch/Versions/version-0123456789abcdef/robloxstudiobeta.exe",
+        )));
+        assert_eq!(same, fixed);
+        let other = studio_processes(Some(Path::new(
+            "C:/dev/scratch/Versions/version-0123456789abcdef/RobloxStudio.exe",
+        )));
+        assert_eq!(other.last().unwrap(), "RobloxStudio.exe");
+        assert_eq!(other.len(), 3);
     }
 }

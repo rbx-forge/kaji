@@ -10,6 +10,9 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use std::collections::BTreeMap;
+
+use serde_json::value::RawValue;
 use serde_json::{Map, Value as Json};
 
 use crate::Error;
@@ -39,6 +42,11 @@ pub struct Layout {
     pub indent: String,
     /// Ends with a line break.
     pub final_newline: bool,
+    /// Each scalar value as the file spells it, by key: written back as it
+    /// was while the value stays the same, so a value rbx-flags does not
+    /// change keeps its exact text (an integer too large for 64 bits, which
+    /// would otherwise come back rounded, `1.0E2`, a `\u00e9` escape).
+    pub spelling: BTreeMap<String, String>,
 }
 
 impl Default for Layout {
@@ -49,6 +57,7 @@ impl Default for Layout {
             newline: "\n",
             indent: "  ".into(),
             final_newline: true,
+            spelling: BTreeMap::new(),
         }
     }
 }
@@ -87,8 +96,14 @@ pub fn parse_settings(bytes: &[u8]) -> Result<SettingsFile, String> {
     // keys found twice have to be reported.
     let Entries(entries) = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     let mut keys = Settings::new();
+    let mut spelling = BTreeMap::new();
     let mut duplicates = Vec::new();
-    for (key, value) in entries {
+    for (key, raw) in entries {
+        let text = raw.get();
+        let value: Json = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        if !value.is_object() && !value.is_array() {
+            spelling.insert(key.clone(), text.to_string());
+        }
         if keys.insert(key.clone(), value).is_some() && !duplicates.contains(&key) {
             duplicates.push(key);
         }
@@ -110,13 +125,15 @@ pub fn parse_settings(bytes: &[u8]) -> Result<SettingsFile, String> {
             newline: if text.contains("\r\n") { "\r\n" } else { "\n" },
             indent,
             final_newline: text.ends_with('\n'),
+            spelling,
         },
         duplicates,
     })
 }
 
-/// A JSON object's entries in file order, duplicates included.
-struct Entries(Vec<(String, Json)>);
+/// A JSON object's entries in file order, duplicates included, each value as
+/// its text.
+struct Entries(Vec<(String, Box<RawValue>)>);
 
 impl<'de> serde::Deserialize<'de> for Entries {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -131,7 +148,7 @@ impl<'de> serde::Deserialize<'de> for Entries {
                 mut map: A,
             ) -> Result<Entries, A::Error> {
                 let mut entries = Vec::new();
-                while let Some(entry) = map.next_entry::<String, Json>()? {
+                while let Some(entry) = map.next_entry::<String, Box<RawValue>>()? {
                     entries.push(entry);
                 }
                 Ok(Entries(entries))
@@ -142,14 +159,39 @@ impl<'de> serde::Deserialize<'de> for Entries {
 }
 
 /// The bytes written for `settings`: pretty-printed in the file's layout,
-/// keys in their order. Values are written in serde_json's spelling (a
-/// number written `1.0E2` by hand comes back `100.0`).
+/// keys in their order. A value that did not change keeps the text it had;
+/// a new or changed one is written in serde_json's spelling.
 pub fn render_settings(settings: &Settings, layout: &Layout) -> Vec<u8> {
     use serde::Serialize as _;
+
+    #[derive(serde::Serialize)]
+    #[serde(untagged)]
+    enum Out<'a> {
+        Kept(Box<RawValue>),
+        New(&'a Json),
+    }
+    struct Entries<'a>(Vec<(&'a String, Out<'a>)>);
+    impl serde::Serialize for Entries<'_> {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.collect_map(self.0.iter().map(|(k, v)| (k, v)))
+        }
+    }
+
+    let entries = settings
+        .iter()
+        .map(|(key, value)| {
+            let kept = layout
+                .spelling
+                .get(key)
+                .filter(|text| serde_json::from_str::<Json>(text).is_ok_and(|v| v == *value))
+                .and_then(|text| RawValue::from_string(text.clone()).ok());
+            (key, kept.map_or(Out::New(value), Out::Kept))
+        })
+        .collect();
     let mut pretty = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(layout.indent.as_bytes());
     let mut serializer = serde_json::Serializer::with_formatter(&mut pretty, formatter);
-    settings
+    Entries(entries)
         .serialize(&mut serializer)
         .expect("a JSON map always serializes");
     let mut text = String::from_utf8(pretty).expect("serde_json writes UTF-8");
@@ -285,6 +327,16 @@ mod tests {
             render_settings(&four.keys, &four.layout),
             b"{\n    \"A\": 1\n}\n"
         );
+    }
+
+    #[test]
+    fn a_value_rbx_flags_does_not_change_keeps_its_exact_text() {
+        let text = "{\n  \"FIntHuge\": 123456789012345678901234567890,\n  \"FIntSci\": 1.0E2,\n  \
+                    \"FStringE\": \"caf\\u00e9\",\n  \"FIntMine\": 1\n}\n";
+        let mut file = parse_settings(text.as_bytes()).unwrap();
+        file.keys.insert("FIntMine".into(), Json::from(2));
+        let written = String::from_utf8(render_settings(&file.keys, &file.layout)).unwrap();
+        assert_eq!(written, text.replace("\"FIntMine\": 1", "\"FIntMine\": 2"));
     }
 
     #[test]

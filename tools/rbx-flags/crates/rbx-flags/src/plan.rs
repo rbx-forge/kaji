@@ -51,8 +51,9 @@ pub struct Snapshot {
     pub betas: BetasRead,
     /// The ledger, a write the last run did not finish settled.
     pub ledger: Ledger,
-    /// The ledger on disk still holds an unfinished write: save it settled.
-    pub ledger_unsettled: bool,
+    /// The ledger held a write the last run did not finish: this read
+    /// settled it and saved the settled ledger.
+    pub settled_on_read: bool,
     pub studio_running: bool,
 }
 
@@ -70,9 +71,15 @@ impl Snapshot {
                 Error::Settings(format!("{}: {why}", paths.settings_file.display()))
             })?,
         };
+        let beta_value = machine.read_betas()?;
         let mut ledger = Ledger::load(&paths.ledger())?;
-        let ledger_unsettled = ledger.settle(settings_bytes.as_deref());
-        let betas = match machine.read_betas()? {
+        // Any read decides an unfinished write from what it finds, and
+        // saves the answer, so it holds whatever the file does next.
+        let settled_on_read = ledger.settle(settings_bytes.as_deref(), beta_value.as_deref());
+        if settled_on_read {
+            ledger.save(&paths.ledger())?;
+        }
+        let betas = match beta_value {
             None => BetasRead::Absent,
             Some(raw) => match Betas::from_registry(&raw) {
                 Ok(betas) => BetasRead::Read(betas),
@@ -82,7 +89,7 @@ impl Snapshot {
         Ok(Self {
             legacy_files: machine::legacy_files(&paths.versions_dir),
             ledger,
-            ledger_unsettled,
+            settled_on_read,
             studio_running: machine.studio_running()?,
             settings_bytes,
             settings: file.keys,
@@ -94,7 +101,7 @@ impl Snapshot {
     }
 }
 
-/// Choices a run makes on the command line.
+/// Choices made for one run, on top of the project's policy.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Options {
     /// Overwrite a key or a beta changed by hand since rbx-flags wrote it.
@@ -130,7 +137,7 @@ pub enum Action {
     /// declares it.
     Release,
     /// Declared, but changed by hand since rbx-flags wrote it: left as it is,
-    /// and the run is refused, unless `--force`.
+    /// and the run is refused, unless [`Options::force`] is set.
     Conflict,
     /// A foreign key, left as it is (`foreign = "keep"`).
     Keep,
@@ -208,6 +215,9 @@ struct Writes {
     legacy_remove: Vec<PathBuf>,
     /// The beta value: as read, then the new one.
     betas: Option<(Vec<u8>, Vec<u8>)>,
+    /// The ledger saved just before the beta value: the ownership before,
+    /// and what it becomes once the value is written.
+    ledger_beta_intent: Option<Ledger>,
     /// The ledger once everything is written.
     ledger: Option<Ledger>,
 }
@@ -470,9 +480,9 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
     if next != *current {
         let new = files::render_settings(&next, &snap.settings_layout);
         let mut intent = snap.ledger.clone();
-        intent.pending = Some(Pending {
-            file: ledger::digest(&new),
-            flags: ledger.flags.clone(),
+        intent.pending_flags = Some(Pending {
+            digest: ledger::digest(&new),
+            owned: ledger.flags.clone(),
         });
         writes.ledger_intent = Some(intent);
         writes.settings = Some((snap.settings_bytes.clone(), new));
@@ -608,11 +618,19 @@ fn plan(wanted: Wanted<'_>, snap: &Snapshot, force: bool, now: Utc) -> Result<Pl
         }
     }
 
-    // After a flags write the intent on disk is cleared, changed or not.
+    if let Some((_, new)) = &beta_write {
+        let mut intent = ledger_after_flags.clone();
+        intent.pending_betas = Some(Pending {
+            digest: ledger::digest(new),
+            owned: ledger.betas.clone(),
+        });
+        writes.ledger_beta_intent = Some(intent);
+    }
+    // After a write the intent on disk is cleared, changed or not.
     if ledger_after_flags != snap.ledger || writes.settings.is_some() {
         writes.ledger_after_flags = Some(ledger_after_flags);
     }
-    if ledger != snap.ledger || snap.ledger_unsettled {
+    if ledger != snap.ledger || beta_write.is_some() {
         writes.ledger = Some(ledger);
     }
     writes.betas = beta_write;
@@ -750,15 +768,27 @@ fn write_plan(plan: &Plan, machine: &dyn Machine, now: Utc, done: &mut Done) -> 
             &machine::reg_file(STUDIO_KEY, BETA_VALUE, old),
         )?;
         done.backups.push(backup.clone());
+        if let Some(intent) = &w.ledger_beta_intent {
+            intent.save(&paths.ledger())?;
+        }
         machine.write_betas(new)?;
+        done.wrote_betas = true;
+        // The write succeeded: the ledger records it before the value is
+        // read back, so a mismatch leaves the betas owned (and `reset`
+        // able to put them back), shown as changed since.
+        if let Some(ledger) = &w.ledger {
+            ledger.save(&paths.ledger())?;
+        }
         if machine.read_betas()?.as_deref() != Some(new.as_slice()) {
             return Err(Error::Betas(format!(
-                "the registry does not hold the value written. `reg import \"{}\"` puts back \
-                 the value before",
+                "the value was written, but the registry reads back a different one: something \
+                 else wrote it at the same time. The ledger records the betas as written, so \
+                 the next run shows what differs. \
+                 `reg import \"{}\"` puts back the value before",
                 backup.display()
             )));
         }
-        done.wrote_betas = true;
+        return Ok(());
     }
     if let Some(ledger) = &w.ledger {
         ledger.save(&paths.ledger())?;

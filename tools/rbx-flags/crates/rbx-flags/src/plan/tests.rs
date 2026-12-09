@@ -475,11 +475,13 @@ fn a_run_stopped_after_the_flags_says_what_it_wrote() {
         .collect();
     assert_eq!(kept, ["json", "reg"]);
     assert!(stopped.done.backups.iter().all(|p| p.exists()));
-    // The ledger owns the flag written, not the beta.
+    // The ledger owns the flag written; the beta write is still recorded
+    // as under way, and the next read finds it never landed.
     let ledger = Ledger::load(&machine.paths.ledger()).unwrap();
     assert!(ledger.flags.contains_key("FFlagMine"));
-    assert!(ledger.betas.is_empty());
-    assert!(ledger.pending.is_none());
+    assert!(ledger.pending_betas.is_some());
+    let snap = Snapshot::read(&machine).unwrap();
+    assert!(snap.settled_on_read && snap.ledger.betas.is_empty());
 }
 
 #[test]
@@ -506,8 +508,12 @@ fn a_run_cut_off_around_the_flags_write_leaves_the_right_owner() {
         }
 
         let snap = Snapshot::read(&machine).unwrap();
-        assert!(snap.ledger_unsettled);
+        assert!(snap.settled_on_read);
         assert_eq!(snap.ledger.flags.contains_key("FFlagMine"), landed);
+        // The read saved its answer: a check settles it as well as a write.
+        let saved = Ledger::load(&machine.paths.ledger()).unwrap();
+        assert!(!saved.is_pending());
+        assert_eq!(saved.flags.contains_key("FFlagMine"), landed);
         let next = plan_apply(&p, &snap, Options::default(), NOW).unwrap();
         let mine = row(&next, "FFlagMine");
         if landed {
@@ -521,7 +527,7 @@ fn a_run_cut_off_around_the_flags_write_leaves_the_right_owner() {
         assert!(next.refused.is_none());
         execute(&next, &machine, NOW).unwrap();
         let ledger = Ledger::load(&machine.paths.ledger()).unwrap();
-        assert!(ledger.pending.is_none() && ledger.flags.contains_key("FFlagMine"));
+        assert!(!ledger.is_pending() && ledger.flags.contains_key("FFlagMine"));
     }
 }
 
@@ -543,5 +549,68 @@ fn a_write_keeps_the_flags_file_layout_and_reports_duplicate_keys() {
     assert_eq!(
         fs::read_to_string(&machine.paths.settings_file).unwrap(),
         "\u{FEFF}{\r\n    \"FFlagHand\": false,\r\n    \"FIntMine\": 4\r\n}\r\n"
+    );
+}
+
+#[test]
+fn a_run_cut_off_around_the_beta_write_leaves_the_right_owner() {
+    let p = project("", &beta("MVAlphaMode", true));
+    for landed in [true, false] {
+        let machine = FakeMachine::new();
+        with_betas(&machine);
+        let snap = Snapshot::read(&machine).unwrap();
+        let plan = plan_apply(&p, &snap, Options::default(), NOW).unwrap();
+        let w = &plan.writes;
+        w.ledger_beta_intent
+            .as_ref()
+            .unwrap()
+            .save(&machine.paths.ledger())
+            .unwrap();
+        if landed {
+            *machine.betas.borrow_mut() = Some(w.betas.as_ref().unwrap().1.clone());
+        }
+
+        let snap = Snapshot::read(&machine).unwrap();
+        assert!(snap.settled_on_read);
+        assert_eq!(snap.ledger.betas.contains_key("MVAlphaMode"), landed);
+        assert!(!Ledger::load(&machine.paths.ledger()).unwrap().is_pending());
+        if landed {
+            // Owned, so reset puts it back.
+            let reset = plan_reset(&snap, Options::default(), NOW).unwrap();
+            assert_eq!(reset.betas[0].action, Action::Restore);
+        }
+    }
+}
+
+#[test]
+fn a_beta_write_read_back_different_is_reported_as_written() {
+    let machine = FakeMachine::new();
+    with_betas(&machine);
+    machine.garble_beta_write.set(true);
+    let snap = Snapshot::read(&machine).unwrap();
+    let plan = plan_apply(
+        &project("", &beta("MVAlphaMode", true)),
+        &snap,
+        Options::default(),
+        NOW,
+    )
+    .unwrap();
+    let stopped = execute(&plan, &machine, NOW).unwrap_err();
+    assert!(
+        matches!(stopped.error, Error::Betas(_)),
+        "{}",
+        stopped.error
+    );
+    assert!(stopped.done.wrote_betas);
+    assert!(stopped.error.to_string().contains("reg import"));
+    // The ledger owns the beta it wrote, with nothing left under way.
+    let ledger = Ledger::load(&machine.paths.ledger()).unwrap();
+    assert!(!ledger.is_pending());
+    assert_eq!(
+        ledger.betas["MVAlphaMode"],
+        OwnedBeta {
+            enabled: true,
+            before: false
+        }
     );
 }

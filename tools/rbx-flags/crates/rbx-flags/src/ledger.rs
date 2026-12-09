@@ -51,21 +51,36 @@ pub struct Ledger {
     /// `flags` becomes once the write lands. A run cut off in between leaves
     /// it, and the next read settles it by looking at the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending: Option<Pending>,
+    pub pending_flags: Option<Pending<OwnedFlag>>,
+    /// The same for the beta value: what `betas` becomes once it is written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_betas: Option<Pending<OwnedBeta>>,
 }
 
-/// A flags file write under way.
+/// A write under way.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Pending {
-    /// [`digest`] of the flags file as the write leaves it.
-    pub file: String,
-    /// The flags rbx-flags owns once that file is written.
-    pub flags: BTreeMap<String, OwnedFlag>,
+pub struct Pending<T> {
+    /// [`digest`] of the flags file or the beta value as the write leaves it.
+    pub digest: String,
+    /// What rbx-flags owns once that write lands.
+    pub owned: BTreeMap<String, T>,
 }
 
-/// A fingerprint of a file's bytes (64-bit FNV-1a, in hex): enough to tell
-/// whether the flags file is the one rbx-flags was writing.
+impl<T> Pending<T> {
+    /// What rbx-flags owns, given the bytes found now: the write landed when
+    /// they are the bytes it was writing.
+    fn settle(self, found: Option<&[u8]>, before: BTreeMap<String, T>) -> BTreeMap<String, T> {
+        if found.map(digest).as_deref() == Some(self.digest.as_str()) {
+            self.owned
+        } else {
+            before
+        }
+    }
+}
+
+/// A fingerprint of some bytes (64-bit FNV-1a, in hex): enough to tell
+/// whether the flags file or the beta value is the one rbx-flags wrote.
 pub fn digest(bytes: &[u8]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for &byte in bytes {
@@ -102,21 +117,30 @@ impl Ledger {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.flags.is_empty() && self.betas.is_empty() && self.pending.is_none()
+        self.flags.is_empty()
+            && self.betas.is_empty()
+            && self.pending_flags.is_none()
+            && self.pending_betas.is_none()
     }
 
-    /// Settles a write the last run did not finish: when the flags file is
-    /// the one it was writing, the write landed and its ownership holds;
-    /// otherwise it never landed and the ownership before holds. Returns
-    /// whether there was one to settle, so the settled ledger gets saved.
-    pub fn settle(&mut self, settings_file: Option<&[u8]>) -> bool {
-        let Some(pending) = self.pending.take() else {
-            return false;
-        };
-        if settings_file.map(digest).as_deref() == Some(pending.file.as_str()) {
-            self.flags = pending.flags;
+    /// Whether a write the last run did not finish is still recorded.
+    pub fn is_pending(&self) -> bool {
+        self.pending_flags.is_some() || self.pending_betas.is_some()
+    }
+
+    /// Settles the writes the last run did not finish: when the flags file
+    /// (or the beta value) is the one it was writing, the write landed and
+    /// its ownership holds; otherwise it never landed and the ownership
+    /// before holds. Returns whether there was one to settle.
+    pub fn settle(&mut self, settings_file: Option<&[u8]>, beta_value: Option<&[u8]>) -> bool {
+        let pending = self.is_pending();
+        if let Some(flags) = self.pending_flags.take() {
+            self.flags = flags.settle(settings_file, std::mem::take(&mut self.flags));
         }
-        true
+        if let Some(betas) = self.pending_betas.take() {
+            self.betas = betas.settle(beta_value, std::mem::take(&mut self.betas));
+        }
+        pending
     }
 }
 
@@ -169,11 +193,11 @@ mod tests {
         let written = br#"{"FFlagNew": true}"#;
         let ledger = Ledger {
             flags: before.clone(),
-            betas: BTreeMap::new(),
-            pending: Some(Pending {
-                file: digest(written),
-                flags: after.clone(),
+            pending_flags: Some(Pending {
+                digest: digest(written),
+                owned: after.clone(),
             }),
+            ..Ledger::default()
         };
         // Saved and read back, as a crash would leave it.
         let dir = tempfile::tempdir().unwrap();
@@ -182,17 +206,42 @@ mod tests {
         let ledger = Ledger::load(&path).unwrap();
 
         let mut landed = ledger.clone();
-        assert!(landed.settle(Some(written)));
-        assert_eq!((landed.flags, landed.pending), (after, None));
+        assert!(landed.settle(Some(written), None));
+        assert_eq!((landed.flags, landed.pending_flags), (after, None));
 
         let mut not_landed = ledger.clone();
-        assert!(not_landed.settle(Some(br#"{"FFlagOld": true}"#)));
+        assert!(not_landed.settle(Some(br#"{"FFlagOld": true}"#), None));
         assert_eq!(not_landed.flags, before);
         let mut no_file = ledger;
-        assert!(no_file.settle(None));
+        assert!(no_file.settle(None, None));
         assert_eq!(no_file.flags, before);
 
-        assert!(!Ledger::default().settle(None));
+        assert!(!Ledger::default().settle(None, None));
+    }
+
+    #[test]
+    fn a_beta_write_cut_off_is_settled_by_the_value_it_left() {
+        let after = BTreeMap::from([(
+            "MVAlphaMode".to_string(),
+            OwnedBeta {
+                enabled: true,
+                before: false,
+            },
+        )]);
+        let written = b"the new value";
+        let ledger = Ledger {
+            pending_betas: Some(Pending {
+                digest: digest(written),
+                owned: after.clone(),
+            }),
+            ..Ledger::default()
+        };
+        let mut landed = ledger.clone();
+        assert!(landed.settle(None, Some(written)));
+        assert_eq!((landed.betas, landed.pending_betas), (after, None));
+        let mut not_landed = ledger;
+        assert!(not_landed.settle(None, Some(b"the old value")));
+        assert!(not_landed.betas.is_empty() && !not_landed.is_pending());
     }
 
     #[test]
