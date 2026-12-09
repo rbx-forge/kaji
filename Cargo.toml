@@ -18,16 +18,11 @@ members = [
 ]
 
 # Only what every member that inherits it shares. The version is not here:
-# each tool releases on its own, so only the crate that ships a tool's binary
-# (and rbx-core) states a version, the one its release tag names. Internal
-# crates have none, which also makes them unpublishable.
+# each tool releases on its own, so each crate states its own version.
 [workspace.package]
 edition = "2021"
 # Set by a dependency, not by the sources: `image 0.25.10`, which rbx-core
-# brings, declares 1.88. One MSRV for every tool: with one Cargo.lock, a
-# dependency shared with the others can move to a release that needs 1.88
-# without anything changing in a tool that needs less, so a lower number
-# for one tool could not be kept true.
+# brings, declares 1.88. rbx-account (no rbx-core) declares its own 1.85.
 rust-version = "1.88"
 license = "MPL-2.0"
 repository = "https://github.com/rbx-forge/kaji"
@@ -96,11 +91,7 @@ serde_json = "1"
 # that has it, behind a `schema` feature, so it stays out of shipped binaries.
 schemars = { version = "1", default-features = false, features = ["derive", "std"] }
 toml = "1"
-blake3 = "1"
 colored = "3"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-bit-vec = "0.8"
-rbx_cookie = { version = "0.1", default-features = false }
 dialoguer = "0.12"
 chrono = { version = "0.4", features = ["serde"] }
 tempfile = "3"

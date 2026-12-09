@@ -1,0 +1,75 @@
+name: Supply chain
+
+# Two triggers, because the two failure modes arrive differently.
+#
+# A dependency change arrives in a pull request, and that is what the `push` /
+# `pull_request` legs catch, gated on the files that can change the resolved
+# graph. An advisory arrives on its own schedule: RUSTSEC publishes against a
+# version already in `Cargo.lock`, nothing here moves, and a check that only
+# ran on push would stay green for as long as nobody touched a manifest. Hence
+# the weekly run.
+#
+# One run covers every tool: the workspace has one `Cargo.lock` and one
+# `deny.toml`, and cargo-deny walks the whole graph in a few seconds, so there
+# is nothing to gain from a per-tool filter here.
+#
+# `workflow_dispatch` so "is this still clean?" does not need a commit.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/Cargo.toml"
+      - "Cargo.lock"
+      - "deny.toml"
+      - ".github/workflows/supply-chain.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/Cargo.toml"
+      - "Cargo.lock"
+      - "deny.toml"
+      - ".github/workflows/supply-chain.yml"
+  schedule:
+    # Mondays, 06:00 UTC: a finding has working days left in it.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deny:
+    name: cargo-deny (${{ matrix.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # One job per check, and `fail-fast: false`, so a license question and a
+      # security advisory are two separate red marks rather than one hiding the
+      # other. They are answered by different people in different ways.
+      fail-fast: false
+      matrix:
+        check: [advisories, bans, licenses, sources]
+    # The scheduled run has nothing to annotate, but the PR runs do:
+    # `checks: write` lets the action attach findings to a PR's diff.
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Nothing after checkout talks to the repository, so the token is not
+          # left in .git/config for the next step to find.
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          # No severity flags on purpose: what fails and what warns is decided
+          # in `deny.toml`, which is also what a local `cargo deny check` reads.
+          # Passing `--deny warnings` here would make the two disagree, and
+          # would turn `[bans] multiple-versions = "warn"` into a blocking
+          # failure it was deliberately not made. `--all-features` is likewise
+          # in `deny.toml` under `[graph]`.
+          command: check ${{ matrix.check }}

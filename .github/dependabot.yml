@@ -1,0 +1,85 @@
+version: 2
+updates:
+  # Version updates only. Security-update PRs (one opened when an advisory hits
+  # Cargo.lock) are a repository setting, not something this file turns on.
+  # Whether that setting is on or off, the weekly Supply chain run fails when an
+  # advisory reaches Cargo.lock.
+  #
+  # Only patch updates are grouped, into one PR per ecosystem a week. A minor
+  # or major update gets its own PR: Dependabot calls a 0.x to 0.(x+1) bump
+  # "minor", and for a 0.x crate that is a breaking change, which deserves its
+  # own CI run rather than hiding in a batch. The PR limit keeps a backlog from
+  # piling up while nobody is looking.
+  #
+  # One cargo entry for the whole workspace: there is one Cargo.lock, at the
+  # root, and Dependabot finds every member's manifest from it. rbx-core is a
+  # path dependency, which Dependabot never updates, so the old ignore rule for
+  # its git tag is gone.
+  #
+  # The limit of 5 open PRs is what each repository had. One lockfile means one
+  # PR per dependency, not one per tool, so ten tools do not need ten times the
+  # room.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    groups:
+      cargo-patch:
+        patterns: ["*"]
+        update-types: [patch]
+    ignore:
+      # From rbx-account, the only crate that depends on windows-sys directly.
+      # windows-sys is shared with clap, colored, dialoguer, dirs and tempfile,
+      # which still use 0.52 or 0.61. Moving it alone replaces neither copy, it
+      # adds a third one next to 0.52 and 0.61. Lift this once they move.
+      - dependency-name: windows-sys
+        versions: [">= 0.62"]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # Actions run in CI with repository credentials, so their bumps are worth a
+  # look of their own. Pinned by SHA; Dependabot keeps the `# vX` comment
+  # beside each pin in step. `directory: /` covers .github/workflows/.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    groups:
+      actions-patch:
+        patterns: ["*"]
+        update-types: [patch]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # requirements-docs.txt (the documentation sites of rbx-apikey, rbx-deploy
+  # and rbx-ops) and requirements-zigbuild.txt (cargo-zigbuild and the Zig
+  # that builds rbx-deploy's musl release). Dependabot rewrites the hashes in
+  # the second along with the versions.
+  - package-ecosystem: pip
+    directories:
+      - /tools/rbx-apikey
+      - /tools/rbx-deploy
+      - /tools/rbx-ops
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    groups:
+      pip-patch:
+        patterns: ["*"]
+        update-types: [patch]
+    commit-message:
+      prefix: chore
+      include: scope

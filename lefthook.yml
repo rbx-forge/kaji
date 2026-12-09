@@ -1,0 +1,149 @@
+# Git hooks managed by lefthook. Install once with `lefthook install`.
+# https://lefthook.dev/
+#
+# One repository, ten tools, one Cargo workspace. A pre-commit never runs cargo
+# over the whole workspace: on a small machine that is minutes and gigabytes
+# for a one-line change. Each tool has its own jobs instead, and lefthook only
+# starts the ones whose tool has a staged `.rs` file:
+#
+# - `root: tools/<tool>/` keeps only the staged files under that directory and
+#   runs the command from there; with `glob: "*.rs"`, a job with no matching
+#   staged file is skipped ("no files for inspection").
+# - Every cargo command names its packages with `-p`. Relying on the working
+#   directory is not enough: rbx-deploy, rbx-ops and rbx-observe have no
+#   manifest of their own any more, and cargo run from there would fall back
+#   to the root manifest, that is the whole workspace. Their package list is
+#   read from `crates/` (each directory is named after its package), so a new
+#   crate is linted without editing this file.
+#
+# A change to rbx-core lints rbx-core only; CI checks every tool that uses it.
+#
+# Commands stay on one line and use no double quotes: Git for Windows' shell
+# mangles both when lefthook hands the command over.
+
+pre-commit:
+  parallel: true
+  commands:
+    # Same checks CI runs, scoped to the touched tool. Catching them locally
+    # avoids round-trips. clippy: --all-targets so tests and benches are
+    # linted too, -D warnings and --locked to mirror CI.
+    rbx-core-fmt:
+      root: "tools/rbx-core/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-core -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-core-clippy:
+      root: "tools/rbx-core/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-core --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-account-fmt:
+      root: "tools/rbx-account/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-account -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-account-clippy:
+      root: "tools/rbx-account/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-account --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-apikey-fmt:
+      root: "tools/rbx-apikey/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-apikey -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-apikey-clippy:
+      root: "tools/rbx-apikey/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-apikey --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-download-fmt:
+      root: "tools/rbx-download/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-download -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-download-clippy:
+      root: "tools/rbx-download/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-download --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-grant-fmt:
+      root: "tools/rbx-grant/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-grant -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-grant-clippy:
+      root: "tools/rbx-grant/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-grant --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-open-fmt:
+      root: "tools/rbx-open/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-open -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-open-clippy:
+      root: "tools/rbx-open/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-open --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-questionnaire-fmt:
+      root: "tools/rbx-questionnaire/"
+      glob: "*.rs"
+      run: cargo fmt -p rbx-questionnaire -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-questionnaire-clippy:
+      root: "tools/rbx-questionnaire/"
+      glob: "*.rs"
+      run: cargo clippy -p rbx-questionnaire --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-deploy-fmt:
+      root: "tools/rbx-deploy/"
+      glob: "*.rs"
+      run: cargo fmt $(ls crates | sed 's/^/-p /') -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-deploy-clippy:
+      root: "tools/rbx-deploy/"
+      glob: "*.rs"
+      run: cargo clippy $(ls crates | sed 's/^/-p /') --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-ops-fmt:
+      root: "tools/rbx-ops/"
+      glob: "*.rs"
+      run: cargo fmt $(ls crates | sed 's/^/-p /') -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-ops-clippy:
+      root: "tools/rbx-ops/"
+      glob: "*.rs"
+      run: cargo clippy $(ls crates | sed 's/^/-p /') --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-observe-fmt:
+      root: "tools/rbx-observe/"
+      glob: "*.rs"
+      run: cargo fmt $(ls crates | sed 's/^/-p /') -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-observe-clippy:
+      root: "tools/rbx-observe/"
+      glob: "*.rs"
+      run: cargo clippy $(ls crates | sed 's/^/-p /') --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-deploy-doc:
+      # rbx-deploy only, as before the merge. `rustdoc::private_intra_doc_links`
+      # fires when a public doc comment links to a private item, which neither
+      # rustfmt nor clippy sees. A PR shipped a red Doc job on 2026-08-15 for
+      # exactly that, and the round trip cost more than this hook does.
+      root: "tools/rbx-deploy/"
+      glob: "*.rs"
+      run: cargo doc $(ls crates | sed 's/^/-p /') --no-deps --document-private-items
+      env:
+        RUSTDOCFLAGS: "-D warnings"
+      fail_text: "rustdoc found warnings. A public doc comment linking to a private item is the usual cause."
+    punctuation:
+      # The em dash check CI runs, on the staged files of any tool, with the
+      # same exclusions: vendored and generated files are not ours to reword.
+      # No glob: it applies to every staged file, and git grep is instant.
+      run: git grep --cached -n -P '\x{2014}' -- {staged_files} ':(exclude,glob)tools/rbx-deploy/spec/**' ':(exclude,glob)tools/*/schemas/**' ':(exclude)tools/rbx-apikey/src/data/catalog.json' ':(exclude,glob)**/THIRD-PARTY-NOTICES.md' ':(exclude,glob)**/LICENSE' && exit 1 || exit 0
+      fail_text: "An em dash is staged. Use a colon, a comma, a full stop, or parentheses."
+
+# commit-msg hook intentionally omitted: Conventional Commits is kept by
+# discipline, and each tool's changelog is written by hand at release time.

@@ -1,0 +1,371 @@
+name: Release
+
+# Not yet exercised on a runner: written while merging the rbx-forge
+# repositories into this one, from their nine per-repo release workflows.
+#
+# One workflow for every shipped tool. A tag `<binary>-vX.Y.Z` releases that
+# one tool, built alone with `cargo build -p <package>`. The prefix is the name
+# of the binary the tool ships, which is also its mise alias: rbx-deploy ships
+# `rbx`, so its tags are `rbx-vX.Y.Z`; every other tool's binary is named like
+# its directory under tools/. Building a single package
+# matters in a shared workspace: Cargo unifies features across every package
+# it builds together, and rbx-observe's reqwest uses native-tls while the
+# others use rustls, so a wider build would ship binaries with a TLS stack
+# their own manifest never asked for.
+#
+# Tag with an annotated tag:
+#   git tag -a rbx-open-v0.3.2 -m "rbx-open-v0.3.2" && git push origin main --follow-tags
+# `--follow-tags` pushes annotated tags only. A lightweight tag is skipped by
+# the push, this workflow never runs, and the commit lands with no release.
+# The tagged commit must already be on main: `resolve` refuses any other.
+#
+# A version with a pre-release part (`rbx-open-v0.4.0-rc.1`) is published as a
+# GitHub pre-release. Only an `rbx` release takes the repository's "Latest"
+# badge: with ten tools in one repository, "Latest" would otherwise move to
+# whichever tool released last, and anything resolving "latest" through that
+# badge would get another tool's archive.
+#
+# rbx-core is a library and has no pattern below, so an `rbx-core-v*` tag
+# starts nothing. Adding a tool means one pattern here and one branch in the
+# allow-list of the `resolve` job; the allow-list is the source of truth, the
+# patterns only keep unrelated tags from starting a run at all.
+on:
+  push:
+    tags:
+      - "rbx-v*"
+      - "rbx-account-v*"
+      - "rbx-apikey-v*"
+      - "rbx-download-v*"
+      - "rbx-grant-v*"
+      - "rbx-observe-v*"
+      - "rbx-open-v*"
+      - "rbx-ops-v*"
+      - "rbx-questionnaire-v*"
+
+env:
+  CARGO_TERM_COLOR: always
+  # Pinned so the paths below do not depend on what `.cargo/config.toml` says
+  # about the target directory.
+  CARGO_TARGET_DIR: target
+
+# Every job but `publish` runs with read access only: the build compiles every
+# dependency's build script. The publishing job alone asks for write access, so
+# a compromised build step cannot write to the repository or mint an
+# attestation.
+permissions:
+  contents: read
+
+jobs:
+  # Reads the tag, looks the tool up in the allow-list, and refuses the release
+  # before any runner minute is spent on a build if the tag, the manifest and
+  # the changelog do not agree.
+  resolve:
+    name: Resolve the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tool: ${{ steps.tool.outputs.tool }}
+      package: ${{ steps.tool.outputs.package }}
+      binary: ${{ steps.tool.outputs.binary }}
+      version: ${{ steps.tool.outputs.version }}
+      matrix: ${{ steps.tool.outputs.matrix }}
+      prerelease: ${{ steps.tool.outputs.prerelease }}
+      latest: ${{ steps.tool.outputs.latest }}
+    steps:
+      # Full history, for the "is the tag on main" check below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # Only for `cargo metadata`.
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      # A tag on a branch that never merged would publish code main does not
+      # have, reviewed or not. Refused before anything is built.
+      - name: The tagged commit is on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main."
+            exit 1
+          fi
+      - name: Tool, package, binary, version and targets
+        id: tool
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^(rbx(-[a-z]+)*)-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then
+            echo "::error::Tag '$tag' is not of the form <binary>-vX.Y.Z."
+            exit 1
+          fi
+          prefix="${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[3]}"
+          prerelease=false
+          if [[ "$version" == *-* ]]; then prerelease=true; fi
+
+          # Release targets. `zig` marks a leg built through cargo-zigbuild.
+          gnu='{"os":"ubuntu-latest","target":"x86_64-unknown-linux-gnu","exe":"","zig":false}'
+          musl='{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","exe":"","zig":true}'
+          windows='{"os":"windows-latest","target":"x86_64-pc-windows-msvc","exe":".exe","zig":false}'
+          # Apple silicon only, for every tool: macOS runners bill at 10x and
+          # the Intel leg was the single most expensive artifact for the
+          # shrinking half of the platform. Restoring it is one more entry.
+          macos='{"os":"macos-latest","target":"aarch64-apple-darwin","exe":"","zig":false}'
+
+          # The allow-list, keyed by tag prefix. Tool is the directory under
+          # tools/ (CHANGELOG.md, manifest), package is what `cargo build -p`
+          # takes, binary is the `[[bin]]` shipped and the archive prefix (the
+          # archive names are unchanged from the per-repo releases:
+          # `<binary>-vX.Y.Z-<target>.zip`).
+          case "$prefix" in
+            rbx)
+              tool=rbx-deploy; package=rbx; binary=rbx
+              # musl is the portable Linux artifact: the gnu build is linked
+              # against the runner's glibc and refuses older distributions.
+              # It became possible once TLS moved to rustls.
+              targets="$gnu,$musl,$windows,$macos" ;;
+            rbx-account)
+              tool=rbx-account; package=rbx-account; binary=rbx-account
+              # Windows only: anywhere else this binary can only print "not
+              # supported on this platform".
+              targets="$windows" ;;
+            rbx-questionnaire)
+              tool=rbx-questionnaire; package=rbx-questionnaire; binary=rbx-questionnaire
+              # No musl on purpose: the crate compiles Luau from vendored C++,
+              # and a static libstdc++ through zig has not been proven to run.
+              # The gnu binary will not start on a distribution older than the
+              # runner; build from source there until musl lands.
+              targets="$gnu,$windows,$macos" ;;
+            rbx-ops|rbx-observe|rbx-apikey|rbx-download|rbx-grant|rbx-open)
+              tool="$prefix"; package="$prefix"; binary="$prefix"
+              targets="$gnu,$windows,$macos" ;;
+            *)
+              echo "::error::'$prefix' is not a releasable tool (see the allow-list in release.yml)."
+              exit 1 ;;
+          esac
+
+          latest=false
+          if [ "$binary" = rbx ] && [ "$prerelease" = false ]; then latest=true; fi
+
+          # The tag must name the version the manifest builds. Only the crate
+          # that ships the binary carries a version (the crates beside it under
+          # tools/<tool>/crates/ have none), so that is the one compared.
+          meta="$(cargo metadata --no-deps --format-version 1 --locked --offline)"
+          pkg="$(jq -c --arg p "$package" '[.packages[] | select(.name == $p)]' <<<"$meta")"
+          if [ "$(jq length <<<"$pkg")" != 1 ]; then
+            echo "::error::Package '$package' is not exactly one workspace member."
+            exit 1
+          fi
+          manifest_version="$(jq -r '.[0].version' <<<"$pkg")"
+          manifest_path="$(jq -r '.[0].manifest_path' <<<"$pkg")"
+          if [ "$manifest_version" != "$version" ]; then
+            echo "::error::Tag '$tag' says $version, but $manifest_path says $manifest_version."
+            exit 1
+          fi
+          case "$manifest_path" in
+            "$GITHUB_WORKSPACE/tools/$tool/"*) ;;
+            *)
+              echo "::error::Package '$package' lives at $manifest_path, outside tools/$tool/."
+              exit 1 ;;
+          esac
+          if ! jq -e --arg b "$binary" '.[0].targets[] | select(.name == $b and (.kind | index("bin")))' <<<"$pkg" >/dev/null; then
+            echo "::error::Package '$package' has no binary target '$binary'."
+            exit 1
+          fi
+
+          {
+            echo "tool=$tool"
+            echo "package=$package"
+            echo "binary=$binary"
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "latest=$latest"
+            echo "matrix={\"include\":[$targets]}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing $tool $version: package $package, binary $binary, prerelease $prerelease, latest $latest."
+
+      # The release page says what changed in the words the tool's CHANGELOG.md
+      # already uses, so the notes and the changelog cannot drift into two
+      # wordings of the same change. Everything from this version's heading to
+      # the next one, heading included because it carries the date. The second
+      # exit is for the oldest section, which has no `## [` after it: without it
+      # the extraction would run on into the link definitions
+      # (`[0.8.0]: https://.../compare/...`).
+      #
+      # A tag whose version has no section fails here, before any build.
+      - name: Release notes from the tool's CHANGELOG.md
+        env:
+          TOOL: ${{ steps.tool.outputs.tool }}
+          VERSION: ${{ steps.tool.outputs.version }}
+        run: |
+          set -euo pipefail
+          awk -v want="## [$VERSION]" '
+            index($0, want) == 1     { inside = 1; print; next }
+            inside && /^## \[/       { exit }
+            inside && /^\[[^]]+\]: / { exit }
+            inside                   { print }
+          ' "tools/$TOOL/CHANGELOG.md" > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::tools/$TOOL/CHANGELOG.md has no '## [$VERSION]' section, so this release would be published with an empty body."
+            exit 1
+          fi
+          cat release-notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: resolve
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      # Every leg reports, so one failure does not hide another. A leg lost to
+      # a runner queue can be retried alone with `gh run rerun --failed`.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    env:
+      TOOL: ${{ needs.resolve.outputs.tool }}
+      PACKAGE: ${{ needs.resolve.outputs.package }}
+      BINARY: ${{ needs.resolve.outputs.binary }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      EXE: ${{ matrix.exe }}
+      # The archive names are the ones each repository published before the
+      # merge (`<binary>-vX.Y.Z-<target>.zip`), so mise keeps matching them.
+      ARCHIVE: ${{ needs.resolve.outputs.binary }}-v${{ needs.resolve.outputs.version }}-${{ matrix.target }}.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          targets: ${{ matrix.target }}
+      # This cache cannot serve a stale binary: rust-cache deletes the
+      # workspace's own crates from target/ before saving, so a restored cache
+      # holds compiled dependencies and nothing built from this repository's
+      # source. Keyed by tool, so nine tools building different dependency sets
+      # do not evict each other's cache.
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          key: release-${{ needs.resolve.outputs.tool }}
+      # cargo-zigbuild and the zig it runs, pinned by version and hash in
+      # tools/rbx-deploy/requirements-zigbuild.txt (the same file CI's cross
+      # job installs; it stays with the only tool that has a musl leg).
+      # Installed through `python3 -m pip` because cargo-zigbuild finds zig by
+      # running `python3 -m ziglang`; the second line fails the step if that
+      # interpreter cannot. Only the zig legs need them.
+      - if: matrix.zig
+        name: Install cargo-zigbuild and zig
+        run: |
+          python3 -m pip install --require-hashes -r tools/rbx-deploy/requirements-zigbuild.txt
+          python3 -m ziglang version
+      # `--locked`: without it cargo may rewrite Cargo.lock mid-build, and the
+      # archive people download would come from a dependency graph no test run
+      # exercised and no cargo-deny run audited. The tag is where that stops
+      # being theoretical: it fails the release instead.
+      #
+      # `-p` and `--bin` build exactly the shipped binary of exactly one
+      # package (see the top of this file for why `-p` matters here).
+      - name: Build
+        if: ${{ !matrix.zig }}
+        shell: bash
+        run: cargo build --release --locked -p "$PACKAGE" --bin "$BINARY" --target "$TARGET"
+      - name: Build (zig)
+        if: matrix.zig
+        run: cargo-zigbuild build --release --locked -p "$PACKAGE" --bin "$BINARY" --target "$TARGET"
+      # The musl artifact exists to run where the gnu one will not, so a musl
+      # binary that came out dynamically linked is a broken release. Fail the
+      # tag rather than publish it.
+      - name: The musl binary must be static
+        if: matrix.zig
+        run: |
+          file "target/$TARGET/release/$BINARY"
+          if file "target/$TARGET/release/$BINARY" | grep -q "dynamically linked"; then
+            echo "::error::The musl binary is dynamically linked; refusing to publish it."
+            exit 1
+          fi
+      # "It linked" is not "it runs": one real invocation, on the runner that
+      # built it, before anything is packaged. Every shipped binary is a clap
+      # CLI with `version`, which prints the package version this tag checked.
+      - name: The binary must run and report the tagged version
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$("./target/$TARGET/release/$BINARY$EXE" --version)"
+          echo "$out"
+          if ! grep -qF -- "$VERSION" <<<"$out"; then
+            echo "::error::'$BINARY --version' does not report $VERSION."
+            exit 1
+          fi
+      # The archive holds the bare binary at its root, no directory and no
+      # README beside it, and its name carries the Rust target triple: that is
+      # what mise's GitHub backend matches against the host.
+      - name: Package (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          cd "target/$TARGET/release"
+          zip "$GITHUB_WORKSPACE/$ARCHIVE" "$BINARY$EXE"
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-Location "target/$env:TARGET/release"
+          Compress-Archive -Path "$env:BINARY$env:EXE" -DestinationPath "$env:GITHUB_WORKSPACE/$env:ARCHIVE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bins-${{ matrix.target }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      # Both are what `actions/attest-build-provenance` needs: an OIDC token to
+      # sign with, and the right to store the attestation.
+      id-token: write
+      attestations: write
+    env:
+      BINARY: ${{ needs.resolve.outputs.binary }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+    # No checkout: everything this job publishes arrives as an artifact from
+    # the read-only jobs above.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: bins-*
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-notes
+      # One file listing every archive, so a download can be verified without
+      # trusting the page it came from. It sits in the same release as the
+      # archives, so whoever can replace an archive can replace the sums too:
+      # it catches a corrupt download, not a tampered release. The attestation
+      # below is what catches that.
+      - name: Generate SHA256 checksums
+        run: sha256sum "$BINARY-v$VERSION-"*.zip > SHA256SUMS
+      # A signed statement of which workflow run, on which commit, built each
+      # archive. Verify one with
+      # `gh attestation verify <zip> --repo rbx-forge/kaji`.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ needs.resolve.outputs.binary }}-v${{ needs.resolve.outputs.version }}-*.zip
+      # Published, not a draft: mise resolves against the GitHub releases API,
+      # which shows drafts to nobody but the maintainer, so a draft is the same
+      # as no release for every install command in the READMEs. The tag is the
+      # deliberate act; this step just finishes it.
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        with:
+          body_path: release-notes.md
+          prerelease: ${{ needs.resolve.outputs.prerelease }}
+          make_latest: ${{ needs.resolve.outputs.latest }}
+          fail_on_unmatched_files: true
+          files: |
+            ${{ needs.resolve.outputs.binary }}-v${{ needs.resolve.outputs.version }}-*.zip
+            SHA256SUMS

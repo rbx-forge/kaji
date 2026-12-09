@@ -1,2 +1,77 @@
 /target
-/.local/
+# Build directories left by a tool built on its own before the merge. Cargo now
+# builds every member into /target, whatever the working directory.
+/tools/*/target/
+
+# Local material: live-test scripts, real universe and place ids, notes.
+# Personal and operational data. Never tracked, at any depth (rbx-deploy
+# ignored its own .local/ the same way).
+.local/
+
+# Editor/tool configs
+.idea/
+.vscode/
+.zed/
+.claude/
+
+# Python bytecode from rbx-deploy's scripts/
+__pycache__/
+*.pyc
+
+# `mkdocs build` output (rbx-apikey, rbx-deploy, rbx-ops). The sites are built
+# by CI from docs/; nothing rendered is ever committed.
+/site/
+/tools/*/site/
+
+# Real project files dropped in for a manual test, whether a tool is run from
+# the repository root (`cargo run -p ...`) or from its own directory. Each one
+# holds live credentials or names private universes, places and allowed
+# addresses: rbxplace.toml (rbx-apikey, rbx-open, rbx-ops), rbxapikey.toml and
+# its lock file (rbx-apikey). They belong to a project, not to this repository.
+/rbxplace.toml
+/tools/*/rbxplace.toml
+/rbxapikey.toml
+/tools/*/rbxapikey.toml
+/rbxapikey.lock.toml
+/tools/*/rbxapikey.lock.toml
+# Secret files (rbx-apikey, rbx-ops). rbx-observe ignored these too, as a
+# tripwire: it reads public endpoints only, so a credential file appearing
+# there means something drifted from the tool's boundary.
+.secrets/
+*.env
+
+# A real `~/.rbxaccount.toml` holds user ids (rbx-account). A copy dropped in
+# the repository for testing is personal data one `git commit -a` away from
+# being published.
+.rbxaccount.toml
+
+# rbx-ops `data` writes a backup of every entry it overwrites here, and those
+# files are real player data.
+.rbx/
+
+# rbx-download's default output directory. A manual test run drops real assets
+# here, and their names are whatever the asset was called.
+/downloads/
+/tools/rbx-download/downloads/
+
+# Scratch output of rbx-apikey's scope catalog workflow.
+/catalog.log
+/verify.log
+/tools/rbx-apikey/catalog.log
+/tools/rbx-apikey/verify.log
+
+# rbx-deploy: a scratch sheet with real universe ids and personal notes.
+TRY-IT.md
+
+# rbx-deploy: local copies written before an overwrite.
+*.backup.json
+
+# Place files used to exercise `rbx place` against the throwaway universe. A
+# .rbxl is an opaque binary that can carry anything that was in the place when
+# it was saved, so it is ignored by extension rather than by name: no future
+# one gets committed either.
+*.rbxl
+*.rbxlx
+
+# rbx-deploy: staging area for an extracted crate, never committed here.
+extracted/
