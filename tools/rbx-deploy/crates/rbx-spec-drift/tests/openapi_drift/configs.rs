@@ -53,7 +53,9 @@ fn ask_cargo_for_rbx_core(root: &Path) -> PathBuf {
             "--locked",
             "--manifest-path",
         ])
-        .arg(root.join("Cargo.toml"))
+        // The workspace manifest is the kaji root, two levels above
+        // tools/rbx-deploy: the tool directory has no Cargo.toml of its own.
+        .arg(root.join("../../Cargo.toml"))
         .output()
         .expect("cargo metadata should run");
     assert!(

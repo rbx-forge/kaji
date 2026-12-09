@@ -79,12 +79,11 @@ fn warn_unknown_root_keys(path: &Path, content: &str) {
     }
 
     eprintln!(
-        "{} {}: {} unrecognised top-level key{}, ignored by rbx {}:\n",
+        "{} {}: {} unrecognised top-level key{}, ignored by this build of rbx:\n",
         "warning:".yellow().bold(),
         path.display(),
         unknown.len(),
         if unknown.len() == 1 { "" } else { "s" },
-        env!("CARGO_PKG_VERSION"),
     );
     for key in &unknown {
         eprintln!("  {}", key.yellow());
@@ -372,12 +371,11 @@ fn warn_unknown_item_keys(path: &Path, content: &str) {
     }
 
     eprintln!(
-        "{} {}: {} unrecognised key{} in tables, ignored by rbx {}:\n",
+        "{} {}: {} unrecognised key{} in tables, ignored by this build of rbx:\n",
         "warning:".yellow().bold(),
         path.display(),
         unknown.len(),
         if unknown.len() == 1 { "" } else { "s" },
-        env!("CARGO_PKG_VERSION"),
     );
     for item in &unknown {
         let hint = if item.valid_on.is_empty() {

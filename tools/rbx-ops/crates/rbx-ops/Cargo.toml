@@ -1,14 +1,14 @@
 [package]
 name = "rbx-ops"
-version.workspace = true
+version = "0.5.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Operate a live Roblox experience from the command line: servers, players, data, messages, secrets, ads"
 readme = "../../README.md"
-# crates.io refuses a crate with a git dependency, and this one has one. The
-# binary ships through GitHub releases.
+# Shipped as a binary through GitHub releases, never to crates.io. Saying so
+# lets cargo-deny accept its path dependencies, which carry no version.
 publish = false
 
 [[bin]]

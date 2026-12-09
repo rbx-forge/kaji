@@ -1,6 +1,6 @@
 [package]
 name = "rbx-observe"
-version.workspace = true
+version = "0.3.3"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -9,9 +9,21 @@ description = "Observe the public storefronts of Roblox experiences: passes, pro
 
 [dependencies]
 anyhow.workspace = true
-clap.workspace = true
+clap = { version = "4", features = ["derive"] }
 colored.workspace = true
-reqwest.workspace = true
+# The 0.12 defaults spelled out, since 0.13 changed them: `default-tls` is now
+# rustls, so native-tls comes by name, without ALPN as 0.12's had none.
+# `query` is opt-in since 0.13. `charset`, `http2` and `system-proxy` are the
+# other 0.12 defaults.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "gzip",
+    "query",
+    "native-tls-no-alpn",
+    "charset",
+    "http2",
+    "system-proxy",
+] }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
@@ -22,5 +34,11 @@ insta.workspace = true
 predicates.workspace = true
 wiremock.workspace = true
 
-[lints]
-workspace = true
+[lints.rust]
+# An unused item is either wired up or deleted, and a deliberate exception
+# carries a narrow allow with a reason.
+dead_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

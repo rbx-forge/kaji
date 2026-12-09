@@ -1,15 +1,13 @@
 [package]
 name = "rbx-analytics"
-version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "rbx-ops subcommand: query an experience's analytics metrics"
-# Never published to crates.io. This workspace ships one binary through GitHub
-# releases, and these crates exist to structure it: they depend on rbx-core
-# through git, which crates.io rejects outright, so the marker records a fact
-# rather than making a decision.
+# Never published, and unversioned for that reason: an internal crate of this
+# tool. Only the crate that ships the binary carries a version, the one its
+# release tag names.
 publish = false
 
 [dependencies]

@@ -1,11 +1,13 @@
 [package]
 name = "rbx-schema"
-version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Dev tool: generates the JSON Schemas for the rbx TOML config files"
+# Never published, and unversioned for that reason: an internal crate of this
+# tool. Only the crate that ships the binary carries a version, the one its
+# release tag names.
 publish = false
 
 [dependencies]

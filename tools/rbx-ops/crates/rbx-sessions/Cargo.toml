@@ -1,12 +1,13 @@
 [package]
 name = "rbx-sessions"
-version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "rbx-ops subcommand: player sessions and their client logs"
-# Never published to crates.io, for the reason rbx-servers gives.
+# Never published, and unversioned for that reason: an internal crate of this
+# tool. Only the crate that ships the binary carries a version, the one its
+# release tag names.
 publish = false
 
 [dependencies]

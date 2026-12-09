@@ -1,0 +1,114 @@
+[workspace]
+resolver = "2"
+# One directory per former repository, kept whole under tools/<repo>/ so each
+# tool's docs, schemas, specs and tests keep their relative paths. A
+# single-crate tool is a member itself; the three that were workspaces
+# (rbx-deploy, rbx-ops, rbx-observe) contribute their crates/*.
+members = [
+    "tools/rbx-core",
+    "tools/rbx-account",
+    "tools/rbx-apikey",
+    "tools/rbx-download",
+    "tools/rbx-grant",
+    "tools/rbx-open",
+    "tools/rbx-questionnaire",
+    "tools/rbx-deploy/crates/*",
+    "tools/rbx-ops/crates/*",
+    "tools/rbx-observe/crates/*",
+]
+
+# Only what every member that inherits it shares. The version is not here:
+# each tool releases on its own, so only the crate that ships a tool's binary
+# (and rbx-core) states a version, the one its release tag names. Internal
+# crates have none, which also makes them unpublishable.
+[workspace.package]
+edition = "2021"
+# Set by a dependency, not by the sources: `image 0.25.10`, which rbx-core
+# brings, declares 1.88. One MSRV for every tool: with one Cargo.lock, a
+# dependency shared with the others can move to a release that needs 1.88
+# without anything changing in a tool that needs less, so a lower number
+# for one tool could not be kept true.
+rust-version = "1.88"
+license = "MPL-2.0"
+repository = "https://github.com/rbx-forge/kaji"
+
+# Dev profile tuned for disk rather than for a debugger: a panic still names
+# the file and the line, which is what gets read. Applied to every tool now;
+# before the merge only rbx-deploy and rbx-ops had it.
+[profile.dev]
+debug = "line-tables-only"
+
+# Release profile tuned for a distributed CLI binary. Every former repository
+# had these exact three lines.
+[profile.release]
+lto = "thin"          # fat cost 126s more on a cold build, for 0.8 MB less binary
+codegen-units = 1     # one codegen unit = best inlining at the cost of parallelism
+strip = true          # strip symbol tables; backtraces still work via panic=unwind
+
+# The lints rbx-deploy and rbx-ops shared, for the crates that inherit them.
+# The single-crate tools declare theirs in their own manifest, and rbx-observe
+# keeps its stricter set (dead_code = "deny", clippy::all) in its crate.
+[workspace.lints.rust]
+unsafe_code = "warn"
+missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.clippy]
+todo = "warn"
+dbg_macro = "warn"
+print_stdout = "allow"   # CLI tool, println! is intentional
+print_stderr = "allow"
+
+# The union of rbx-deploy's and rbx-ops's [workspace.dependencies], which never
+# disagreed, plus rbx-observe's test-only crates. Only crates that write
+# `<dep>.workspace = true` read this table; the single-crate tools keep their
+# own declarations, which may name fewer features.
+[workspace.dependencies]
+# In this repository, by path: a change to rbx-core reaches every tool in the
+# same commit, and CI tests every consumer when tools/rbx-core changes.
+rbx-core = { path = "tools/rbx-core" }
+anyhow = "1"
+# Refcounted buffer for request bodies a retry closure may have to send more
+# than once: cloning a `Bytes` bumps a counter instead of re-allocating the
+# multi-megabyte place file on every attempt.
+bytes = "1"
+clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
+# Not `features = ["full"]`: there is no `tokio::spawn`; tokio is reqwest's
+# runtime, plus `macros`, `time` for retry backoff and `sync` for cached lookups.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+# rustls over the OS trust store rather than native-tls: on Linux native-tls is
+# OpenSSL linked dynamically, and a precompiled binary would then need the
+# exact libssl the build machine had. rbx-observe declares its own reqwest
+# (native-tls); a `-p` build keeps the two apart, a whole-workspace build
+# unifies them.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "multipart",
+    "gzip",
+    "charset",
+    "http2",
+    "rustls",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# JSON Schema generation for the TOML config files. Optional in every crate
+# that has it, behind a `schema` feature, so it stays out of shipped binaries.
+schemars = { version = "1", default-features = false, features = ["derive", "std"] }
+toml = "1"
+blake3 = "1"
+colored = "3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+bit-vec = "0.8"
+rbx_cookie = { version = "0.1", default-features = false }
+dialoguer = "0.12"
+chrono = { version = "0.4", features = ["serde"] }
+tempfile = "3"
+wiremock = "0.6"
+# rbx-ops: secrets store encryption (LibSodium sealed box, pure Rust).
+crypto_box = { version = "0.9", features = ["seal"] }
+base64 = "0.23"
+# rbx-observe: snapshot tests and binary-driving tests.
+insta = "1"
+assert_cmd = "2"
+predicates = "3"

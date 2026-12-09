@@ -223,13 +223,12 @@ fn warn_ignored_keys(path: &Path, ignored: &[String]) {
         return;
     }
     eprintln!(
-        "{} {}: {} key{} this build reads nothing from, ignored by rbx {}:
+        "{} {}: {} key{} this build of rbx reads nothing from, ignored:
 ",
         "warning:".yellow().bold(),
         path.display(),
         ignored.len(),
         if ignored.len() == 1 { "" } else { "s" },
-        env!("CARGO_PKG_VERSION"),
     );
     for key in ignored {
         eprintln!("  {}", key.yellow());

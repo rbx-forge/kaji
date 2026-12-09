@@ -1,11 +1,13 @@
 [package]
 name = "rbx-spec-drift"
-version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Test-only crate: asserts the endpoints this workspace calls still exist in the vendored Roblox OpenAPI document"
+# Never published, and unversioned for that reason: an internal crate of this
+# tool. Only the crate that ships the binary carries a version, the one its
+# release tag names.
 publish = false
 
 # This crate ships no code. It exists purely to host the integration test in

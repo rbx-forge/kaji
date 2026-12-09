@@ -2,11 +2,9 @@
 name = "rbx-account"
 version = "0.5.2"
 edition = "2021"
-# Set by a dependency, not by our code: our own sources need 1.82, and the
-# number below is the highest `rust-version` in the resolved graph (clap 4.6
-# and hashbrown 0.17 both declare 1.85). It moves when a dependency moves it;
-# the `msrv` CI job is what stops it moving silently.
-rust-version = "1.85"
+# The workspace's MSRV (see the root Cargo.toml). Its own sources need 1.82;
+# its graph alone would need 1.85.
+rust-version.workspace = true
 license = "MPL-2.0"
 description = "Switch the Roblox account Studio and the Player are signed in as, from the command line"
 repository = "https://github.com/rbx-forge/rbx-account"
@@ -49,13 +47,6 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Threading",
 ] }
 winreg = "0.56"
-
-# Release profile tuned for a distributed CLI binary. Slower to compile, but
-# the binary is smaller and starts faster.
-[profile.release]
-lto = "thin"
-codegen-units = 1
-strip = true
 
 [lints.rust]
 unsafe_code = "warn"
