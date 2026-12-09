@@ -9,9 +9,7 @@
 
 use anyhow::Result;
 
-use super::{
-    check_extension_and_size, refuse_foreign_options, AssetKind, KindSpec, Prepared, Recipe,
-};
+use super::{check_extension, refuse_foreign_options, AssetKind, KindSpec, Prepared, Recipe};
 
 static SPEC: KindSpec = KindSpec {
     name: "audio",
@@ -39,8 +37,8 @@ impl AssetKind for Audio {
         refuse_foreign_options(&SPEC, recipe)
     }
 
-    fn check(&self, extension: &str, bytes: &[u8]) -> Result<()> {
-        check_extension_and_size(&SPEC, extension, bytes.len())
+    fn check(&self, extension: &str, _: &[u8]) -> Result<()> {
+        check_extension(&SPEC, extension)
     }
 
     fn prepare(&self, extension: &str, bytes: &[u8], _recipe: &Recipe) -> Result<Prepared> {

@@ -380,13 +380,15 @@ pub fn build(
 
     // Prepared sizes for what will be sent: the plan shows the wire bytes.
     for f in &mut found {
-        if matches!(f.item.action, Action::Upload { .. } | Action::CopyLocal) {
+        let upload = matches!(f.item.action, Action::Upload { .. });
+        if upload || f.item.action == Action::CopyLocal {
             let kind = kinds.get(&f.item.kind)?;
             let bytes = std::fs::read(&f.abs)?;
             match kind.prepare(&f.extension, &bytes, &f.item.recipe) {
                 // Preparing can grow a file (a bled JPEG becomes a PNG): the
-                // limit is on what is sent.
-                Ok(prepared) if prepared.bytes.len() as u64 > kind.spec().max_bytes => {
+                // limit is on what is sent. It is Roblox's, so a local copy
+                // has none.
+                Ok(prepared) if upload && prepared.bytes.len() as u64 > kind.spec().max_bytes => {
                     f.item.action = Action::Blocked {
                         why: format!(
                             "prepared, it is {} bytes, over the {} bytes Roblox takes for {} \
@@ -639,7 +641,7 @@ pub(crate) mod tests {
         asset_type: "Decal",
         max_bytes: 10,
         recipe_options: &[],
-        local: false,
+        local: true,
     };
 
     impl crate::kind::AssetKind for Grows {
@@ -649,8 +651,7 @@ pub(crate) mod tests {
         fn check_recipe(&self, _: &Recipe) -> Result<()> {
             Ok(())
         }
-        fn check(&self, _: &str, bytes: &[u8]) -> Result<()> {
-            anyhow::ensure!(bytes.len() as u64 <= GROWS.max_bytes, "too big");
+        fn check(&self, _: &str, _: &[u8]) -> Result<()> {
             Ok(())
         }
         fn prepare(&self, _: &str, bytes: &[u8], _: &Recipe) -> Result<crate::kind::Prepared> {
@@ -683,6 +684,37 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(p.uploads(), 0);
         assert_eq!(p.blocked().len(), 1);
+    }
+
+    /// The size limit is Roblox's: a file over it is blocked for upload and
+    /// copied for the local target.
+    #[test]
+    fn the_size_limit_holds_for_uploads_only() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.txt"), b"twenty bytes of text").unwrap();
+        let mut kinds = Kinds::empty();
+        kinds.register(Box::new(Grows));
+        let mut project = project(dir.path(), "art/*.txt");
+        project.inputs[0].kind = "grows".into();
+        project.inputs[0].recipe = Recipe::default();
+        let plan = |target| {
+            let mut opts = options(10);
+            opts.target = target;
+            build(
+                &project,
+                &Lock::new(),
+                &kinds,
+                &naming(),
+                &FixedBatches,
+                &opts,
+            )
+            .unwrap()
+        };
+        assert_eq!(plan(Target::Cloud).blocked().len(), 1);
+        let local = plan(Target::Local);
+        assert!(local.blocked().is_empty(), "{:?}", local.items);
+        assert_eq!(local.items[0].action, Action::CopyLocal);
     }
 
     /// A naming policy that uses the content key.
