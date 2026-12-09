@@ -1,0 +1,638 @@
+//! Executing a plan against Roblox: settle what is pending, then send the
+//! batches, each batch's moderation awaited before the next, the lock written
+//! after every finished create.
+//!
+//! Stops, in the order they can happen:
+//!
+//! - **Before anything is sent**: a blocked item, a file whose bytes changed
+//!   since the plan was made, a pending entry that turns out `Rejected`, or a
+//!   pending entry still in review at the end of the wait.
+//! - **After a batch**: a create refused or unconfirmed, a `Rejected` state,
+//!   or the wait running out. The creates already in flight finish and are
+//!   recorded; no new create starts.
+
+use std::path::Path;
+
+use anyhow::{bail, Context, Result};
+use futures_util::stream::{FuturesUnordered, StreamExt};
+use rbx_core::api::assets::ModerationState;
+use serde::Serialize;
+
+use crate::batching::WaitFor;
+use crate::engine::{CreateError, Engine, Upload, WaitOutcome};
+use crate::kind::Kinds;
+use crate::lock::{Entry, Lock, LockStore};
+use crate::naming::Naming;
+use crate::plan::{Action, Plan, PlanItem, Target};
+
+/// What a sync reports as it goes, for a caller to print.
+#[derive(Debug)]
+pub enum Event<'a> {
+    /// Entries already uploaded and not yet `Approved` are read first.
+    Settling {
+        count: usize,
+    },
+    BatchStarted {
+        number: usize,
+        of: usize,
+        size: usize,
+    },
+    Created {
+        item: &'a PlanItem,
+        id: u64,
+        state: Option<&'a ModerationState>,
+    },
+    CreateFailed {
+        item: &'a PlanItem,
+        error: String,
+    },
+    Waiting {
+        ids: usize,
+    },
+    StateRead {
+        id: u64,
+        state: &'a ModerationState,
+    },
+}
+
+/// Hears a sync's progress.
+pub trait Observer {
+    fn on(&mut self, event: Event<'_>);
+}
+
+impl<F: FnMut(Event<'_>)> Observer for F {
+    fn on(&mut self, event: Event<'_>) {
+        self(event)
+    }
+}
+
+/// How a sync ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum Outcome {
+    /// Every batch sent and settled as the policy asks.
+    Done,
+    /// Moderation rejected an asset. The API gives no reason.
+    Rejected {
+        id: u64,
+        hash: String,
+        paths: Vec<String>,
+    },
+    /// The wait ran out with ids still in review; they stay `Reviewing` in
+    /// the lock and the next sync reads them first.
+    TimedOut { pending: Vec<u64> },
+    /// A create failed; `unconfirmed` when an asset may exist all the same.
+    CreateFailed {
+        paths: Vec<String>,
+        error: String,
+        unconfirmed: bool,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Report {
+    pub uploaded: Vec<UploadedAsset>,
+    pub batches_sent: usize,
+    #[serde(flatten)]
+    pub outcome: Outcome,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UploadedAsset {
+    pub hash: String,
+    pub id: u64,
+    pub paths: Vec<String>,
+}
+
+/// What a sync needs besides the plan.
+pub struct Sync<'a> {
+    pub root: &'a Path,
+    pub kinds: &'a Kinds,
+    pub naming: &'a dyn Naming,
+    pub engine: &'a Engine,
+    pub store: &'a dyn LockStore,
+    /// `YYYY-MM-DD`, stamped on new entries and state changes.
+    pub today: String,
+}
+
+impl std::fmt::Debug for Sync<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Sync")
+            .field("root", &self.root)
+            .field("lock", &self.store.describe())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Refuse a plan that cannot be sent as it is: a blocked item, a local plan,
+/// or a file whose content is no longer the one planned.
+pub fn verify(plan: &Plan, root: &Path) -> Result<()> {
+    if plan.target != Target::Cloud {
+        bail!("this plan is for the local target, which uploads nothing");
+    }
+    let blocked = plan.blocked();
+    if !blocked.is_empty() {
+        let lines: Vec<String> = blocked
+            .iter()
+            .map(|i| match &i.action {
+                Action::Blocked { why } => format!("  {}: {why}", i.path()),
+                _ => String::new(),
+            })
+            .collect();
+        bail!(
+            "{} file(s) cannot be sent, so nothing is:\n{}",
+            blocked.len(),
+            lines.join("\n")
+        );
+    }
+    for &index in plan.batches.iter().flatten() {
+        let item = plan
+            .items
+            .get(index)
+            .context("the plan names an item it does not hold")?;
+        let bytes = std::fs::read(root.join(item.path()))
+            .with_context(|| format!("reading {}", item.path()))?;
+        if rbx_core::image::hash_bytes(&bytes) != item.hash {
+            bail!(
+                "{} changed since the plan was made; build the plan again",
+                item.path()
+            );
+        }
+    }
+    Ok(())
+}
+
+impl Sync<'_> {
+    /// Send `plan`. The lock is loaded from the store and written back after
+    /// every change.
+    pub async fn run(&self, plan: &Plan, observer: &mut dyn Observer) -> Result<Report> {
+        verify(plan, self.root)?;
+        let label = plan.creator.label.as_str();
+        Lock::check_label(label)?;
+        let mut lock = self.store.load()?;
+        let mut report = Report {
+            uploaded: Vec::new(),
+            batches_sent: 0,
+            outcome: Outcome::Done,
+        };
+
+        // Settle what is pending first.
+        let pending: Vec<&PlanItem> = plan.pending();
+        if !pending.is_empty() {
+            observer.on(Event::Settling {
+                count: pending.len(),
+            });
+            let ids: Vec<u64> = pending
+                .iter()
+                .filter_map(|i| match i.action {
+                    Action::Unchanged { id, .. } => Some(id),
+                    _ => None,
+                })
+                .collect();
+            if let Some(outcome) = self.settle(plan, &ids, &mut lock, label, observer).await? {
+                report.outcome = outcome;
+                return Ok(report);
+            }
+        }
+
+        let total = plan.batches.len();
+        for (n, batch) in plan.batches.iter().enumerate() {
+            observer.on(Event::BatchStarted {
+                number: n + 1,
+                of: total,
+                size: batch.len(),
+            });
+            let mut created_ids = Vec::new();
+            let mut failure: Option<Outcome> = None;
+            let mut sends = FuturesUnordered::new();
+            for &index in batch {
+                let item = &plan.items[index];
+                let upload = self.upload_for(plan, item)?;
+                sends.push(async move { (item, self.engine.create(upload).await) });
+            }
+            while let Some((item, result)) = sends.next().await {
+                match result {
+                    Ok(created) => {
+                        let entries = lock.section_mut(label);
+                        let mut also = Vec::new();
+                        if let Some(old) = entries.get(&item.hash) {
+                            also.push(old.id);
+                            also.extend(old.also.iter().copied());
+                        }
+                        let mut entry = Entry {
+                            id: created.id,
+                            kind: item.kind.clone(),
+                            bleed: item.recipe.bleed,
+                            moderation: None,
+                            since: None,
+                            uploaded: Some(self.today.clone()),
+                            path: Some(item.path().to_string()),
+                            source: Some(item.source.clone()),
+                            also,
+                        };
+                        if let Some(state) = &created.moderation {
+                            entry.observe(state.clone(), &self.today);
+                        }
+                        entries.insert(item.hash.clone(), entry);
+                        self.store.save(&lock).with_context(|| {
+                            format!(
+                                "asset {} was created for {} but the lock could not be written",
+                                created.id,
+                                item.path()
+                            )
+                        })?;
+                        observer.on(Event::Created {
+                            item,
+                            id: created.id,
+                            state: created.moderation.as_ref(),
+                        });
+                        report.uploaded.push(UploadedAsset {
+                            hash: item.hash.clone(),
+                            id: created.id,
+                            paths: item.paths.clone(),
+                        });
+                        if created.moderation == Some(ModerationState::Rejected) {
+                            failure.get_or_insert(rejected(item, created.id));
+                        } else {
+                            created_ids.push(created.id);
+                        }
+                    }
+                    Err(error) => {
+                        let unconfirmed = matches!(error, CreateError::Unconfirmed(_));
+                        let text = error.to_string();
+                        observer.on(Event::CreateFailed {
+                            item,
+                            error: text.clone(),
+                        });
+                        failure.get_or_insert(Outcome::CreateFailed {
+                            paths: item.paths.clone(),
+                            error: text,
+                            unconfirmed,
+                        });
+                    }
+                }
+            }
+            drop(sends);
+            report.batches_sent += 1;
+            if let Some(outcome) = failure {
+                report.outcome = outcome;
+                return Ok(report);
+            }
+            if plan.policy.batching.wait == WaitFor::Approved {
+                let waiting: Vec<u64> = created_ids
+                    .into_iter()
+                    .filter(|id| {
+                        lock.find_id(*id)
+                            .map(|(_, _, e)| !e.is_approved())
+                            .unwrap_or(true)
+                    })
+                    .collect();
+                if let Some(outcome) = self
+                    .wait(plan, &waiting, &mut lock, label, observer)
+                    .await?
+                {
+                    report.outcome = outcome;
+                    return Ok(report);
+                }
+            }
+        }
+        Ok(report)
+    }
+
+    fn upload_for(&self, plan: &Plan, item: &PlanItem) -> Result<Upload> {
+        let kind = self.kinds.get(&item.kind)?;
+        let bytes = std::fs::read(self.root.join(item.path()))
+            .with_context(|| format!("reading {}", item.path()))?;
+        let extension = Path::new(item.path())
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let prepared = kind
+            .prepare(&extension, &bytes, &item.recipe)
+            .with_context(|| format!("preparing {}", item.path()))?;
+        // The names the plan printed, so the dry run is what is sent.
+        let names = match plan.policy.names.get(&item.kind) {
+            Some(names) => names.clone(),
+            None => self.naming.names(&item.kind, &item.hash)?,
+        };
+        Ok(Upload {
+            asset_type: kind.spec().asset_type.to_string(),
+            names,
+            privacy: item.privacy,
+            prepared,
+        })
+    }
+
+    /// Entries already uploaded and not `Approved`: under `wait = approved`,
+    /// the same wait as a batch; under `wait = operation`, one read each, so a
+    /// `Rejected` still refuses the run.
+    async fn settle(
+        &self,
+        plan: &Plan,
+        ids: &[u64],
+        lock: &mut Lock,
+        label: &str,
+        observer: &mut dyn Observer,
+    ) -> Result<Option<Outcome>> {
+        if plan.policy.batching.wait == WaitFor::Approved {
+            return self.wait(plan, ids, lock, label, observer).await;
+        }
+        for (id, read) in self.engine.read_states(ids).await {
+            let record = read?;
+            if let Some(state) = record.moderation {
+                self.record(lock, label, id, &state)?;
+                observer.on(Event::StateRead { id, state: &state });
+                if state == ModerationState::Rejected {
+                    return Ok(Some(self.rejected_id(plan, lock, label, id)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    async fn wait(
+        &self,
+        plan: &Plan,
+        ids: &[u64],
+        lock: &mut Lock,
+        label: &str,
+        observer: &mut dyn Observer,
+    ) -> Result<Option<Outcome>> {
+        if ids.is_empty() {
+            return Ok(None);
+        }
+        observer.on(Event::Waiting { ids: ids.len() });
+        let outcome = self
+            .engine
+            .wait_approved(ids, plan.policy.batching.timeout(), |id, state| {
+                self.record(lock, label, id, state)?;
+                observer.on(Event::StateRead { id, state });
+                Ok(())
+            })
+            .await?;
+        Ok(match outcome {
+            WaitOutcome::AllApproved => None,
+            WaitOutcome::Rejected { id } => Some(self.rejected_id(plan, lock, label, id)),
+            WaitOutcome::TimedOut { pending } => Some(Outcome::TimedOut { pending }),
+        })
+    }
+
+    /// Write a state read into the lock, saving only when it changed.
+    fn record(&self, lock: &mut Lock, label: &str, id: u64, state: &ModerationState) -> Result<()> {
+        let entries = lock.section_mut(label);
+        let Some(entry) = entries.values_mut().find(|e| e.id == id) else {
+            return Ok(());
+        };
+        if entry.moderation.as_ref() == Some(state) {
+            return Ok(());
+        }
+        entry.observe(state.clone(), &self.today);
+        self.store.save(lock)
+    }
+
+    fn rejected_id(&self, plan: &Plan, lock: &Lock, label: &str, id: u64) -> Outcome {
+        let hash = lock
+            .section(label)
+            .and_then(|s| s.iter().find(|(_, e)| e.id == id))
+            .map(|(h, _)| h.clone())
+            .unwrap_or_default();
+        let paths = plan
+            .items
+            .iter()
+            .find(|i| i.hash == hash)
+            .map(|i| i.paths.clone())
+            .unwrap_or_default();
+        Outcome::Rejected { id, hash, paths }
+    }
+}
+
+fn rejected(item: &PlanItem, id: u64) -> Outcome {
+    Outcome::Rejected {
+        id,
+        hash: item.hash.clone(),
+        paths: item.paths.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::batching::FixedBatches;
+    use crate::engine::tests::engine;
+    use crate::lock::MemoryLock;
+    use crate::plan::tests::{naming, options, png, project};
+    use crate::plan::{build, Plan};
+    use wiremock::matchers::{method, path, path_regex};
+    use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
+
+    /// Answers every create with a new id, done at once, in `state`.
+    struct Creates {
+        next: std::sync::atomic::AtomicU64,
+        state: &'static str,
+    }
+
+    impl Respond for Creates {
+        fn respond(&self, _: &Request) -> ResponseTemplate {
+            let id = self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "operationId": format!("op{id}"), "done": true,
+                "response": { "assetId": id.to_string(),
+                              "moderationResult": { "moderationState": self.state } }
+            }))
+        }
+    }
+
+    fn files(dir: &Path, count: usize) {
+        std::fs::create_dir_all(dir.join("art")).unwrap();
+        for n in 0..count {
+            let mut bytes = png();
+            bytes.extend_from_slice(format!("content {n}").as_bytes());
+            std::fs::write(dir.join(format!("art/{n}.png")), bytes).unwrap();
+        }
+    }
+
+    fn plan_for(dir: &Path, lock: &Lock, size: usize) -> Plan {
+        let opts = options(size);
+        build(
+            &project(dir, "art/**/*.png"),
+            lock,
+            &Kinds::builtin(),
+            &naming(),
+            &FixedBatches {
+                policy: opts.policy.clone(),
+            },
+            &opts,
+        )
+        .unwrap()
+    }
+
+    async fn run(server: &MockServer, dir: &Path, plan: &Plan, store: &MemoryLock) -> Report {
+        let kinds = Kinds::builtin();
+        let names = naming();
+        let engine = engine(server);
+        let sync = Sync {
+            root: dir,
+            kinds: &kinds,
+            naming: &names,
+            engine: &engine,
+            store,
+            today: "2026-12-09".into(),
+        };
+        sync.run(plan, &mut |_: Event<'_>| {}).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn every_upload_is_recorded_with_the_neutral_name() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 3);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/assets/v1/assets"))
+            .respond_with(Creates {
+                next: 100.into(),
+                state: "Approved",
+            })
+            .mount(&server)
+            .await;
+
+        let plan = plan_for(dir.path(), &Lock::new(), 2);
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+
+        assert_eq!(report.outcome, Outcome::Done);
+        assert_eq!(report.uploaded.len(), 3);
+        assert_eq!(report.batches_sent, 2);
+        let lock = store.load().unwrap();
+        let entries = lock.section("owner").unwrap();
+        assert_eq!(entries.len(), 3);
+        assert!(entries
+            .values()
+            .all(|e| e.is_approved() && e.source.as_deref() == Some("pack")));
+        assert_eq!(store.saves.load(std::sync::atomic::Ordering::SeqCst), 3);
+
+        for request in server.received_requests().await.unwrap() {
+            let body = String::from_utf8_lossy(&request.body);
+            assert!(body.contains(r#""displayName":"Image""#), "{body}");
+            assert!(!body.contains("art/"), "a path reached Roblox: {body}");
+        }
+    }
+
+    /// The batch that met the rejection finishes; the next one never starts.
+    #[tokio::test]
+    async fn a_rejection_stops_before_the_next_batch() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 3);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(Creates {
+                next: 100.into(),
+                state: "Reviewing",
+            })
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path_regex("^/assets/v1/assets/\\d+$"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "moderationResult": { "moderationState": "Rejected" }
+            })))
+            .mount(&server)
+            .await;
+
+        let plan = plan_for(dir.path(), &Lock::new(), 1);
+        let store = MemoryLock::default();
+        let report = run(&server, dir.path(), &plan, &store).await;
+
+        assert!(
+            matches!(report.outcome, Outcome::Rejected { id: 100, .. }),
+            "{report:?}"
+        );
+        let posts = server
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.method.as_str() == "POST")
+            .count();
+        assert_eq!(posts, 1);
+        let lock = store.load().unwrap();
+        let entry = lock.section("owner").unwrap().values().next().unwrap();
+        assert_eq!(entry.moderation, Some(ModerationState::Rejected));
+    }
+
+    #[tokio::test]
+    async fn an_unconfirmed_create_stops_the_run_and_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 2);
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&server)
+            .await;
+        let plan = plan_for(dir.path(), &Lock::new(), 1);
+        let report = run(&server, dir.path(), &plan, &MemoryLock::default()).await;
+        assert!(
+            matches!(
+                report.outcome,
+                Outcome::CreateFailed {
+                    unconfirmed: true,
+                    ..
+                }
+            ),
+            "{report:?}"
+        );
+        assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    }
+
+    /// A pending entry is read before anything new goes, and a rejection
+    /// there sends nothing.
+    #[tokio::test]
+    async fn pending_entries_are_settled_first() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 2);
+        let first = std::fs::read(dir.path().join("art/0.png")).unwrap();
+        let mut lock = Lock::new();
+        lock.section_mut("owner").insert(
+            rbx_core::image::hash_bytes(&first),
+            Entry {
+                id: 7,
+                kind: "image".into(),
+                bleed: Some(false),
+                moderation: Some(ModerationState::Reviewing),
+                since: None,
+                uploaded: None,
+                path: None,
+                source: None,
+                also: vec![],
+            },
+        );
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/assets/v1/assets/7"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "moderationResult": { "moderationState": "Rejected" }
+            })))
+            .mount(&server)
+            .await;
+
+        let plan = plan_for(dir.path(), &lock, 10);
+        let store = MemoryLock::default();
+        store.save(&lock).unwrap();
+        let report = run(&server, dir.path(), &plan, &store).await;
+        assert!(
+            matches!(report.outcome, Outcome::Rejected { id: 7, .. }),
+            "{report:?}"
+        );
+        assert!(report.uploaded.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_file_changed_since_the_plan_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        files(dir.path(), 1);
+        let plan = plan_for(dir.path(), &Lock::new(), 1);
+        std::fs::write(dir.path().join("art/0.png"), b"other").unwrap();
+        let error = verify(&plan, dir.path()).unwrap_err().to_string();
+        assert!(error.contains("changed since the plan"), "{error}");
+    }
+}

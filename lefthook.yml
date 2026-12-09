@@ -77,6 +77,16 @@ pre-commit:
       glob: "*.rs"
       run: cargo clippy -p rbx-grant --all-targets --locked -- -D warnings
       fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
+    rbx-assets-fmt:
+      root: "tools/rbx-assets/"
+      glob: "*.rs"
+      run: cargo fmt $(ls crates | sed 's/^/-p /') -- --check
+      fail_text: "rustfmt found unformatted files. Run `cargo fmt` in the crate directory, then re-stage."
+    rbx-assets-clippy:
+      root: "tools/rbx-assets/"
+      glob: "*.rs"
+      run: cargo clippy $(ls crates | sed 's/^/-p /') --all-targets --locked -- -D warnings
+      fail_text: "clippy found warnings. Fix them, or run `cargo clippy --fix` for auto-fixable ones."
     rbx-open-fmt:
       root: "tools/rbx-open/"
       glob: "*.rs"

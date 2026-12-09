@@ -206,6 +206,11 @@ nav:
   - rbx-open: rbx-open/index.md
   - rbx-account: rbx-account/index.md
   - rbx-grant: rbx-grant/index.md
+  - rbx-assets:
+      - Home: rbx-assets/index.md
+      - Configuration: rbx-assets/configuration.md
+      - Commands: rbx-assets/commands.md
+      - The lock: rbx-assets/lock.md
   - rbx-download: rbx-download/index.md
 
   # The README, then the two pages it sends a reader to.

@@ -1,0 +1,241 @@
+//! Import from asphalt: its lock gives the ids, its config gives each input's
+//! recipe.
+//!
+//! The one place this crate knows asphalt's formats. asphalt 2.x writes
+//! `asphalt.lock.toml` as `version = 2`, then `[inputs.<Input>.<hash>]` with
+//! `asset_id`, keyed by the BLAKE3 of the file's bytes before processing:
+//! the same key as this crate's lock, so the import is lossless. Its config
+//! gives each input's `path` (a glob where `*` crosses `/`) and `bleed`
+//! (true unless said otherwise), which becomes the recipe recorded in each
+//! entry, so a later change of recipe is still seen.
+//!
+//! - The same hash under two inputs is one entry.
+//! - The same hash with two ids keeps the first and lists the others in the
+//!   entry's `also`, and the report names them: no id is lost.
+//! - The kind comes from the extension of a file found with that hash, else
+//!   from the extension the input's pattern names (`*.png`). An entry whose
+//!   kind cannot be told, or is not one this crate uploads (models, meshes),
+//!   is left out and counted; it stays in the asphalt lock.
+//! - Moderation states are not known: the first `moderation` run reads them.
+//!   `path` is filled from the files present; `uploaded` and `source` stay
+//!   empty.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::files::Pattern;
+use crate::kind::Kinds;
+use crate::lock::Entry;
+
+#[derive(Debug, Deserialize)]
+struct AsphaltConfig {
+    #[serde(default)]
+    inputs: BTreeMap<String, AsphaltInput>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AsphaltInput {
+    path: String,
+    #[serde(default = "yes")]
+    bleed: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize)]
+struct AsphaltLock {
+    version: u32,
+    #[serde(default)]
+    inputs: BTreeMap<String, BTreeMap<String, AsphaltEntry>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AsphaltEntry {
+    asset_id: u64,
+}
+
+/// What an import found.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportReport {
+    pub inputs: usize,
+    /// Lock lines read, every input counted.
+    pub lines: usize,
+    /// Distinct contents imported.
+    pub entries: usize,
+    /// Contents met with more than one id: `(hash, ids)`, the first kept.
+    pub conflicts: Vec<(String, Vec<u64>)>,
+    /// Left out because the kind is unknown or not uploaded by this crate.
+    pub skipped: Vec<(String, String)>,
+    /// Entries whose file was found in the working tree.
+    pub with_path: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct Import {
+    pub entries: BTreeMap<String, Entry>,
+    pub report: ImportReport,
+}
+
+/// Read `asphalt.toml` and the `asphalt.lock.toml` beside it. `root` is the
+/// project root its paths are relative to.
+pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> {
+    let config: AsphaltConfig = toml::from_str(
+        &std::fs::read_to_string(config_path)
+            .with_context(|| format!("reading {}", config_path.display()))?,
+    )
+    .with_context(|| format!("reading {}", config_path.display()))?;
+    let lock_path = config_path.with_file_name("asphalt.lock.toml");
+    let lock: AsphaltLock = toml::from_str(
+        &std::fs::read_to_string(&lock_path)
+            .with_context(|| format!("reading {}", lock_path.display()))?,
+    )
+    .with_context(|| format!("reading {}", lock_path.display()))?;
+    if lock.version != 2 {
+        bail!(
+            "{} is asphalt lock version {}; this import reads version 2",
+            lock_path.display(),
+            lock.version
+        );
+    }
+
+    let mut report = ImportReport {
+        inputs: lock.inputs.len(),
+        ..ImportReport::default()
+    };
+    let mut entries: BTreeMap<String, Entry> = BTreeMap::new();
+    for (input_name, lines) in &lock.inputs {
+        let input = config.inputs.get(input_name);
+        // Files present, by hash, with asphalt's reading of the pattern.
+        let mut present: BTreeMap<String, String> = BTreeMap::new();
+        if let Some(input) = input {
+            let pattern = Pattern::crossing_separators(&input.path)?;
+            for file in pattern.collect(root)? {
+                if let Ok(bytes) = std::fs::read(&file.abs) {
+                    present
+                        .entry(rbx_core::image::hash_bytes(&bytes))
+                        .or_insert(file.rel);
+                }
+            }
+        }
+        for (hash, line) in lines {
+            report.lines += 1;
+            if let Some(existing) = entries.get_mut(hash) {
+                if existing.id != line.asset_id && !existing.also.contains(&line.asset_id) {
+                    existing.also.push(line.asset_id);
+                }
+                if existing.path.is_none() {
+                    existing.path = present.get(hash).cloned();
+                }
+                continue;
+            }
+            let path = present.get(hash).cloned();
+            let extension = path
+                .as_deref()
+                .and_then(|p| Path::new(p).extension())
+                .or_else(|| input.and_then(|i| Path::new(&i.path).extension()))
+                .and_then(|e| e.to_str())
+                .map(str::to_ascii_lowercase);
+            let kind = extension.as_deref().and_then(|ext| {
+                kinds
+                    .specs()
+                    .into_iter()
+                    .find(|spec| spec.mime(ext).is_some())
+                    .map(|spec| spec.name)
+            });
+            let Some(kind) = kind else {
+                report.skipped.push((
+                    hash.clone(),
+                    format!(
+                        "input `{input_name}`: {}",
+                        match &extension {
+                            Some(ext) => format!("`.{ext}` is not a kind this tool uploads"),
+                            None => "no file with this content, and the pattern names no extension"
+                                .into(),
+                        }
+                    ),
+                ));
+                continue;
+            };
+            let bleed = kinds
+                .get(kind)?
+                .spec()
+                .recipe_options
+                .contains(&"bleed")
+                .then(|| input.map(|i| i.bleed).unwrap_or(true));
+            entries.insert(
+                hash.clone(),
+                Entry {
+                    id: line.asset_id,
+                    kind: kind.to_string(),
+                    bleed,
+                    moderation: None,
+                    since: None,
+                    uploaded: None,
+                    path,
+                    source: None,
+                    also: Vec::new(),
+                },
+            );
+        }
+    }
+    for (hash, entry) in &entries {
+        if !entry.also.is_empty() {
+            let mut ids = vec![entry.id];
+            ids.extend(&entry.also);
+            report.conflicts.push((hash.clone(), ids));
+        }
+    }
+    report.entries = entries.len();
+    report.with_path = entries.values().filter(|e| e.path.is_some()).count();
+    Ok(Import { entries, report })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_inputs_one_content_is_one_entry_and_a_second_id_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art/deep")).unwrap();
+        std::fs::write(dir.path().join("art/deep/a.png"), b"a").unwrap();
+        let a = rbx_core::image::hash_bytes(b"a");
+        std::fs::write(
+            dir.path().join("asphalt.toml"),
+            "[creator]\ntype = \"group\"\nid = 0\n\n[inputs.One]\npath = \"art/*.png\"\n\n\
+             [inputs.Two]\npath = \"other/*.png\"\nbleed = false\n\n[inputs.Models]\npath = \"m/**/*\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("asphalt.lock.toml"),
+            format!(
+                "version = 2\n\n[inputs.One.{a}]\nasset_id = 1\n\n[inputs.Two.{a}]\nasset_id = 2\n\n\
+                 [inputs.Two.bbbb]\nasset_id = 3\n\n[inputs.Models.cccc]\nasset_id = 4\n"
+            ),
+        )
+        .unwrap();
+
+        let import = import(
+            &dir.path().join("asphalt.toml"),
+            dir.path(),
+            &Kinds::builtin(),
+        )
+        .unwrap();
+        let first = &import.entries[&a];
+        assert_eq!(first.id, 1);
+        assert_eq!(first.also, vec![2]);
+        assert_eq!(first.bleed, Some(true));
+        // asphalt's `*` crosses `/`, so the file below `art/` was found.
+        assert_eq!(first.path.as_deref(), Some("art/deep/a.png"));
+        assert_eq!(import.entries["bbbb"].bleed, Some(false));
+        assert_eq!(import.report.lines, 4);
+        assert_eq!(import.report.entries, 2);
+        assert_eq!(import.report.conflicts, vec![(a.clone(), vec![1, 2])]);
+        assert_eq!(import.report.skipped.len(), 1);
+    }
+}

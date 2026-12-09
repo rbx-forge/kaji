@@ -22,6 +22,7 @@ body:
         - rbx-open
         - rbx-account
         - rbx-grant
+        - rbx-assets
         - rbx-download
         - rbx-observe
         - rbx-questionnaire

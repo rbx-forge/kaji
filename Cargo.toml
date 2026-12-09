@@ -3,11 +3,13 @@ resolver = "2"
 # One directory per former repository, kept whole under tools/<repo>/ so each
 # tool's docs, schemas, specs and tests keep their relative paths. A
 # single-crate tool is a member itself; the three that were workspaces
-# (rbx-deploy, rbx-ops, rbx-observe) contribute their crates/*.
+# (rbx-deploy, rbx-ops, rbx-observe) contribute their crates/*, and so does
+# rbx-assets, whose library and binary are two crates.
 members = [
     "tools/rbx-core",
     "tools/rbx-account",
     "tools/rbx-apikey",
+    "tools/rbx-assets/crates/*",
     "tools/rbx-download",
     "tools/rbx-grant",
     "tools/rbx-open",

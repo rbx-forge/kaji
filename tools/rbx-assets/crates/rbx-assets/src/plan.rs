@@ -1,0 +1,749 @@
+//! The plan: one value that the dry run prints, `--json` serializes,
+//! `--plan-out` saves, and `sync` executes.
+//!
+//! There is no second description of what a sync does. The dry run prints
+//! this value and stops; a sync builds the same value (or reads a saved one)
+//! and sends exactly its uploads, in its batches. It is an upper bound: a
+//! rejection stops the run partway, so a sync sends **at most** what the plan
+//! shows.
+//!
+//! Every file the plan will send is prepared while planning, so the sizes it
+//! shows are the bytes that go on the wire.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use anyhow::{bail, Context, Result};
+use rbx_core::api::assets::{AssetPrivacy, ModerationState};
+use serde::{Deserialize, Serialize};
+
+use crate::batching::{BatchPolicy, Batching};
+use crate::files::{Pattern, SourceFile};
+use crate::kind::{Kinds, Recipe};
+use crate::lock::Lock;
+use crate::naming::{Names, Naming};
+
+/// The plan format. Bumped when a field changes meaning, so `--plan` refuses
+/// a file from another build rather than misreading it.
+pub const PLAN_FORMAT: u32 = 1;
+
+/// One input of a project, as the caller resolved it. Built in code by any
+/// caller: the CLI builds these from `rbxassets.toml`, another tool from its
+/// own settings.
+#[derive(Debug, Clone)]
+pub struct InputSpec {
+    pub name: String,
+    pub kind: String,
+    pub pattern: Pattern,
+    pub recipe: Recipe,
+    pub privacy: Option<AssetPrivacy>,
+    /// The source id every file of this input comes from, unless a rule says
+    /// otherwise.
+    pub source: String,
+}
+
+/// A source rule: files matching `pattern` come from `source`, whatever their
+/// input says. The first matching rule wins.
+#[derive(Debug, Clone)]
+pub struct SourceRule {
+    pub pattern: Pattern,
+    pub source: String,
+}
+
+/// What a plan is built from.
+#[derive(Debug, Clone)]
+pub struct Project {
+    pub root: PathBuf,
+    pub inputs: Vec<InputSpec>,
+    pub source_rules: Vec<SourceRule>,
+}
+
+impl Project {
+    /// The source a file comes from: the first rule that matches, else its
+    /// input's.
+    pub fn source_of(&self, input: &InputSpec, rel: &str) -> String {
+        self.source_rules
+            .iter()
+            .find(|rule| rule.pattern.is_match(rel))
+            .map(|rule| rule.source.clone())
+            .unwrap_or_else(|| input.source.clone())
+    }
+
+    /// Every file of `input`.
+    pub fn files(&self, input: &InputSpec) -> Result<Vec<SourceFile>> {
+        input
+            .pattern
+            .collect(&self.root)
+            .with_context(|| format!("finding the files of input `{}`", input.name))
+    }
+
+    /// Every file of every input by content hash: where each content is now.
+    pub fn index(&self) -> Result<BTreeMap<String, Vec<String>>> {
+        let mut index: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for input in &self.inputs {
+            for file in self.files(input)? {
+                let bytes =
+                    std::fs::read(&file.abs).with_context(|| format!("reading {}", file.rel))?;
+                let paths = index
+                    .entry(rbx_core::image::hash_bytes(&bytes))
+                    .or_default();
+                if !paths.contains(&file.rel) {
+                    paths.push(file.rel);
+                }
+            }
+        }
+        Ok(index)
+    }
+}
+
+/// Where a run puts the files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Target {
+    /// Uploaded to Roblox.
+    Cloud,
+    /// Copied into Studio's content folder, nothing uploaded.
+    Local,
+}
+
+/// Who the uploads belong to, as the plan shows it. The id is printed by the
+/// caller and never serialized: some repositories must not hold it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanCreator {
+    /// The lock section the run reads and writes.
+    pub label: String,
+    /// `user` or `group`; `None` for a local run, which needs no creator.
+    #[serde(default)]
+    pub kind: Option<String>,
+}
+
+/// The policy a run follows, printed in the plan header.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanPolicy {
+    pub batching: BatchPolicy,
+    /// The names each kind is uploaded with.
+    pub names: BTreeMap<String, Names>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UploadReason {
+    New,
+    RecipeChanged,
+}
+
+/// What a run does with one content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum Action {
+    Upload {
+        reason: UploadReason,
+    },
+    /// Local target: copied into the content folder.
+    CopyLocal,
+    /// Already uploaded. A state other than `Approved` is read again before
+    /// any new upload.
+    Unchanged {
+        id: u64,
+        #[serde(default)]
+        moderation: Option<ModerationState>,
+    },
+    /// Cannot go: the run refuses until this is fixed.
+    Blocked {
+        why: String,
+    },
+}
+
+/// One content, with every path it was found at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanItem {
+    /// The first input that wants it.
+    pub input: String,
+    pub paths: Vec<String>,
+    /// BLAKE3 of the source bytes: the lock key.
+    pub hash: String,
+    pub kind: String,
+    pub recipe: Recipe,
+    #[serde(default)]
+    pub privacy: Option<AssetPrivacy>,
+    pub source: String,
+    /// The bytes that would be sent (prepared) for an upload or a copy, the
+    /// source size otherwise.
+    pub bytes: u64,
+    #[serde(flatten)]
+    pub action: Action,
+}
+
+impl PlanItem {
+    pub fn is_upload(&self) -> bool {
+        matches!(self.action, Action::Upload { .. })
+    }
+
+    /// The first path, which is the one read when the item is sent.
+    pub fn path(&self) -> &str {
+        self.paths.first().map(String::as_str).unwrap_or("")
+    }
+}
+
+/// A lock entry no file wants any more. Kept (an id is never dropped),
+/// counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Orphan {
+    pub hash: String,
+    pub id: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Plan {
+    pub format: u32,
+    pub target: Target,
+    pub creator: PlanCreator,
+    pub policy: PlanPolicy,
+    pub items: Vec<PlanItem>,
+    /// Indices into `items`, the uploads only, in sending order.
+    pub batches: Vec<Vec<usize>>,
+    /// Only for a plan over the whole project: a narrowed one cannot tell an
+    /// orphan from a file it did not look at.
+    pub orphans: Vec<Orphan>,
+    pub warnings: Vec<String>,
+}
+
+impl Plan {
+    pub fn uploads(&self) -> usize {
+        self.batches.iter().map(Vec::len).sum()
+    }
+
+    pub fn copies(&self) -> usize {
+        self.count(|a| matches!(a, Action::CopyLocal))
+    }
+
+    pub fn unchanged(&self) -> usize {
+        self.count(|a| matches!(a, Action::Unchanged { .. }))
+    }
+
+    pub fn blocked(&self) -> Vec<&PlanItem> {
+        self.items
+            .iter()
+            .filter(|i| matches!(i.action, Action::Blocked { .. }))
+            .collect()
+    }
+
+    /// Unchanged items whose last known state is not `Approved`: read again
+    /// before any upload.
+    pub fn pending(&self) -> Vec<&PlanItem> {
+        self.items
+            .iter()
+            .filter(|i| {
+                matches!(&i.action, Action::Unchanged { moderation, .. }
+                    if moderation.as_ref() != Some(&ModerationState::Approved))
+            })
+            .collect()
+    }
+
+    fn count(&self, f: impl Fn(&Action) -> bool) -> usize {
+        self.items.iter().filter(|i| f(&i.action)).count()
+    }
+
+    pub fn upload_bytes(&self) -> u64 {
+        self.batches
+            .iter()
+            .flatten()
+            .map(|&i| self.items[i].bytes)
+            .sum()
+    }
+
+    /// Read a plan saved with `--plan-out`.
+    pub fn load(path: &Path) -> Result<Self> {
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("reading the plan {}", path.display()))?;
+        let plan: Plan = serde_json::from_str(&text)
+            .with_context(|| format!("reading the plan {}", path.display()))?;
+        if plan.format != PLAN_FORMAT {
+            bail!(
+                "{} is a plan of format {}, and this build reads format {PLAN_FORMAT}: build \
+                 the plan again",
+                path.display(),
+                plan.format
+            );
+        }
+        Ok(plan)
+    }
+}
+
+/// How a plan is narrowed and where it sends.
+#[derive(Debug, Clone)]
+pub struct PlanOptions {
+    pub target: Target,
+    pub creator: PlanCreator,
+    pub policy: BatchPolicy,
+    /// Input names, or globs over project paths. Empty: everything.
+    pub only: Vec<String>,
+}
+
+/// One content's facts while planning.
+struct Found {
+    item: PlanItem,
+    /// The extension of the first path, for preparing.
+    extension: String,
+    abs: PathBuf,
+}
+
+/// Build the plan.
+pub fn build(
+    project: &Project,
+    lock: &Lock,
+    kinds: &Kinds,
+    naming: &dyn Naming,
+    batching: &dyn Batching,
+    options: &PlanOptions,
+) -> Result<Plan> {
+    let filter = Only::new(&options.only, project)?;
+    let label = options.creator.label.as_str();
+    let section = lock.section(label);
+
+    let mut found: Vec<Found> = Vec::new();
+    let mut by_hash: BTreeMap<String, usize> = BTreeMap::new();
+    let mut kinds_used: BTreeSet<String> = BTreeSet::new();
+
+    for input in &project.inputs {
+        let kind = kinds.get(&input.kind)?;
+        kind.check_recipe(&input.recipe)
+            .with_context(|| format!("input `{}`", input.name))?;
+        for file in project.files(input)? {
+            if !filter.wants(&input.name, &file.rel) {
+                continue;
+            }
+            let bytes =
+                std::fs::read(&file.abs).with_context(|| format!("reading {}", file.rel))?;
+            let hash = rbx_core::image::hash_bytes(&bytes);
+            if let Some(&index) = by_hash.get(&hash) {
+                let existing = &mut found[index].item;
+                existing.paths.push(file.rel.clone());
+                if existing.kind != input.kind || existing.recipe != input.recipe {
+                    existing.action = Action::Blocked {
+                        why: format!(
+                            "the same content is wanted by input `{}` ({} {}) and input `{}` ({} \
+                             {}); one content is one asset, so the two must agree",
+                            existing.input,
+                            existing.kind,
+                            existing.recipe,
+                            input.name,
+                            input.kind,
+                            input.recipe
+                        ),
+                    };
+                }
+                continue;
+            }
+            kinds_used.insert(input.kind.clone());
+            let extension = file.extension();
+            let action = match kind.check(&extension, &bytes) {
+                Err(e) => Action::Blocked {
+                    why: format!("{e:#}"),
+                },
+                Ok(()) => decide(
+                    section.and_then(|s| s.get(&hash)),
+                    input,
+                    options.target,
+                    kind.spec().local,
+                ),
+            };
+            by_hash.insert(hash.clone(), found.len());
+            found.push(Found {
+                item: PlanItem {
+                    input: input.name.clone(),
+                    paths: vec![file.rel.clone()],
+                    hash,
+                    kind: input.kind.clone(),
+                    recipe: input.recipe.clone(),
+                    privacy: input.privacy,
+                    source: project.source_of(input, &file.rel),
+                    bytes: bytes.len() as u64,
+                    action,
+                },
+                extension,
+                abs: file.abs.clone(),
+            });
+        }
+    }
+
+    // Prepared sizes for what will be sent: the plan shows the wire bytes.
+    for f in &mut found {
+        if matches!(f.item.action, Action::Upload { .. } | Action::CopyLocal) {
+            let kind = kinds.get(&f.item.kind)?;
+            let bytes = std::fs::read(&f.abs)?;
+            match kind.prepare(&f.extension, &bytes, &f.item.recipe) {
+                Ok(prepared) => f.item.bytes = prepared.bytes.len() as u64,
+                Err(e) => {
+                    f.item.action = Action::Blocked {
+                        why: format!("preparing it failed: {e:#}"),
+                    }
+                }
+            }
+        }
+    }
+
+    let items: Vec<PlanItem> = found.into_iter().map(|f| f.item).collect();
+    let uploads: Vec<usize> = (0..items.len()).filter(|&i| items[i].is_upload()).collect();
+    let batches = batching.split(&items, &uploads);
+
+    let orphans = if filter.is_everything() {
+        let wanted: BTreeSet<&str> = items.iter().map(|i| i.hash.as_str()).collect();
+        section
+            .map(|s| {
+                s.iter()
+                    .filter(|(hash, _)| !wanted.contains(hash.as_str()))
+                    .map(|(hash, e)| Orphan {
+                        hash: hash.clone(),
+                        id: e.id,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+
+    let mut names = BTreeMap::new();
+    for kind in &kinds_used {
+        // A local run uploads nothing, so a kind without names is no error.
+        match naming.names(kind, "") {
+            Ok(n) => {
+                names.insert(kind.clone(), n);
+            }
+            Err(e) if options.target == Target::Cloud => return Err(e),
+            Err(_) => {}
+        }
+    }
+
+    let mut warnings = Vec::new();
+    let audio = uploads
+        .iter()
+        .filter(|&&i| items[i].kind == "audio")
+        .count();
+    if audio > 0 {
+        warnings.push(format!(
+            "{audio} audio upload(s): Roblox allows 100 audio uploads a month to an \
+             ID-verified account (10 otherwise), and a refusal for the quota stops the run"
+        ));
+    }
+    if !filter.unmatched.is_empty() {
+        warnings.push(format!(
+            "--only matched nothing for: {}",
+            filter.unmatched.join(", ")
+        ));
+    }
+
+    let mut plan = Plan {
+        format: PLAN_FORMAT,
+        target: options.target,
+        creator: options.creator.clone(),
+        policy: PlanPolicy {
+            batching: options.policy.clone(),
+            names,
+        },
+        items,
+        batches,
+        orphans,
+        warnings,
+    };
+    if options.target == Target::Local {
+        plan.batches.clear();
+    }
+    Ok(plan)
+}
+
+/// What a file's lock entry says to do with it.
+fn decide(
+    entry: Option<&crate::lock::Entry>,
+    input: &InputSpec,
+    target: Target,
+    local_ok: bool,
+) -> Action {
+    match entry {
+        Some(entry) if entry.recipe() != input.recipe => match target {
+            Target::Cloud => Action::Upload {
+                reason: UploadReason::RecipeChanged,
+            },
+            Target::Local if local_ok => Action::CopyLocal,
+            Target::Local => Action::Blocked {
+                why: "its recipe changed and this kind cannot be used locally".into(),
+            },
+        },
+        Some(entry) if entry.moderation == Some(ModerationState::Rejected) => Action::Blocked {
+            why: format!(
+                "asset {} was rejected by moderation; replace the file, or `rbx-assets forget` \
+                 its entry once it is replaced",
+                entry.id
+            ),
+        },
+        Some(entry) => Action::Unchanged {
+            id: entry.id,
+            moderation: entry.moderation.clone(),
+        },
+        None => match target {
+            Target::Cloud => Action::Upload {
+                reason: UploadReason::New,
+            },
+            Target::Local if local_ok => Action::CopyLocal,
+            Target::Local => Action::Blocked {
+                why: "this kind cannot be used locally and has no cloud id yet".into(),
+            },
+        },
+    }
+}
+
+/// `--only`: input names, or globs over project paths.
+struct Only {
+    inputs: BTreeSet<String>,
+    globs: Vec<Pattern>,
+    unmatched: Vec<String>,
+    everything: bool,
+}
+
+impl Only {
+    fn new(only: &[String], project: &Project) -> Result<Self> {
+        let names: BTreeSet<&str> = project.inputs.iter().map(|i| i.name.as_str()).collect();
+        let mut inputs = BTreeSet::new();
+        let mut globs = Vec::new();
+        let mut unmatched = Vec::new();
+        for value in only {
+            if names.contains(value.as_str()) {
+                inputs.insert(value.clone());
+            } else {
+                let pattern = Pattern::new(value)?;
+                let mut hit = false;
+                for input in &project.inputs {
+                    if project
+                        .files(input)?
+                        .iter()
+                        .any(|f| pattern.is_match(&f.rel))
+                    {
+                        hit = true;
+                        break;
+                    }
+                }
+                if !hit {
+                    unmatched.push(value.clone());
+                }
+                globs.push(pattern);
+            }
+        }
+        Ok(Self {
+            inputs,
+            globs,
+            unmatched,
+            everything: only.is_empty(),
+        })
+    }
+
+    fn is_everything(&self) -> bool {
+        self.everything
+    }
+
+    fn wants(&self, input: &str, rel: &str) -> bool {
+        self.everything || self.inputs.contains(input) || self.globs.iter().any(|g| g.is_match(rel))
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::batching::{FixedBatches, WaitFor};
+    use crate::lock::Entry;
+    use crate::naming::ConstantNaming;
+
+    pub(crate) fn png() -> Vec<u8> {
+        let img = ::image::RgbaImage::from_pixel(2, 2, ::image::Rgba([0, 128, 255, 255]));
+        let mut out = Vec::new();
+        ::image::DynamicImage::ImageRgba8(img)
+            .write_to(
+                &mut std::io::Cursor::new(&mut out),
+                ::image::ImageFormat::Png,
+            )
+            .unwrap();
+        out
+    }
+
+    pub(crate) fn project(root: &Path, pattern: &str) -> Project {
+        Project {
+            root: root.to_path_buf(),
+            inputs: vec![InputSpec {
+                name: "art".into(),
+                kind: "image".into(),
+                pattern: Pattern::new(pattern).unwrap(),
+                recipe: Recipe { bleed: Some(false) },
+                privacy: None,
+                source: "pack".into(),
+            }],
+            source_rules: vec![],
+        }
+    }
+
+    pub(crate) fn naming() -> ConstantNaming {
+        ConstantNaming::new(BTreeMap::from([
+            ("image".to_string(), Names::new("Image", "Image")),
+            ("audio".to_string(), Names::new("Sound", "Sound")),
+        ]))
+        .unwrap()
+    }
+
+    pub(crate) fn options(size: usize) -> PlanOptions {
+        PlanOptions {
+            target: Target::Cloud,
+            creator: PlanCreator {
+                label: "owner".into(),
+                kind: Some("group".into()),
+            },
+            policy: BatchPolicy {
+                size,
+                per_input: BTreeMap::new(),
+                wait: WaitFor::Approved,
+                timeout_secs: 600,
+            },
+            only: vec![],
+        }
+    }
+
+    fn plan(root: &Path, lock: &Lock, opts: &PlanOptions) -> Plan {
+        let batching = FixedBatches {
+            policy: opts.policy.clone(),
+        };
+        build(
+            &project(root, "art/**/*.png"),
+            lock,
+            &Kinds::builtin(),
+            &naming(),
+            &batching,
+            opts,
+        )
+        .unwrap()
+    }
+
+    fn entry(id: u64, bleed: bool, state: Option<ModerationState>) -> Entry {
+        Entry {
+            id,
+            kind: "image".into(),
+            bleed: Some(bleed),
+            moderation: state,
+            since: None,
+            uploaded: None,
+            path: None,
+            source: None,
+            also: vec![],
+        }
+    }
+
+    #[test]
+    fn new_files_are_uploads_in_batches_and_duplicates_are_one_item() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        let a = png();
+        std::fs::write(dir.path().join("art/a.png"), &a).unwrap();
+        std::fs::write(dir.path().join("art/copy.png"), &a).unwrap();
+        let mut b = png();
+        b.extend_from_slice(b"trailing bytes make another content");
+        std::fs::write(dir.path().join("art/b.png"), &b).unwrap();
+
+        let p = plan(dir.path(), &Lock::new(), &options(1));
+        assert_eq!(p.items.len(), 2);
+        assert_eq!(p.uploads(), 2);
+        assert_eq!(p.batches.len(), 2);
+        let dup = p.items.iter().find(|i| i.paths.len() == 2).unwrap();
+        assert_eq!(dup.paths, ["art/a.png", "art/copy.png"]);
+    }
+
+    #[test]
+    fn the_lock_decides_unchanged_recipe_changed_and_rejected() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        let a = png();
+        std::fs::write(dir.path().join("art/a.png"), &a).unwrap();
+        let hash = rbx_core::image::hash_bytes(&a);
+
+        let mut lock = Lock::new();
+        lock.section_mut("owner").insert(
+            hash.clone(),
+            entry(7, false, Some(ModerationState::Approved)),
+        );
+        let p = plan(dir.path(), &lock, &options(10));
+        assert!(matches!(p.items[0].action, Action::Unchanged { id: 7, .. }));
+        assert_eq!(p.uploads(), 0);
+
+        lock.section_mut("owner").insert(
+            hash.clone(),
+            entry(7, true, Some(ModerationState::Approved)),
+        );
+        let p = plan(dir.path(), &lock, &options(10));
+        assert_eq!(
+            p.items[0].action,
+            Action::Upload {
+                reason: UploadReason::RecipeChanged
+            }
+        );
+
+        lock.section_mut("owner")
+            .insert(hash, entry(7, false, Some(ModerationState::Rejected)));
+        let p = plan(dir.path(), &lock, &options(10));
+        assert_eq!(p.blocked().len(), 1);
+    }
+
+    #[test]
+    fn another_label_does_not_see_the_owner_section() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        let a = png();
+        std::fs::write(dir.path().join("art/a.png"), &a).unwrap();
+        let mut lock = Lock::new();
+        lock.section_mut("owner").insert(
+            rbx_core::image::hash_bytes(&a),
+            entry(7, false, Some(ModerationState::Approved)),
+        );
+        let mut opts = options(10);
+        opts.creator.label = "prod".into();
+        assert_eq!(plan(dir.path(), &lock, &opts).uploads(), 1);
+    }
+
+    #[test]
+    fn a_broken_file_is_blocked_not_sent() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/bad.png"), b"not a png").unwrap();
+        let p = plan(dir.path(), &Lock::new(), &options(10));
+        assert_eq!(p.blocked().len(), 1);
+        assert_eq!(p.uploads(), 0);
+    }
+
+    #[test]
+    fn orphans_are_listed_only_for_a_whole_plan() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.png"), png()).unwrap();
+        let mut lock = Lock::new();
+        lock.section_mut("owner")
+            .insert("gone".into(), entry(9, false, None));
+        let p = plan(dir.path(), &lock, &options(10));
+        assert_eq!(
+            p.orphans,
+            vec![Orphan {
+                hash: "gone".into(),
+                id: 9
+            }]
+        );
+
+        let mut opts = options(10);
+        opts.only = vec!["art/a.png".into()];
+        assert!(plan(dir.path(), &lock, &opts).orphans.is_empty());
+    }
+
+    #[test]
+    fn the_plan_round_trips_through_json() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("art")).unwrap();
+        std::fs::write(dir.path().join("art/a.png"), png()).unwrap();
+        let p = plan(dir.path(), &Lock::new(), &options(10));
+        let path = dir.path().join("plan.json");
+        std::fs::write(&path, serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(Plan::load(&path).unwrap(), p);
+    }
+}
