@@ -20,7 +20,7 @@ rbx-flags reset             # put back everything rbx-flags wrote
 
 ## Install
 
-With [mise](https://mise.jdx.dev), in the project's `mise.toml` (every tool of the repository is released from `rbx-forge/kaji`, so the alias names this one):
+With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`, so the alias names the repository and `version_prefix` picks this tool's tags:
 
 ```toml
 [tool_alias]
@@ -30,7 +30,14 @@ rbx-flags = "github:rbx-forge/kaji"
 rbx-flags = { version = "latest", version_prefix = "rbx-flags-v" }
 ```
 
-Or take the Windows binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a zip and a `SHA256SUMS`, or build from source:
+Or from the command line, which writes the same two entries with the version pinned:
+
+```bash
+mise config set tool_alias.rbx-flags "github:rbx-forge/kaji"
+mise use --pin "rbx-flags[version_prefix=rbx-flags-v]"
+```
+
+Or take a binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a Windows zip and a `SHA256SUMS`, or build from source:
 
 ```bash
 cargo install --git https://github.com/rbx-forge/kaji rbx-flags-cli --locked
@@ -115,7 +122,8 @@ The flags file as it is: every key, its value, whether rbx-flags wrote it, and w
 
 ### `reset`
 
-Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%bx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
+Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%
+bx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
 
 ## Where the flags go
 
