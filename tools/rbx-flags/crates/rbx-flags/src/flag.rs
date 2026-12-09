@@ -124,11 +124,23 @@ pub enum FlagValue {
     String(String),
 }
 
+/// Name suffixes of the filtered entries Roblox serves (`FFlagX_PlaceFilter`
+/// = `"True;123;456"`). Refused for now.
+const FILTERS: &[&str] = &["_PlaceFilter", "_DataCenterFilter"];
+
 impl FlagValue {
     /// Reads a TOML value as the type `name` takes. No conversion between
     /// types: `"true"` for an `FFlag` is refused, so the file says what it
     /// means.
     pub fn from_toml(name: &FlagName, value: &toml::Value) -> Result<Self, Error> {
+        if let Some(filter) = FILTERS.iter().find(|f| name.as_str().ends_with(*f)) {
+            return Err(Error::Config(format!(
+                "`{name}` is a `{filter}` entry, whose value is a string: a value, then the ids \
+                 it applies to. rbx-flags does not write filter entries yet, because whether \
+                 Studio honours one set locally was not measured. Declare the flag without \
+                 the suffix to set it everywhere"
+            )));
+        }
         match (name.kind(), value) {
             (Kind::Bool, toml::Value::Boolean(b)) => Ok(Self::Bool(*b)),
             (Kind::Int, toml::Value::Integer(i)) => Ok(Self::Int(*i)),
@@ -254,6 +266,18 @@ mod tests {
         );
         let name = FlagName::parse("FIntFoo").unwrap();
         assert!(FlagValue::from_toml(&name, &toml::Value::Float(1.5)).is_err());
+        for (filtered, value) in [
+            ("FFlagFoo_PlaceFilter", toml::Value::String("True;1".into())),
+            ("FFlagFoo_PlaceFilter", toml::Value::Boolean(true)),
+            (
+                "FIntFoo_DataCenterFilter",
+                toml::Value::String("4;1".into()),
+            ),
+        ] {
+            let name = FlagName::parse(filtered).unwrap();
+            let error = FlagValue::from_toml(&name, &value).unwrap_err().to_string();
+            assert!(error.contains("filter entries"), "{error}");
+        }
         assert_eq!(
             FlagValue::from_toml(&name, &toml::Value::Integer(4)).unwrap(),
             FlagValue::Int(4)

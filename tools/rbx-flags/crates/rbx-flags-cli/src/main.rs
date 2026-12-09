@@ -17,7 +17,7 @@ use rbx_flags::names::NameCheck;
 use rbx_flags::plan::{Action, Done, Plan, Why};
 use rbx_flags::served::{self, ServedRow};
 use rbx_flags::time::Utc;
-use rbx_flags::{Machine, Options, Project, Shown, Snapshot, CONFIG_FILE};
+use rbx_flags::{Error, Machine, Options, Project, Shown, Snapshot, CONFIG_FILE};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -127,16 +127,34 @@ fn main() -> ExitCode {
     match run(&cli, format) {
         Ok(code) => code,
         Err(error) => {
+            let text = match error.downcast_ref::<Error>() {
+                Some(known) => worded(known),
+                None => format!("{error:#}"),
+            };
             if format.is_json() {
                 let _ = rbx_core::output::emit(&Stopped {
                     schema_version: SCHEMA_VERSION,
-                    error: format!("{error:#}"),
+                    error: text.clone(),
                 });
             }
-            eprintln!("{} {error:#}", "error:".red().bold());
+            eprintln!("{} {text}", "error:".red().bold());
             ExitCode::FAILURE
         }
     }
+}
+
+/// A library error, with what to do about it in command-line terms.
+fn worded(error: &Error) -> String {
+    let hint = match error {
+        Error::StudioRunning => {
+            "close every Studio, or set `studio_running = \"skip-betas\"` (or pass \
+             `--studio-running skip-betas`) to write the flags alone"
+        }
+        Error::HandEdited => "change the project file to match, or pass --force to overwrite it",
+        Error::ChangedMeanwhile(_) => "run it again",
+        _ => return error.to_string(),
+    };
+    format!("{error}. To go on: {hint}.")
 }
 
 /// The document of a run that stopped on an error.
@@ -263,7 +281,10 @@ struct WriteDocument<'a> {
     #[serde(flatten)]
     plan: &'a Plan,
     names: Option<&'a NameCheck>,
+    /// What was written, also when the run stopped part way.
     done: Option<&'a Done>,
+    /// Why the run stopped, after writing what `done` says.
+    error: Option<String>,
 }
 
 /// Plans, prints the plan, and writes it unless this is a dry run.
@@ -281,10 +302,13 @@ fn write(
     }
 
     let refused = plan.refused;
-    let done = if dry_run || refused.is_some() || !plan.writes_anything() {
-        None
+    let (done, failure) = if dry_run || refused.is_some() || !plan.writes_anything() {
+        (None, None)
     } else {
-        Some(rbx_flags::execute(&plan, machine.as_ref(), now)?)
+        match rbx_flags::execute(&plan, machine.as_ref(), now) {
+            Ok(done) => (Some(done), None),
+            Err(stopped) => (Some(stopped.done), Some(worded(&stopped.error))),
+        }
     };
 
     if format.is_json() {
@@ -294,6 +318,7 @@ fn write(
             plan: &plan,
             names: names.as_ref(),
             done: done.as_ref(),
+            error: failure.clone(),
         })?;
     }
     if let Some(why) = refused {
@@ -302,7 +327,33 @@ fn write(
         } else {
             "refused:"
         };
-        eprintln!("{} {}", lead.red().bold(), why.message());
+        eprintln!(
+            "{} {} Nothing was written.",
+            lead.red().bold(),
+            worded(&Error::from(why))
+        );
+        return Ok(ExitCode::FAILURE);
+    }
+    if let (Some(error), Some(done)) = (&failure, &done) {
+        eprintln!("{} {error}", "stopped:".red().bold());
+        let mut wrote = Vec::new();
+        if done.wrote_flags {
+            wrote.push("the flags file".to_string());
+        }
+        for path in &done.removed_legacy {
+            wrote.push(format!("deleted {}", path.display()));
+        }
+        if done.wrote_betas {
+            wrote.push("the betas".to_string());
+        }
+        if wrote.is_empty() {
+            eprintln!("Nothing was written.");
+        } else {
+            eprintln!("Written before it stopped: {}.", wrote.join(", "));
+        }
+        for backup in &done.backups {
+            eprintln!("  kept a copy: {}", backup.display());
+        }
         return Ok(ExitCode::FAILURE);
     }
     if dry_run {
@@ -316,8 +367,14 @@ fn write(
             for backup in &done.backups {
                 format.note(format!("  kept a copy: {}", backup.display()));
             }
-            // The plan above already said whether Studio has to restart,
-            // and that the betas' online copy was not touched.
+            if plan.restart_needed {
+                format.note(
+                    "Studio is running: it reads the flags at start, so restart it for them to \
+                     take effect.",
+                );
+            }
+            // The plan above already said that the betas' online copy was
+            // not touched.
         }
     }
     Ok(ExitCode::SUCCESS)
@@ -446,6 +503,7 @@ fn show(config: &Path, betas: bool, format: OutputFormat) -> Result<ExitCode> {
         }
         println!("  {} = {}  ({})", flag.name, flag.value, tags.join(", "));
     }
+    print_duplicates(&shown.duplicate_keys);
     print_legacy_paths(&shown.legacy_files);
     match &shown.studio {
         Some(studio) => println!(
@@ -584,9 +642,10 @@ fn print_plan(plan: &Plan) {
         print_legacy_paths(&legacy);
         match first.action {
             rbx_flags::config::Legacy::Report => println!(
-                "  {}",
-                "Studio ignores a legacy file while the file above exists, and reads it when \
-                 that file does not. `legacy = \"remove\"` has apply delete it, after a copy."
+                "  {} {}",
+                "warning:".yellow().bold(),
+                "Studio ignores a legacy file while the file above exists (measured), so it is \
+                 not drift. `legacy = \"remove\"` has apply delete it, after a copy."
                     .dimmed()
             ),
             rbx_flags::config::Legacy::Remove => {
@@ -594,6 +653,7 @@ fn print_plan(plan: &Plan) {
             }
         }
     }
+    print_duplicates(&plan.duplicate_keys);
     for skipped in &plan.skipped {
         let why = match skipped.why {
             Why::StudioRunning => "Roblox Studio is running",
@@ -601,8 +661,23 @@ fn print_plan(plan: &Plan) {
         };
         println!("{} {}: {why}", "Skipped:".yellow().bold(), skipped.what);
     }
-    if plan.restart_needed {
-        println!("Studio is running: restart it to read the change.");
+    if plan.studio_running {
+        println!(
+            "{} flags are written all the same, and a running Studio reads them at its \
+             next start; betas are never written while Studio runs.",
+            "Studio is running:".yellow().bold()
+        );
+    }
+}
+
+fn print_duplicates(keys: &[String]) {
+    if !keys.is_empty() {
+        println!(
+            "{} the flags file holds {} more than once. The last value is the one shown, and a \
+             write by rbx-flags keeps only that one.",
+            "warning:".yellow().bold(),
+            keys.join(", ")
+        );
     }
 }
 
@@ -687,6 +762,17 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn refusals_are_worded_with_the_options_that_get_past_them() {
+        let running = worded(&Error::StudioRunning);
+        assert!(running.contains("--studio-running skip-betas"), "{running}");
+        assert!(worded(&Error::HandEdited).contains("--force"));
+        // Library errors carry no command-line wording of their own.
+        for error in [Error::StudioRunning, Error::HandEdited] {
+            assert!(!error.to_string().contains("--"), "{error}");
+        }
     }
 
     #[test]

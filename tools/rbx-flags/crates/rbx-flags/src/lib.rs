@@ -47,7 +47,7 @@ mod windows;
 
 pub use config::{Project, CONFIG_FILE, TEMPLATE};
 pub use machine::{this_machine, Machine};
-pub use plan::{execute, plan_apply, plan_reset, Options, Plan, Snapshot};
+pub use plan::{execute, plan_apply, plan_reset, Done, Options, Plan, Snapshot, Stopped};
 
 /// The result of everything in this crate.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -73,9 +73,21 @@ pub enum Error {
     /// The served settings document.
     #[error("{0}")]
     Served(String),
-    /// The run was refused and wrote nothing (or, when it says so, only part).
-    #[error("{0}")]
-    Refused(String),
+    /// Roblox Studio runs and a beta feature has to change: the run is
+    /// refused, since Studio may write the betas back when it exits.
+    #[error(
+        "Roblox Studio is running and a beta feature has to change. Studio may write the betas \
+         back when it exits (not measured), so they are not written while it runs"
+    )]
+    StudioRunning,
+    /// A flag or a beta rbx-flags wrote was changed by hand since: the run is
+    /// refused and the value left as it is.
+    #[error("a flag or a beta rbx-flags wrote was changed by hand since, and was left as it is")]
+    HandEdited,
+    /// The flags file or the beta value changed between reading and
+    /// writing: it was not written over.
+    #[error("{0} changed while rbx-flags was working, so it was not written over")]
+    ChangedMeanwhile(String),
     #[error("{}: {source}", path.display())]
     Io {
         path: PathBuf,
@@ -86,6 +98,15 @@ pub enum Error {
          macOS was not measured"
     )]
     Unsupported,
+}
+
+impl From<plan::Why> for Error {
+    fn from(why: plan::Why) -> Self {
+        match why {
+            plan::Why::StudioRunning => Error::StudioRunning,
+            plan::Why::ChangedByHand => Error::HandEdited,
+        }
+    }
 }
 
 impl Error {
@@ -147,6 +168,8 @@ pub struct Shown {
     pub file_exists: bool,
     pub read_by: &'static [&'static str],
     pub flags: Vec<ShownFlag>,
+    /// Keys the flags file holds more than once; `flags` shows the last value.
+    pub duplicate_keys: Vec<String>,
     pub legacy_files: Vec<PathBuf>,
     pub studio: Option<ShownStudio>,
     pub studio_running: bool,
@@ -209,6 +232,7 @@ pub fn show(machine: &dyn Machine, project: Option<&Project>, with_betas: bool) 
         file: snap.paths.settings_file.clone(),
         read_by: plan::READ_BY,
         flags,
+        duplicate_keys: snap.duplicate_keys.clone(),
         legacy_files: snap.legacy_files.clone(),
         studio: machine.studio()?.map(|s| ShownStudio {
             version: s.version,

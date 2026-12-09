@@ -60,9 +60,9 @@ reason = "AssetService:CreateAssetAsync answers 'not available yet' without it"
 | Policy key | Values | What it decides |
 |---|---|---|
 | `file` | `"shared"` | The flags file, `%LOCALAPPDATA%\Roblox\ClientSettings\ClientAppSettings.json`. The only value today: see [Where the flags go](#where-the-flags-go) |
-| `legacy` | `"report"`, `"remove"` | A `ClientAppSettings.json` left in a Studio version folder. `report`: `check` lists it as drift and `apply` leaves it. `remove`: `apply` deletes it, after keeping a copy |
+| `legacy` | `"report"`, `"remove"` | A `ClientAppSettings.json` left in a Studio version folder. `report`: `check` and `apply` list it with a warning and leave it; it is not drift, since Studio ignores it while the flags file exists (measured). `remove`: `apply` deletes it, after keeping a copy |
 | `foreign` | `"keep"`, `"remove"` | Keys of the flags file rbx-flags did not write. `keep`: left as they are, and listed. `remove`: `apply` deletes them |
-| `studio_running` | `"refuse"`, `"skip-betas"` | What `apply` does while a Studio runs and a beta has to change. `refuse`: nothing is written. `skip-betas`: the flags are written, the betas skipped and listed, exit 0. `apply --studio-running <value>` replaces it for one run |
+| `studio_running` | `"refuse"`, `"skip-betas"` | What `apply` does while a Studio runs and a beta has to change. Flags alone are always written while Studio runs (the running Studio reads them at its next start); this policy is about the betas. `refuse`: nothing is written. `skip-betas`: the flags are written, the betas skipped and listed, exit 0. `apply --studio-running <value>` replaces it for one run |
 
 **Flags.** One table per flag, `[flags.<name>]`, with `value` and a non-empty `reason`. The name's prefix says the value's type, and a value of another type is refused, so `"true"` for an `FFlag` is an error:
 
@@ -73,6 +73,8 @@ reason = "AssetService:CreateAssetAsync answers 'not available yet' without it"
 | `FString`, `DFString` | string |
 
 A name without one of these prefixes is refused. An `SF` flag gets a warning: it is synchronized from the game server, and a local value is likely ignored.
+
+**Filter entries are refused in this version.** Roblox serves some flags as `FFlagX_PlaceFilter` or `FIntX_DataCenterFilter`, whose value is a string (a value, then the place or data center ids it applies to). Whether Studio honours one set locally was not measured, so rbx-flags refuses such a name whatever its value, and says so. Declare the flag without the suffix to set it everywhere.
 
 **Betas.** One table per beta, `[betas.<id>]`, with `enabled` and a non-empty `reason`. `rbx-flags show --betas` lists the ids Studio knows.
 
@@ -94,13 +96,15 @@ Reads the machine, prints the plan, and writes it: the flags file, then the lega
 
 Exit `0` when it wrote or had nothing to write, `1` on an error or a refusal. A refused run writes nothing.
 
-Flags and betas are read when Studio starts: a running Studio has to restart to see a change, and the run says so.
+**While Studio runs, the flags are written all the same**, and `apply` says so: Studio reads them at start, so the running Studio sees them after a restart. **The betas are never written while Studio runs** (see `studio_running`).
+
+A run that stops part way, for instance on a failed beta write after the flags file was written, says what it wrote and lists the copies it kept, in its text and in its JSON document (`done` and `error`), then exits `1`.
 
 ### `check`
 
 Compares the machine with the project and writes nothing. It never prompts.
 
-- Exit `0`: in step. Exit `2`: something differs (a flag or a beta to set, a key or beta to put back, a change by hand, a beta skipped while Studio runs, a legacy file). Exit `1`: it could not answer. An error wins over drift.
+- Exit `0`: in step. Exit `2`: something differs (a flag or a beta to set, a key or beta to put back, a change by hand, a beta skipped while Studio runs, a legacy file `legacy = "remove"` would delete). A legacy file under `legacy = "report"` is a warning only. Exit `1`: it could not answer. An error wins over drift.
 - `--online` also fetches the values Roblox serves for Studio, from `https://clientsettingscdn.roblox.com/v2/settings/application/PCStudioApp` (public, no credential), and shows each forced flag's served value: **redundant** when Roblox already serves the forced value, **dynamic** for a `DF` flag (Roblox may serve a new value during a session). It does not claim a served value beats a local one. This is the only network call rbx-flags makes.
 
 `apply --dry-run` and `check` show the same rows.
@@ -122,7 +126,9 @@ To `%LOCALAPPDATA%\Roblox\ClientSettings\ClientAppSettings.json`, a JSON object 
 - **A Studio update deletes the old version folder**, legacy file included. This file is in no version folder, so updates leave it alone: there is no need to apply before every launch.
 - Values are written as native JSON types (`true`, `4`). Studio reads `"True"` and `"4"` the same, so a key already written either way counts as set.
 
-The file is shared by every project on the machine, and by anyone who edits it by hand. rbx-flags keeps the keys it did not write, keeps the file's key order, appends new keys at the end, and writes through a temp file renamed over the old one. A file that is not a JSON object is never written over: the run stops. A read-only file stops the run too; its attribute is never changed. A UTF-8 BOM is accepted.
+The file is shared by every project on the machine, and by anyone who edits it by hand. rbx-flags keeps the keys it did not write, keeps the file's key order, appends new keys at the end, and writes through a temp file renamed over the old one. A file that is not a JSON object is never written over: the run stops. A read-only file stops the run too; its attribute is never changed.
+
+rbx-flags keeps the file's layout when it writes it: a UTF-8 BOM, CRLF or LF line breaks, the indentation (spaces or tabs), and a final line break or none. Values are written in serde_json's spelling, so a number typed `1.0E2` comes back `100.0`. A key the file holds **more than once** is reported by `apply`, `check` and `show` (`duplicate_keys`); the last value is the one read, and a write keeps only that one.
 
 ## Where the betas go
 
@@ -141,6 +147,8 @@ The flags file and the betas belong to your Windows user, a project file to one 
 - a key or beta **changed by hand** since rbx-flags wrote it is never overwritten silently. Still declared, it refuses the run until the project file matches or `--force` is passed. No longer declared, it is left as it is and forgotten.
 
 The last `apply` wins. A Studio already open with other flags sees the new ones when it restarts.
+
+The ledger is saved just before the flags file with the write it is about to make, and again just after. A run killed in between leaves that note behind, and the next run looks at the flags file to tell whether the write landed: either way, every key keeps the right owner.
 
 ## Backups
 
@@ -168,6 +176,7 @@ With `--json`, stdout carries one JSON document and nothing else; warnings stay 
   "read_by": ["Roblox Studio"],
   "studio_running": false,
   "legacy_files": [],
+  "duplicate_keys": [],
   "flags": [
     {
       "name": "FFlagRenderSurfaceAppearanceLocalAssets",
@@ -186,7 +195,8 @@ With `--json`, stdout carries one JSON document and nothing else; warnings stay 
   "refused": null,
   "restart_needed": false,
   "names": { "version": "version-0123456789abcdef", "unknown": [] },
-  "done": { "wrote_flags": true, "wrote_betas": true, "removed_legacy": [], "backups": ["..."] }
+  "done": { "wrote_flags": true, "wrote_betas": true, "removed_legacy": [], "backups": ["..."] },
+  "error": null
 }
 ```
 
@@ -194,19 +204,22 @@ With `--json`, stdout carries one JSON document and nothing else; warnings stay 
 - `owner` says who wrote the value found: `rbx-flags`, or `foreign` (by hand, another tool, or changed since rbx-flags wrote it); `null` when the key is absent.
 - `before` and `after` are the values as they are in the file, `null` when absent. For a beta, `true`, `false`, or `null` when Studio does not list it.
 - `skipped[].why` is `studio_running` or `changed_by_hand`, and `refused` is one of them when the run wrote nothing. A refused `apply` still writes its document, then exits `1`.
-- `done` is `null` on a dry run, a refusal, or when there was nothing to write. `names` is `null` when no Studio is installed.
+- `done` is `null` on a dry run, a refusal, or when there was nothing to write. A run that stopped part way has both `done` (what it wrote, and the copies kept) and `error`, and exits `1`: a launcher can tell the flags landed even though the betas did not. `names` is `null` when no Studio is installed.
 - `check` writes `drift` instead of `dry_run` and `done`, and `served` with `--online` (`name`, `forced`, `served`, `redundant`, `scope`).
-- `show` writes `file`, `file_exists`, `read_by`, `flags` (`name`, `value`, `owner`, `declared`), `legacy_files`, `studio`, `studio_running`, `state_file`, and `betas` with `--betas`.
+- `show` writes `file`, `file_exists`, `read_by`, `flags` (`name`, `value`, `owner`, `declared`), `duplicate_keys`, `legacy_files`, `studio`, `studio_running`, `state_file`, and `betas` with `--betas`.
 
-A run that stops on an error writes `{ "schema_version": 1, "error": "..." }`.
+A run that stops on an error before it has a plan writes `{ "schema_version": 1, "error": "..." }`.
 
 ## For launchers
 
 rbx-flags is not built into any launcher. A project's launch script composes it:
 
 ```bash
-rbx-flags check || rbx-flags apply --studio-running skip-betas
+rbx-flags check
+if [ $? -eq 2 ]; then rbx-flags apply --studio-running skip-betas; fi
 ```
+
+`check` exits `2` only on drift, which `apply` can act on; a reported legacy file is not drift. Exit `1` is an error (no project file, an unreadable flags file): `apply` would stop on it too, so the script does not run it.
 
 Since the flags file survives Studio updates, `apply` only matters when `rbxflags.toml` changes, and betas only while Studio is closed.
 

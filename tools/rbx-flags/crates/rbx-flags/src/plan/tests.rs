@@ -49,7 +49,10 @@ fn apply(
 ) -> Result<(Plan, Done), Error> {
     let snap = Snapshot::read(machine)?;
     let plan = plan_apply(project, &snap, options, NOW)?;
-    let done = execute(&plan, machine, NOW)?;
+    let done = execute(&plan, machine, NOW).map_err(|stopped| {
+        assert!(!stopped.done.wrote_anything(), "a refusal writes nothing");
+        stopped.error
+    })?;
     Ok((plan, done))
 }
 
@@ -166,7 +169,7 @@ fn a_declared_flag_changed_by_hand_refuses_the_run_unless_forced() {
     let p2 = project("", &(flag("FFlagMine", "true") + &flag("FIntOther", "2")));
 
     let error = apply(&machine, &p2, Options::default()).unwrap_err();
-    assert!(matches!(error, Error::Refused(_)), "{error}");
+    assert!(matches!(error, Error::HandEdited), "{error}");
     // Nothing written, FIntOther included.
     assert_eq!(
         settings(&machine),
@@ -224,7 +227,9 @@ fn a_file_changed_after_the_plan_is_not_written_over() {
     let snap = Snapshot::read(&machine).unwrap();
     let plan = plan_apply(&p, &snap, Options::default(), NOW).unwrap();
     write_settings(&machine, "{\"FFlagHand\": true}");
-    assert!(execute(&plan, &machine, NOW).is_err());
+    let stopped = execute(&plan, &machine, NOW).unwrap_err();
+    assert!(matches!(stopped.error, Error::ChangedMeanwhile(_)));
+    assert_eq!(stopped.done, Done::default());
     assert_eq!(settings(&machine), json!({"FFlagHand": true}));
 }
 
@@ -290,7 +295,7 @@ fn a_running_studio_refuses_a_beta_change_and_writes_nothing() {
         &(flag("FFlagMine", "true") + &beta("MVAlphaMode", true)),
     );
     let error = apply(&machine, &p, Options::default()).unwrap_err();
-    assert!(matches!(error, Error::Refused(_)));
+    assert!(matches!(error, Error::StudioRunning), "{error}");
     assert!(!machine.paths.settings_file.exists());
     assert_eq!(machine.writes.get(), 0);
 
@@ -345,7 +350,18 @@ fn legacy_files_are_reported_or_removed_after_a_copy() {
 
     let (plan, _) = apply(&machine, &project("", ""), Options::default()).unwrap();
     assert_eq!(plan.legacy_files[0].action, Legacy::Report);
-    assert!(plan.drift());
+    assert!(
+        !plan.drift(),
+        "a reported legacy file is a warning, not drift"
+    );
+    let snap = Snapshot::read(&machine).unwrap();
+    let remove = plan_apply(
+        &project("legacy = \"remove\"", ""),
+        &snap,
+        Options::default(),
+        NOW,
+    );
+    assert!(remove.unwrap().drift(), "one apply would delete is drift");
     assert!(legacy.exists());
 
     let (plan, done) = apply(
@@ -401,6 +417,7 @@ fn the_plan_document_has_the_documented_fields() {
         "read_by",
         "studio_running",
         "legacy_files",
+        "duplicate_keys",
         "flags",
         "betas",
         "skipped",
@@ -421,5 +438,110 @@ fn the_plan_document_has_the_documented_fields() {
             "owner": null,
             "reason": "test"
         })
+    );
+}
+
+#[test]
+fn a_run_stopped_after_the_flags_says_what_it_wrote() {
+    let machine = FakeMachine::new();
+    with_betas(&machine);
+    write_settings(&machine, "{\"FFlagHand\": true}");
+    machine.refuse_beta_write.set(true);
+    let p = project(
+        "",
+        &(flag("FFlagMine", "true") + &beta("MVAlphaMode", true)),
+    );
+    let snap = Snapshot::read(&machine).unwrap();
+    let plan = plan_apply(&p, &snap, Options::default(), NOW).unwrap();
+    let stopped = execute(&plan, &machine, NOW).unwrap_err();
+
+    assert!(
+        matches!(stopped.error, Error::System(_)),
+        "{}",
+        stopped.error
+    );
+    assert!(stopped.done.wrote_flags);
+    assert!(!stopped.done.wrote_betas);
+    assert_eq!(
+        settings(&machine),
+        json!({"FFlagHand": true, "FFlagMine": true})
+    );
+    // The flags file's copy and the betas' copy, both kept before the failure.
+    let kept: Vec<_> = stopped
+        .done
+        .backups
+        .iter()
+        .map(|p| p.extension().unwrap().to_owned())
+        .collect();
+    assert_eq!(kept, ["json", "reg"]);
+    assert!(stopped.done.backups.iter().all(|p| p.exists()));
+    // The ledger owns the flag written, not the beta.
+    let ledger = Ledger::load(&machine.paths.ledger()).unwrap();
+    assert!(ledger.flags.contains_key("FFlagMine"));
+    assert!(ledger.betas.is_empty());
+    assert!(ledger.pending.is_none());
+}
+
+#[test]
+fn a_run_cut_off_around_the_flags_write_leaves_the_right_owner() {
+    let p = project("", &flag("FFlagMine", "true"));
+    for landed in [true, false] {
+        let machine = FakeMachine::new();
+        write_settings(&machine, "{\"FFlagHand\": true}");
+        let snap = Snapshot::read(&machine).unwrap();
+        let plan = plan_apply(&p, &snap, Options::default(), NOW).unwrap();
+        // What execute does up to the cut: the intent, then maybe the file.
+        let w = &plan.writes;
+        w.ledger_intent
+            .as_ref()
+            .unwrap()
+            .save(&machine.paths.ledger())
+            .unwrap();
+        if landed {
+            fs::write(
+                &machine.paths.settings_file,
+                &w.settings.as_ref().unwrap().1,
+            )
+            .unwrap();
+        }
+
+        let snap = Snapshot::read(&machine).unwrap();
+        assert!(snap.ledger_unsettled);
+        assert_eq!(snap.ledger.flags.contains_key("FFlagMine"), landed);
+        let next = plan_apply(&p, &snap, Options::default(), NOW).unwrap();
+        let mine = row(&next, "FFlagMine");
+        if landed {
+            assert_eq!(
+                (mine.action, mine.owner),
+                (Action::Unchanged, Some(Owner::RbxFlags))
+            );
+        } else {
+            assert_eq!((mine.action, mine.owner), (Action::Set, None));
+        }
+        assert!(next.refused.is_none());
+        execute(&next, &machine, NOW).unwrap();
+        let ledger = Ledger::load(&machine.paths.ledger()).unwrap();
+        assert!(ledger.pending.is_none() && ledger.flags.contains_key("FFlagMine"));
+    }
+}
+
+#[test]
+fn a_write_keeps_the_flags_file_layout_and_reports_duplicate_keys() {
+    let machine = FakeMachine::new();
+    let text = "\u{FEFF}{\r\n    \"FFlagHand\": true,\r\n    \"FFlagHand\": false\r\n}\r\n";
+    write_settings(&machine, text);
+    let snap = Snapshot::read(&machine).unwrap();
+    let plan = plan_apply(
+        &project("", &flag("FIntMine", "4")),
+        &snap,
+        Options::default(),
+        NOW,
+    )
+    .unwrap();
+    assert_eq!(plan.duplicate_keys, ["FFlagHand"]);
+    execute(&plan, &machine, NOW).unwrap();
+    assert_eq!(
+        fs::read_to_string(&machine.paths.settings_file).unwrap(),
+        "\u{FEFF}{\r\n    \"FFlagHand\": false,\r\n    \"FIntMine\": 4\r\n}\r\n"
     );
 }
