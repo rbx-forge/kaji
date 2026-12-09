@@ -1,5 +1,6 @@
 //! `sync`: build the plan, print it, ask, send, regenerate the modules.
 
+use std::io::Read;
 use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
@@ -8,7 +9,7 @@ use rbx_assets::batching::FixedBatches;
 use rbx_assets::codegen::LocalIds;
 use rbx_assets::engine::Engine;
 use rbx_assets::kind::Kinds;
-use rbx_assets::plan::{self, Action, Plan, PlanCreator, PlanOptions, Target};
+use rbx_assets::plan::{self, Action, CreatorError, Plan, PlanCreator, PlanOptions, Target};
 use rbx_assets::sync::{Event, Outcome, Report, Sync};
 use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
 use serde::Serialize;
@@ -24,6 +25,8 @@ pub struct SyncArgs {
     pub dry_run: bool,
     pub batch: Option<usize>,
     pub only: Vec<String>,
+    /// `--only-from`: files listing paths, `-` for stdin.
+    pub only_from: Vec<PathBuf>,
     pub plan_out: Option<PathBuf>,
     pub plan: Option<PathBuf>,
     pub yes: bool,
@@ -58,6 +61,10 @@ fn build_plan(
                 Target::Local => None,
             },
         },
+        uploader: match target {
+            Target::Cloud => resolved.creator,
+            Target::Local => None,
+        },
         policy: loaded.policy(args.batch),
         only: args.only.clone(),
     };
@@ -69,9 +76,58 @@ fn build_plan(
         &FixedBatches,
         &options,
     )
+    .map_err(|error| match error.downcast_ref::<CreatorError>() {
+        Some(refused) => resolved.word(*refused),
+        None => error,
+    })
 }
 
-pub async fn cloud(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<()> {
+/// The paths of `--only-from`: one per line, blank lines and `#` comments
+/// ignored. Written for a selection too long for the command line.
+pub(crate) fn parse_path_list(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `--only` and every `--only-from` file together, in that order and
+/// without repeats. `-` reads stdin. An unreadable file stops the run; a
+/// path that matches nothing is the plan's warning, as for `--only`.
+fn selection(only: &[String], from: &[PathBuf]) -> Result<Vec<String>> {
+    let mut all: Vec<String> = Vec::new();
+    let mut add = |value: String| {
+        if !all.contains(&value) {
+            all.push(value);
+        }
+    };
+    only.iter().cloned().for_each(&mut add);
+    for file in from {
+        let text = if file.as_os_str() == "-" {
+            let mut text = String::new();
+            std::io::stdin()
+                .read_to_string(&mut text)
+                .context("reading the --only-from list from stdin")?;
+            text
+        } else {
+            std::fs::read_to_string(file)
+                .with_context(|| format!("reading --only-from {}", file.display()))?
+        };
+        parse_path_list(&text).into_iter().for_each(&mut add);
+    }
+    // An empty selection would mean every file, the opposite of what a list
+    // that came out empty was written for.
+    if all.is_empty() && !from.is_empty() {
+        bail!(
+            "--only-from lists no path (blank lines and `#` comments do not count), and an              empty selection would send every file"
+        );
+    }
+    Ok(all)
+}
+
+pub async fn cloud(g: &Global, format: OutputFormat, mut args: SyncArgs) -> Result<()> {
+    args.only = selection(&args.only, &args.only_from)?;
     let loaded = load(g)?;
     let resolved = who(g, &loaded)?;
     let plan = match &args.plan {
@@ -273,9 +329,9 @@ pub fn local(g: &Global, format: OutputFormat, args: SyncArgs) -> Result<()> {
     // The project's local folder is rewritten whole on each run, so a
     // narrowed run would delete every copy outside its selection. Copying is
     // cheap and sends nothing: a local run always covers everything.
-    if !args.only.is_empty() {
+    if !args.only.is_empty() || !args.only_from.is_empty() {
         bail!(
-            "--only does not apply to --target local: each local run copies every file \
+            "--only and --only-from do not apply to --target local: each local run copies every file \
              again, and nothing was copied"
         );
     }

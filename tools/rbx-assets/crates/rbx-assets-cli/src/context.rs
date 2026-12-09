@@ -16,6 +16,7 @@ use std::path::Path;
 
 use anyhow::{bail, Context, Result};
 use rbx_assets::lock::DEFAULT_LABEL;
+use rbx_assets::plan::{check_creator, CreatorError};
 use rbx_assets::Creator;
 use rbx_core::places::PlacesFile;
 
@@ -94,12 +95,24 @@ pub fn resolve(
 
 impl Resolved {
     pub fn require(&self) -> Result<Creator> {
-        self.creator.with_context(|| {
+        let creator = self.creator.with_context(|| {
             format!(
                 "no creator to upload for: set [owner] in rbxplace.toml, [creator] in \
                  rbxassets.toml, or {CREATOR_VAR}=group:<id>"
             )
-        })
+        })?;
+        check_creator(creator).map_err(|e| self.word(e))?;
+        Ok(creator)
+    }
+
+    /// The message for a creator the plan refused, naming where it came from.
+    pub fn word(&self, error: CreatorError) -> anyhow::Error {
+        let CreatorError::ZeroId { kind } = error;
+        anyhow::anyhow!(
+            "the creator is `{kind}:0`, from {}: 0 is not a {kind} id, so nothing is planned. \
+             Give it a real id there (an unset value reads as 0)",
+            self.from
+        )
     }
 }
 

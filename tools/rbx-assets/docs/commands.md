@@ -26,11 +26,14 @@ Flags:
 - `--dry-run`: print the plan and send nothing.
 - `--batch N`: batch size for this run, replacing every configured size.
 - `--only <input or glob>`: only these inputs, or files matching these globs. Repeatable. The modules whose files all have an id are written; the others are left as they are and named. Not with `--target local`, which always copies every file.
+- `--only-from <file>`: the same selection, read from a file: one path (or input name, or glob) per line, blank lines and lines starting with `#` ignored, `-` for stdin. Paths are relative to the current folder, as for `--only`. Repeatable, and it adds to `--only` (the union). It exists because a long selection overflows the Windows command line. An unreadable file stops the run; a path that matches nothing is the same warning `--only` gives; a list with no path at all is refused, since an empty selection would mean every file. Same restrictions as `--only`. With `-` the terminal is not available to ask, so pass `--yes` (or `--dry-run`).
 - `--plan-out <file>`: save the plan as JSON.
 - `--plan <file>`: send exactly a saved plan. Refused if a file's bytes changed since, if it was made for another lock section, or if the lock already holds one of its uploads (a plan replayed after its run).
 - `-y, --yes`: upload without asking. A run with nobody to ask (no terminal, or `--json`) refuses without it: an uploaded asset cannot be deleted.
 - `--target local`: copy the files into Studio's content folder and write local ids; nothing is uploaded (see [`[local]`](configuration.md#local)).
 - `--content-dir <dir>`: Studio's content folder, for `--target local`.
+
+A creator with id 0 (`group:0` or `user:0`) is refused when the plan is built, `--dry-run` included, and the error names where it came from: nothing is an owner with id 0, it is how an unset value reads.
 
 Each file is hashed again as it is sent; one edited since the plan stops the run. Two runs at once share the lock: each write holds `<lock>.guard` while it merges, and a content the other run uploaded meanwhile is skipped.
 

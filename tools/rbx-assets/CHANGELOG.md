@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `sync --only-from <file>` reads the `--only` selection from a file, one path per line (blank lines and `#` comments ignored, `-` for stdin), and adds to `--only`. A long selection overflows the Windows command line. A list with no path is refused rather than read as "everything".
+- A creator with id 0 (`group:0` or `user:0`) is refused when the plan is built, `--dry-run` included, with an error naming where it came from (`RBX_ASSETS_CREATOR`, `rbxplace.toml` or `[creator]`).
+
 ## [0.1.0] - 2026-12-09
 
 First version.
