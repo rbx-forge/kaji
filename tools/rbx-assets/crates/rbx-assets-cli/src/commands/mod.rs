@@ -8,6 +8,7 @@ mod sync;
 use std::path::Path;
 
 use anyhow::{bail, Result};
+use colored::Colorize;
 use rbx_assets::codegen::{self, Codegen, LocalIds};
 use rbx_assets::lock::{Lock, LockStore, TomlLockFile};
 use rbx_assets::plan::Project;
@@ -122,15 +123,13 @@ pub(crate) fn render_modules(
     lock: &Lock,
     label: &str,
     local: Option<&LocalIds>,
-) -> Result<(Vec<GeneratedFile>, Vec<String>)> {
-    let mut files = Vec::new();
-    let mut missing = Vec::new();
+) -> Result<Vec<Module>> {
+    let mut modules = Vec::new();
     for (name, settings, generator) in loaded.codegen_inputs() {
         let Some(input) = project.inputs.iter().find(|i| i.name == name) else {
             continue;
         };
         let resolved = codegen::resolve(project, input, lock, label, local)?;
-        missing.extend(resolved.missing);
         let module = settings
             .output
             .file_stem()
@@ -138,12 +137,33 @@ pub(crate) fn render_modules(
             .unwrap_or(&name)
             .to_string();
         let text = generator.render(&module, &resolved.entries)?;
-        files.push(GeneratedFile::new(loaded.root.join(&settings.output), text));
+        modules.push(Module {
+            file: GeneratedFile::new(loaded.root.join(&settings.output), text),
+            missing: resolved.missing,
+        });
     }
-    Ok((files, missing))
+    Ok(modules)
 }
 
-/// Write the modules; refuse while a file has no id.
+/// One generated module, and the files of its input with no id yet.
+pub(crate) struct Module {
+    pub file: GeneratedFile,
+    pub missing: Vec<String>,
+}
+
+/// Which modules a write covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Modules {
+    /// Every module; refused while any file has no id.
+    All,
+    /// The modules whose files all have an id; the others are left as they
+    /// are and named. For a narrowed sync, whose selection says nothing
+    /// about the files outside it.
+    Complete,
+}
+
+/// Write the modules; refuse while a file has no id, unless `which` is
+/// `Complete`.
 pub(crate) fn write_modules(
     loaded: &Loaded,
     project: &Project,
@@ -151,8 +171,24 @@ pub(crate) fn write_modules(
     label: &str,
     local: Option<&LocalIds>,
     format: OutputFormat,
+    which: Modules,
 ) -> Result<Vec<String>> {
-    let (files, missing) = render_modules(loaded, project, lock, label, local)?;
+    let mut files = Vec::new();
+    let mut missing = Vec::new();
+    for module in render_modules(loaded, project, lock, label, local)? {
+        if module.missing.is_empty() {
+            files.push(module.file);
+        } else if which == Modules::Complete {
+            format.note(format!(
+                "{} {} not written: {} of its file(s) have no id yet",
+                "note:".yellow(),
+                shown(&loaded.root, &module.file.path),
+                module.missing.len()
+            ));
+        } else {
+            missing.extend(module.missing);
+        }
+    }
     if !missing.is_empty() {
         bail!(
             "{} file(s) have no id yet, so the modules were not written: {}{}. Run \
