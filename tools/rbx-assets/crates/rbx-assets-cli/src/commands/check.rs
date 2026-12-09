@@ -1,5 +1,6 @@
 //! `check`, the offline publish gate, and `codegen`.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use anyhow::{bail, Result};
@@ -9,6 +10,7 @@ use rbx_assets::codegen::{holds_local_ids, LocalIds};
 use rbx_assets::kind::Kinds;
 use rbx_assets::lock::LockStore;
 use rbx_assets::plan::{self, Action, PlanCreator, PlanOptions, Target};
+use rbx_assets::refresh::refresh;
 use rbx_assets::ModerationState;
 use rbx_core::generated::{compare, Drift};
 use rbx_core::output::{OutputFormat, SCHEMA_VERSION};
@@ -32,6 +34,10 @@ struct Findings {
     local_ids: Vec<String>,
     /// Source ids the lock names and the config does not describe.
     dangling_sources: Vec<String>,
+    /// Under `--live`, ids that could not be read: their entries stay as
+    /// last recorded, so they show under `not_approved` too.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    unreadable: Vec<(u64, String)>,
 }
 
 impl Findings {
@@ -51,27 +57,17 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
     let label = resolved.label.as_str();
     let project = loaded.project()?;
     let store = store(&loaded);
-    let mut lock = store.load()?;
-
-    if live {
-        let client = client(g)?;
-        let day = today();
-        let mut changed = false;
-        if let Some(section) = lock.creators.get_mut(label) {
-            for entry in section.values_mut().filter(|e| !e.is_approved()) {
-                let record = client.get(entry.id).await?;
-                if let Some(state) = record.moderation {
-                    if entry.moderation.as_ref() != Some(&state) {
-                        entry.observe(state, &day);
-                        changed = true;
-                    }
-                }
-            }
-        }
-        if changed {
-            store.save(&lock)?;
-        }
-    }
+    let mut unreadable = Vec::new();
+    let lock = if live {
+        // Only the contents the project uses: an orphan cannot block a
+        // publish, and after an import there are hundreds.
+        let used: BTreeSet<String> = project.index()?.into_keys().collect();
+        let refreshed = refresh(&client(g)?, &store, label, Some(&used), &today()).await?;
+        unreadable = refreshed.unreadable.into_iter().collect();
+        refreshed.lock
+    } else {
+        store.load()?
+    };
 
     let plan = plan::build(
         &project,
@@ -92,6 +88,7 @@ pub async fn check(g: &Global, format: OutputFormat, live: bool) -> Result<()> {
 
     let mut f = Findings {
         schema_version: SCHEMA_VERSION,
+        unreadable,
         ..Findings::default()
     };
     for item in &plan.items {
@@ -179,6 +176,13 @@ fn report(f: &Findings) {
         f.not_uploaded.clone(),
     );
     list("blocked", f.blocked.clone());
+    list(
+        "could not be read again, kept as last recorded",
+        f.unreadable
+            .iter()
+            .map(|(id, why)| format!("{id}: {why}"))
+            .collect(),
+    );
     list(
         "not approved: run `rbx-assets moderation`, or `check --live`",
         f.not_approved

@@ -69,6 +69,10 @@ pub struct ImportReport {
     pub entries: usize,
     /// Contents met with more than one id: `(hash, ids)`, the first kept.
     pub conflicts: Vec<(String, Vec<u64>)>,
+    /// Contents met under inputs whose recipes differ: `(hash, what each
+    /// says)`. The first input's recipe is recorded; the next sync uploads
+    /// again a file whose input says otherwise.
+    pub recipe_conflicts: Vec<(String, String)>,
     /// Left out because the kind is unknown or not uploaded by this crate.
     pub skipped: Vec<(String, String)>,
     /// Entries whose file was found in the working tree.
@@ -108,6 +112,7 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
         ..ImportReport::default()
     };
     let mut entries: BTreeMap<String, Entry> = BTreeMap::new();
+    let mut first_input: BTreeMap<String, String> = BTreeMap::new();
     for (input_name, lines) in &lock.inputs {
         let input = config.inputs.get(input_name);
         // Files present, by hash, with asphalt's reading of the pattern.
@@ -125,6 +130,17 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
         for (hash, line) in lines {
             report.lines += 1;
             if let Some(existing) = entries.get_mut(hash) {
+                let bleed = input.map(|i| i.bleed).unwrap_or(true);
+                if let Some(recorded) = existing.bleed.filter(|&b| b != bleed) {
+                    let first = first_input.get(hash).map(String::as_str).unwrap_or("?");
+                    report.recipe_conflicts.push((
+                        hash.clone(),
+                        format!(
+                            "asphalt input `{first}` has bleed {recorded}, input `{input_name}` \
+                             has bleed {bleed}; the first is recorded"
+                        ),
+                    ));
+                }
                 if existing.id != line.asset_id && !existing.also.contains(&line.asset_id) {
                     existing.also.push(line.asset_id);
                 }
@@ -167,6 +183,7 @@ pub fn import(config_path: &Path, root: &Path, kinds: &Kinds) -> Result<Import> 
                 .recipe_options
                 .contains(&"bleed")
                 .then(|| input.map(|i| i.bleed).unwrap_or(true));
+            first_input.insert(hash.clone(), input_name.clone());
             entries.insert(
                 hash.clone(),
                 Entry {
@@ -236,6 +253,9 @@ mod tests {
         assert_eq!(import.report.lines, 4);
         assert_eq!(import.report.entries, 2);
         assert_eq!(import.report.conflicts, vec![(a.clone(), vec![1, 2])]);
+        // One bleeds, Two does not: said, not silently settled.
+        assert_eq!(import.report.recipe_conflicts.len(), 1);
+        assert_eq!(import.report.recipe_conflicts[0].0, a);
         assert_eq!(import.report.skipped.len(), 1);
     }
 }
