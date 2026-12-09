@@ -16,8 +16,11 @@
 //! best effort by nature: a caller shows what they say and never gates a
 //! write on them.
 //!
-//! The thumbnails code in `rbx-shop` and `rbx-meta` reads other thumbnail
-//! routes; they move here when those tools are next touched.
+//! Other copies of these reads remain, to move here when those tools are
+//! next touched: `rbx-observe` calls the same thumbnails route
+//! (`/v1/assets`) and economy details route (`/v2/assets/{id}/details`),
+//! `rbx-download` calls the economy details route, and `rbx-shop` and
+//! `rbx-meta` read other thumbnail routes.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
