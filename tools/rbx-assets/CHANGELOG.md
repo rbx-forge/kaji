@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-First version, not yet released.
+## [0.1.0] - 2026-12-09
+
+First version.
 
 - `sync` uploads the images (png, jpg) and sounds (mp3, ogg, wav, flac) that `rbxassets.toml` names, once per content: each file is keyed by the BLAKE3 of its bytes in `rbxassets.lock.toml`. Uploads go in batches whose moderation is awaited before the next; the run stops at the first rejection, timeout or failed upload, and each id is written to the lock as soon as Roblox gives it. Asks first; `--yes` skips the question, and a run with nobody to ask refuses without it.
 - Every asset gets the configured name and description per kind (`Asset` by default), never the file name. `rename` applies them to assets uploaded before; renaming does not send an asset back to moderation.
@@ -17,3 +19,6 @@ First version, not yet released.
 - `sync --target local` copies the files into Studio's content folder and writes local ids, uploading nothing.
 - The creator comes from `RBX_ASSETS_CREATOR`, then `rbxplace.toml` (with `--env`), then `[creator]`.
 - `--json` prints one document with `schema_version` on stdout.
+
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.1.0...HEAD
+[0.1.0]: https://github.com/rbx-forge/kaji/releases/tag/rbx-assets-v0.1.0
