@@ -13,19 +13,24 @@ Full documentation: <https://rbx-forge.github.io/kaji/rbx-assets/>, or [docs/](d
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`, so the alias names the repository and `version_prefix` picks this tool's tags:
 
-```bash
-mise use --pin github:rbx-forge/rbx-assets
+```toml
+[tool_alias]
+rbx-assets = "github:rbx-forge/kaji"
+
+[tools]
+rbx-assets = { version = "latest", version_prefix = "rbx-assets-v" }
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
+Or from the command line, which writes the same two entries with the version pinned:
 
 ```bash
-rokit add rbx-forge/rbx-assets
+mise config set tool_alias.rbx-assets "github:rbx-forge/kaji"
+mise use --pin "rbx-assets[version_prefix=rbx-assets-v]"
 ```
 
-Or take a binary from the [releases page](https://github.com/rbx-forge/kaji/releases), or build from source:
+Or take a binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a zip per platform and a `SHA256SUMS`, or build from source:
 
 ```bash
 cargo install --git https://github.com/rbx-forge/kaji rbx-assets-cli --locked
