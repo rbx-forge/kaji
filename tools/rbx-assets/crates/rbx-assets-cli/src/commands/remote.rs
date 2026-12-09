@@ -7,7 +7,6 @@ use anyhow::{bail, Result};
 use colored::Colorize;
 use rbx_assets::engine::Engine;
 use rbx_assets::lock::LockStore;
-use rbx_assets::naming::Naming;
 use rbx_assets::refresh::refresh;
 use rbx_assets::whois::{self, Details, PublicHosts};
 use rbx_core::generated::Drift;
@@ -117,24 +116,8 @@ pub async fn rename(g: &Global, format: OutputFormat, dry_run: bool, yes: bool) 
     let naming = loaded.naming()?;
     let lock = store(&loaded).load()?;
     let client = client(g)?;
-    let entries: Vec<(String, u64, String)> = lock
-        .section(&resolved.label)
-        .into_iter()
-        .flatten()
-        .map(|(hash, e)| (hash.clone(), e.id, e.kind.clone()))
-        .collect();
-
-    // Read each first, so an asset already named is not written again.
-    let mut todo = Vec::new();
-    for (hash, id, kind) in &entries {
-        let names = naming.names(kind, hash)?;
-        let record = client.get(*id).await?;
-        if record.display_name.as_deref() != Some(names.display_name.as_str())
-            || record.description.as_deref() != Some(names.description.as_str())
-        {
-            todo.push((*id, names, record.display_name));
-        }
-    }
+    let renames = rbx_assets::rename::pending(&client, &lock, &resolved.label, &naming).await?;
+    let todo = &renames.todo;
 
     #[derive(Serialize)]
     struct Doc {
@@ -146,21 +129,22 @@ pub async fn rename(g: &Global, format: OutputFormat, dry_run: bool, yes: bool) 
     let doc = Doc {
         schema_version: SCHEMA_VERSION,
         dry_run,
-        to_rename: todo.iter().map(|(id, _, _)| *id).collect(),
-        already_named: entries.len() - todo.len(),
+        to_rename: todo.iter().map(|r| r.id).collect(),
+        already_named: renames.already,
     };
     if !format.is_json() {
-        for (id, names, old) in &todo {
+        for r in todo {
             println!(
-                "  {id}: \"{}\" -> \"{}\"",
-                old.as_deref().unwrap_or(""),
-                names.display_name
+                "  {}: \"{}\" -> \"{}\"",
+                r.id,
+                r.current.as_deref().unwrap_or(""),
+                r.names.display_name
             );
         }
         println!(
             "{} to rename, {} already named.",
             todo.len(),
-            entries.len() - todo.len()
+            renames.already
         );
     }
     if dry_run || todo.is_empty() {
@@ -176,9 +160,9 @@ pub async fn rename(g: &Global, format: OutputFormat, dry_run: bool, yes: bool) 
         rbx_core::confirm::confirm_always(&format!("Rename {} asset(s)?", todo.len()), false)?;
     }
     let engine = Engine::new(client, resolved.require()?);
-    for (id, names, _) in &todo {
-        engine.rename(*id, names).await?;
-        format.note(format!("  renamed {id}"));
+    for r in todo {
+        engine.rename(r.id, &r.names).await?;
+        format.note(format!("  renamed {}", r.id));
     }
     if format.is_json() {
         rbx_core::output::emit(&doc)?;
