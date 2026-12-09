@@ -112,8 +112,10 @@ impl Reader<'_> {
         }
         let raw = self.take(length as usize)?;
         let units: Vec<u16> = raw
-            .chunks_exact(2)
-            .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_be_bytes(*pair))
             .collect();
         String::from_utf16(&units)
             .map(Some)
@@ -294,8 +296,8 @@ pub fn unwrap_registry(raw: &[u8]) -> Result<Vec<u8>, Error> {
         )));
     }
     let mut text = Vec::with_capacity(raw.len() / 2);
-    for (index, pair) in raw.chunks_exact(2).enumerate() {
-        let unit = u16::from_le_bytes([pair[0], pair[1]]);
+    for (index, pair) in raw.as_chunks::<2>().0.iter().enumerate() {
+        let unit = u16::from_le_bytes(*pair);
         let Ok(byte) = u8::try_from(unit) else {
             return Err(bad(format!(
                 "code unit {unit:#06x} at byte {} is no byte of a QSettings variant",

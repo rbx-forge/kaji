@@ -226,8 +226,10 @@ mod tests {
         let raw = reg_file(STUDIO_KEY, BETA_VALUE, &bytes);
         assert_eq!(&raw[..2], &[0xFF, 0xFE]);
         let units: Vec<u16> = raw[2..]
-            .chunks_exact(2)
-            .map(|p| u16::from_le_bytes([p[0], p[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|p| u16::from_le_bytes(*p))
             .collect();
         let text = String::from_utf16(&units).unwrap();
         assert!(text.starts_with("Windows Registry Editor Version 5.00\r\n"));
