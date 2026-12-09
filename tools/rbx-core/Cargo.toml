@@ -1,0 +1,66 @@
+[package]
+name = "rbx-core"
+version = "0.5.2"
+edition = "2021"
+# Set by a dependency, not by this crate: `image 0.25.10` declares 1.88.
+rust-version = "1.88"
+license = "MPL-2.0"
+repository = "https://github.com/rbx-forge/rbx-core"
+description = "Shared infrastructure for the rbx-forge tools: rbxplace.toml resolution, global flags, Open Cloud HTTP client, cookie handling"
+# Consumed as a git dependency pinned by tag, never from crates.io.
+publish = false
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+# rustls with the OS trust store, not native-tls: a prebuilt Linux binary must
+# not depend on the libssl the build machine had. `charset` and `http2` come
+# back by name because dropping the defaults drops them too. `rustls` checks
+# certificates with the OS verifier (rustls-platform-verifier). `system-proxy`
+# stays off, as in 0.12: the proxy comes from the environment variables only.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "multipart",
+    "gzip",
+    "charset",
+    "http2",
+    "rustls",
+] }
+serde = { version = "1", features = ["derive"] }
+# Not used directly. reqwest's `rustls` builds on aws-lc-rs, whose C build needs
+# NASM on x86_64 Windows and panics without it. `prebuilt-nasm` links the
+# objects aws-lc-sys ships instead; features unify, so every tool built on
+# rbx-core builds on a Windows machine with no NASM installed.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
+serde_json = "1"
+toml = "1"
+# Not "full": no tokio::spawn anywhere. `macros` for the test attributes,
+# `time` for retry backoff, `sync` for the cached lookups.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+# `std` for the `HashMap` and `PathBuf` impls, which schemars 1 puts behind it.
+schemars = { version = "1", default-features = false, features = ["derive", "std"], optional = true }
+rbx_cookie = { version = "0.1", default-features = false }
+blake3 = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+bit-vec = "0.10"
+colored = "3"
+dialoguer = "0.12"
+
+[dev-dependencies]
+tempfile = "3"
+wiremock = "0.6"
+# `test-util` for the paused-clock retry tests.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "test-util"] }
+
+[features]
+# Adds `JsonSchema` to the config models, for tools that generate schemas.
+schema = ["dep:schemars"]
+
+[lints.rust]
+unsafe_code = "warn"
+missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+todo = "warn"
+dbg_macro = "warn"
