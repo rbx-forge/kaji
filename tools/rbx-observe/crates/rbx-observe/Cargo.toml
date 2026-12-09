@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-observe/"
 description = "Observe the public storefronts of Roblox experiences: passes, products, prices, badges, update cadence"
 
 [dependencies]

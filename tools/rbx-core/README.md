@@ -2,11 +2,12 @@
 
 The library the rbx-forge command-line tools share: `rbxplace.toml` resolution, the global flags (`--api-key`, `--cookie`, `--env`, `--place`, `--universe-id`, `--place-id`), the Open Cloud HTTP client with its retry policy, the opt-in Studio cookie, and the write-or-check plumbing behind every `--check`.
 
-It is not published on crates.io. Tools depend on it by git tag:
+It is not published on crates.io. Every tool in this repository depends on it
+by path, declared once in the root `Cargo.toml` and inherited:
 
 ```toml
 [dependencies]
-rbx-core = { git = "https://github.com/rbx-forge/rbx-core", tag = "v0.1.0" }
+rbx-core.workspace = true
 ```
 
 ## What is in it

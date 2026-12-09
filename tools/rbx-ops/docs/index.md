@@ -30,7 +30,7 @@ rbx-ops data --datastore PlayerData get Player_156 --env prod
     rokit add rbx-forge/rbx-ops
     ```
 
-Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-ops/releases).
+Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases).
 
 ## Commands
 
@@ -53,4 +53,4 @@ Nothing here reconciles a file you commit: banning a player is a reaction to las
 
 ---
 
-A community tool under [MPL-2.0](https://github.com/rbx-forge/rbx-ops/blob/main/LICENSE), not affiliated with Roblox Corporation. Source and changelog on [GitHub](https://github.com/rbx-forge/rbx-ops).
+A community tool under [MPL-2.0](https://github.com/rbx-forge/kaji/blob/main/tools/rbx-ops/LICENSE), not affiliated with Roblox Corporation. Source and changelog on [GitHub](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-ops).

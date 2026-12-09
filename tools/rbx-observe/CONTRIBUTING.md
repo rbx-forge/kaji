@@ -13,7 +13,7 @@ That is the one non-negotiable in this repository.
 ## Setup
 
 ```sh
-git clone https://github.com/rbx-forge/rbx-observe
+git clone https://github.com/rbx-forge/kaji/tree/main/tools/rbx-observe
 cd rbx-observe
 lefthook install          # one-time: pre-commit runs cargo fmt + clippy
 cargo test -p rbx-observe
@@ -93,22 +93,22 @@ with the notice; GPL-family sources are not compatible and will be declined.
 `--version` prints whatever is in the manifest, not the tag, so the bump is
 step one rather than an afterthought.
 
-1. Bump `[workspace.package].version` in the root `Cargo.toml`, then
+1. Bump `version` in `crates/rbx-observe/Cargo.toml`, then
    `cargo check -p rbx-observe` to refresh `Cargo.lock`.
 2. Move the `## [Unreleased]` content to `## [X.Y.Z] - YYYY-MM-DD` in
    [CHANGELOG.md](./CHANGELOG.md), and update the link lines at its bottom:
-   point `[Unreleased]` at `compare/vX.Y.Z...HEAD` and add
-   `[X.Y.Z]: https://github.com/rbx-forge/rbx-observe/compare/vPREVIOUS...vX.Y.Z`
+   point `[Unreleased]` at `compare/rbx-observe-vX.Y.Z...HEAD` and add
+   `[X.Y.Z]: https://github.com/rbx-forge/kaji/compare/rbx-observe-vPREVIOUS...rbx-observe-vX.Y.Z`
    above the previous release's line.
 3. Commit, then tag and push:
-   `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin main --follow-tags`
+   `git tag -a rbx-observe-vX.Y.Z -m "rbx-observe-vX.Y.Z" && git push origin main --follow-tags`
 
    **The `-a` is not optional.** `--follow-tags` pushes annotated tags only, so
-   a plain `git tag vX.Y.Z` is created locally, silently skipped by the push,
+   a plain `git tag rbx-observe-vX.Y.Z` is created locally, silently skipped by the push,
    and the release workflow never fires.
 4. `release.yml` builds the three targets, zips the bare binary of each with a
    `SHA256SUMS`, attests the build provenance of each archive, and publishes
-   the release. Not a draft: Rokit resolves against the releases API, which
+   the release. Not a draft: mise resolves against the releases API, which
    does not show drafts, so a draft is indistinguishable from no release for
    every install command in the README.
 

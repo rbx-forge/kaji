@@ -2,7 +2,7 @@
 
 Declare Roblox Open Cloud API keys in a file, and keep Roblox in step with it: create, update, rotate and delete keys from `rbxapikey.toml`, see when Roblox no longer matches, and find out why a key does not work.
 
-**Documentation: <https://rbx-forge.github.io/rbx-apikey/>**
+**Documentation: <https://rbx-forge.github.io/kaji/rbx-apikey/>**
 
 ## Install
 
@@ -20,10 +20,10 @@ rokit add rbx-forge/rbx-apikey
 
 Either one pins the latest release in your project's config.
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-apikey/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 
 ```bash
-cargo install --git https://github.com/rbx-forge/rbx-apikey --locked
+cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-apikey --locked
 ```
 
 ## Quick start

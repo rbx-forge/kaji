@@ -8,8 +8,8 @@ edition = "2021"
 rust-version = "1.88"
 license = "MPL-2.0"
 description = "Open a Roblox place in Studio, or join it in the client, from the command line"
-repository = "https://github.com/rbx-forge/rbx-open"
-homepage = "https://github.com/rbx-forge/rbx-open"
+repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-open/"
 authors = ["rbx-forge"]
 keywords = ["roblox", "studio", "cli", "place"]
 categories = ["command-line-utilities", "game-development"]
@@ -33,8 +33,8 @@ colored = "3"
 dialoguer = "0.12"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 # `rbxplace.toml` parsing, the template and universe listings, and the HTTP
-# client they go through. A release tag: Cargo.lock pins the commit it names,
-# and a fix arrives by moving the tag here, then `cargo update -p rbx-core`.
+# client they go through. A path dependency in this repository: a change
+# to rbx-core reaches this tool in the same commit.
 rbx-core.workspace = true
 
 [lints.rust]

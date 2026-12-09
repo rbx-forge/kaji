@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-deploy/"
 description = "Declarative deployment for Roblox: places, metadata, passes and products, live config, kept in step with TOML files you commit"
 # Shipped as a binary through GitHub releases, never to crates.io. Saying so
 # lets cargo-deny accept its path dependencies, which carry no version.

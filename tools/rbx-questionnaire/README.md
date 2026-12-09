@@ -1,6 +1,6 @@
 # rbx-questionnaire
 
-[![CI](https://github.com/rbx-forge/rbx-questionnaire/actions/workflows/ci.yml/badge.svg)](https://github.com/rbx-forge/rbx-questionnaire/actions/workflows/ci.yml)
+[![CI](https://github.com/rbx-forge/kaji/actions/workflows/ci.yml/badge.svg)](https://github.com/rbx-forge/kaji/actions/workflows/ci.yml)
 [![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](./LICENSE)
 
 Declare, review and submit a Roblox experience's content questionnaire, the answers that decide its **age rating**, from a file you commit.
@@ -90,7 +90,7 @@ rokit add rbx-forge/rbx-questionnaire
 
 Either one pins the latest release in your project's config.
 
-Or take a binary from the [releases page](https://github.com/rbx-forge/rbx-questionnaire/releases), with a `SHA256SUMS` beside them, or build from source with `cargo install --git https://github.com/rbx-forge/rbx-questionnaire --locked`.
+Or take a binary from the [releases page](https://github.com/rbx-forge/kaji/releases), with a `SHA256SUMS` beside them, or build from source with `cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-questionnaire --locked`.
 
 ## License
 

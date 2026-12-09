@@ -88,7 +88,7 @@ release also carries `SHA256SUMS`. From source instead, with Rust 1.88 or
 newer:
 
 ```sh
-git clone https://github.com/rbx-forge/rbx-observe
+git clone https://github.com/rbx-forge/kaji/tree/main/tools/rbx-observe
 cd rbx-observe
 cargo build --release
 ./target/release/rbx-observe game <universe-id>

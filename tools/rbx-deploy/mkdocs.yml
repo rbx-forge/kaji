@@ -1,4 +1,4 @@
-# The documentation site published at https://rbx-forge.github.io/rbx-deploy/
+# The documentation site published at https://rbx-forge.github.io/kaji/rbx-deploy/
 # by .github/workflows/docs.yml.
 #
 # `docs_dir` points straight at the existing `docs/` directory. Nothing is
@@ -24,8 +24,8 @@
 
 site_name: rbx-deploy
 site_description: Declarative deployment for Roblox. Describe an experience in TOML files you commit, and rbx makes Roblox match them.
-site_url: https://rbx-forge.github.io/rbx-deploy/
-repo_url: https://github.com/rbx-forge/rbx-deploy
+site_url: https://rbx-forge.github.io/kaji/rbx-deploy/
+repo_url: https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy
 repo_name: rbx-forge/rbx-deploy
 # Every page gets an "edit this page" link pointing at the real file in
 # `docs/`, which is the same reason `docs_dir` is not a copy: there is exactly
@@ -131,7 +131,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/rbx-forge/rbx-deploy
+      link: https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy
       name: rbx-deploy on GitHub
 
 nav:

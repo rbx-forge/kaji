@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-ops/"
 description = "Operate a live Roblox experience from the command line: servers, players, data, messages, secrets, ads"
 readme = "../../README.md"
 # Shipped as a binary through GitHub releases, never to crates.io. Saying so

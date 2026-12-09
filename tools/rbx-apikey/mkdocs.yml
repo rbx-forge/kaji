@@ -1,11 +1,11 @@
-# The documentation site published at https://rbx-forge.github.io/rbx-apikey/
+# The documentation site published at https://rbx-forge.github.io/kaji/rbx-apikey/
 # by .github/workflows/docs.yml. `docs_dir` is `docs/` in place: the site and
 # the repository serve the same files.
 
 site_name: rbx-apikey
 site_description: Declare Roblox Open Cloud API keys in a file, and keep Roblox in step with it.
-site_url: https://rbx-forge.github.io/rbx-apikey/
-repo_url: https://github.com/rbx-forge/rbx-apikey
+site_url: https://rbx-forge.github.io/kaji/rbx-apikey/
+repo_url: https://github.com/rbx-forge/kaji/tree/main/tools/rbx-apikey
 repo_name: rbx-forge/rbx-apikey
 edit_uri: edit/main/docs/
 copyright: MPL-2.0
@@ -89,7 +89,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/rbx-forge/rbx-apikey
+      link: https://github.com/rbx-forge/kaji/tree/main/tools/rbx-apikey
       name: rbx-apikey on GitHub
 
 nav:

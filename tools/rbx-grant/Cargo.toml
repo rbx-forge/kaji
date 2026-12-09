@@ -8,8 +8,8 @@ edition = "2021"
 rust-version = "1.88"
 license = "MPL-2.0"
 description = "Grant a Roblox universe permission to use assets, from the command line"
-repository = "https://github.com/rbx-forge/rbx-grant"
-homepage = "https://github.com/rbx-forge/rbx-grant"
+repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-grant/"
 authors = ["rbx-forge"]
 keywords = ["roblox", "assets", "permissions", "cli"]
 categories = ["command-line-utilities", "game-development"]
@@ -40,8 +40,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 # `rbxgrant.toml`. The same major as `rbx-core`, which reads `rbxplace.toml`.
 toml = "1"
 # The HTTP client, the retry layer, `rbxplace.toml` resolution, the confirmation
-# prompt and the `--json` envelope. A release tag: Cargo.lock pins the commit it
-# names, and a fix arrives by moving the tag here, then `cargo update -p rbx-core`.
+# prompt and the `--json` envelope. A path dependency in this repository: a change
+# to rbx-core reaches this tool in the same commit.
 rbx-core.workspace = true
 
 [dev-dependencies]

@@ -9,7 +9,7 @@
 Every push to `main` publishes them beside this site, so you do not need the repository checked out to use one:
 
 ```
-https://rbx-forge.github.io/rbx-deploy/schemas/rbxplace.schema.json
+https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxplace.schema.json
 ```
 
 They are not wired up automatically yet: that needs the schemas published to [SchemaStore](https://www.schemastore.org/), which is a pull request to their catalog rather than something this repository can do on its own. Until then, point your editor at them.
@@ -21,27 +21,27 @@ In `.taplo.toml`, or `taplo.toml` at the repository root:
 ```toml
 [[rule]]
 include = ["**/rbxplace.toml", "**/rbxplace.example.toml"]
-schema.url = "https://rbx-forge.github.io/rbx-deploy/schemas/rbxplace.schema.json"
+schema.url = "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxplace.schema.json"
 
 [[rule]]
 include = ["**/rbxshop.toml", "**/rbxshop.example.toml"]
-schema.url = "https://rbx-forge.github.io/rbx-deploy/schemas/rbxshop.schema.json"
+schema.url = "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxshop.schema.json"
 
 [[rule]]
 include = ["**/rbxmeta.toml", "**/rbxmeta.example.toml"]
-schema.url = "https://rbx-forge.github.io/rbx-deploy/schemas/rbxmeta.schema.json"
+schema.url = "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxmeta.schema.json"
 
 [[rule]]
 include = ["**/rbxconfig.toml", "**/rbxconfig.example.toml"]
-schema.url = "https://rbx-forge.github.io/rbx-deploy/schemas/rbxconfig.schema.json"
+schema.url = "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxconfig.schema.json"
 
 [[rule]]
 include = ["**/rbxrtbf.toml", "**/rbxrtbf.example.toml"]
-schema.url = "https://rbx-forge.github.io/rbx-deploy/schemas/rbxrtbf.schema.json"
+schema.url = "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxrtbf.schema.json"
 
 [[rule]]
 include = ["**/rbxavatar.toml"]
-schema.url = "https://rbx-forge.github.io/rbx-deploy/schemas/rbxavatar.schema.json"
+schema.url = "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxavatar.schema.json"
 ```
 
 ## VS Code
@@ -51,12 +51,12 @@ With Even Better TOML, in `.vscode/settings.json`:
 ```json
 {
   "evenBetterToml.schema.associations": {
-    "rbxplace(\\.example)?\\.toml$": "https://rbx-forge.github.io/rbx-deploy/schemas/rbxplace.schema.json",
-    "rbxmeta(\\.example)?\\.toml$": "https://rbx-forge.github.io/rbx-deploy/schemas/rbxmeta.schema.json",
-    "rbxconfig(\\.example)?\\.toml$": "https://rbx-forge.github.io/rbx-deploy/schemas/rbxconfig.schema.json",
-    "rbxshop(\\.example)?\\.toml$": "https://rbx-forge.github.io/rbx-deploy/schemas/rbxshop.schema.json",
-    "rbxrtbf(\\.example)?\\.toml$": "https://rbx-forge.github.io/rbx-deploy/schemas/rbxrtbf.schema.json",
-    "rbxavatar\\.toml$": "https://rbx-forge.github.io/rbx-deploy/schemas/rbxavatar.schema.json"
+    "rbxplace(\\.example)?\\.toml$": "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxplace.schema.json",
+    "rbxmeta(\\.example)?\\.toml$": "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxmeta.schema.json",
+    "rbxconfig(\\.example)?\\.toml$": "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxconfig.schema.json",
+    "rbxshop(\\.example)?\\.toml$": "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxshop.schema.json",
+    "rbxrtbf(\\.example)?\\.toml$": "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxrtbf.schema.json",
+    "rbxavatar\\.toml$": "https://rbx-forge.github.io/kaji/rbx-deploy/schemas/rbxavatar.schema.json"
   }
 }
 ```

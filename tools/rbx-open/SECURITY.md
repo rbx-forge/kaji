@@ -10,7 +10,7 @@ what reaches that opener.
 
 Report it privately, through GitHub: on this repository, open the **Security**
 tab and choose **Report a vulnerability**, or go straight to
-<https://github.com/rbx-forge/rbx-open/security/advisories/new>.
+<https://github.com/rbx-forge/kaji/security/advisories/new>.
 
 Do not open a public issue for a vulnerability. What helps: the
 `rbx-open --version`, the command you ran, what you expected, what happened,

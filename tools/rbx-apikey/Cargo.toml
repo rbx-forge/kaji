@@ -8,8 +8,8 @@ edition = "2021"
 rust-version = "1.88"
 license = "MPL-2.0"
 description = "Declare Roblox Open Cloud API keys in a file and keep Roblox in step with it"
-repository = "https://github.com/rbx-forge/rbx-apikey"
-homepage = "https://rbx-forge.github.io/rbx-apikey/"
+repository.workspace = true
+homepage = "https://rbx-forge.github.io/kaji/rbx-apikey/"
 authors = ["rbx-forge"]
 keywords = ["roblox", "open-cloud", "api-key", "cli"]
 categories = ["command-line-utilities", "game-development"]
@@ -52,8 +52,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 schemars = { version = "1", default-features = false, features = ["derive"], optional = true }
 # The HTTP client with its retry policy, the Roblox session check, the Studio
 # cookie lookup with its consent prompt, `rbxplace.toml` parsing and the
-# lockfile writer. A release tag: Cargo.lock pins the commit it names, and a
-# fix arrives by moving the tag here, then `cargo update -p rbx-core`.
+# lockfile writer. A path dependency in this repository: a change
+# to rbx-core reaches this tool in the same commit.
 rbx-core.workspace = true
 
 [dev-dependencies]

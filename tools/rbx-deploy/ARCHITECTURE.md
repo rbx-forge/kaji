@@ -7,8 +7,8 @@ see the root `README.md` and each crate's `README.md`.
 ## Workspace layout
 
 The repo is a Cargo workspace: **one binary crate + one crate per domain**,
-on top of [rbx-core](https://github.com/rbx-forge/rbx-core), the library the
-rbx-forge tools share, pulled in as a git dependency pinned by tag.
+on top of [rbx-core](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-core), the library the
+rbx-forge tools share, a path dependency in this repository.
 
 ```
 crates/
@@ -45,10 +45,10 @@ one that can ban a player.
 
 ## rbx-core: the shared layer
 
-Everything reused across crates lives in rbx-core, in its own repository, so
-domain crates never duplicate infrastructure. A change there reaches this
-workspace only when the tag in the root `Cargo.toml` moves, followed by
-`cargo update -p rbx-core`. What the crates here use from it:
+Everything reused across crates lives in rbx-core (`tools/rbx-core`), so
+domain crates never duplicate infrastructure. It is a path dependency: a change
+there reaches these crates in the same commit, and CI tests every tool that
+uses it. What the crates here use from it:
 
 - **`GlobalFlags`** (`env.rs`): the global CLI flags (`--api-key`, `--cookie`,
   `--env`, `--place`, `--places`) plus `resolve_cookie()` (explicit flag →

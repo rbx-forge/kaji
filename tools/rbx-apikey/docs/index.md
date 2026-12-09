@@ -30,8 +30,8 @@ rbx-apikey doctor               # why doesn't this key work?
     rokit add rbx-forge/rbx-apikey
     ```
 
-Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-apikey/releases).
+Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases).
 
 ---
 
-A community tool under [MPL-2.0](https://github.com/rbx-forge/rbx-apikey/blob/main/LICENSE), not affiliated with Roblox Corporation. Source and changelog on [GitHub](https://github.com/rbx-forge/rbx-apikey).
+A community tool under [MPL-2.0](https://github.com/rbx-forge/kaji/blob/main/tools/rbx-apikey/LICENSE), not affiliated with Roblox Corporation. Source and changelog on [GitHub](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-apikey).

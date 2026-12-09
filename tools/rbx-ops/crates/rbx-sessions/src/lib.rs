@@ -44,7 +44,7 @@ enum Command {
     /// List the places that had sessions in the last 30 days, with their versions
     Places {
         /// Write the result to stdout as one JSON document. Field names are
-        /// documented in <https://rbx-forge.github.io/rbx-ops/sessions/>.
+        /// documented in <https://rbx-forge.github.io/kaji/rbx-ops/sessions/>.
         #[arg(long)]
         json: bool,
     },
@@ -85,7 +85,7 @@ enum Command {
         csv: bool,
 
         /// Write the result to stdout as one JSON document. Field names are
-        /// documented in <https://rbx-forge.github.io/rbx-ops/sessions/>.
+        /// documented in <https://rbx-forge.github.io/kaji/rbx-ops/sessions/>.
         #[arg(long, conflicts_with = "csv")]
         json: bool,
     },
@@ -187,7 +187,7 @@ struct QueryArgs {
     csv: bool,
 
     /// Write the result to stdout as one JSON document. Field names are
-    /// documented in <https://rbx-forge.github.io/rbx-ops/sessions/>.
+    /// documented in <https://rbx-forge.github.io/kaji/rbx-ops/sessions/>.
     #[arg(long, conflicts_with_all = ["csv", "full"])]
     json: bool,
 }

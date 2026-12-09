@@ -139,7 +139,7 @@ fn ensure_writable_from_here(path: &Path) -> Result<()> {
              \n\
              `catalog regenerate` rewrites the catalog in the source tree, and the catalog is \
              compiled into the binary, so a rebuild is what applies it. Either:\n  \
-             - Run this from the root of a checkout of https://github.com/rbx-forge/rbx-apikey, \
+             - Run this from the root of a checkout of https://github.com/rbx-forge/kaji/tree/main/tools/rbx-apikey, \
              then `cargo build --release`\n  \
              - Or, to pick up scopes Roblox has added, upgrade to a release that ships them: \
              an installed binary cannot refresh its own catalog",

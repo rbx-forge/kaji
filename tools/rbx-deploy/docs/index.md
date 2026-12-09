@@ -32,7 +32,7 @@ rbx check --env all                                # exit 2 on drift, for CI
 
     Without `--alias`, Rokit names the command `rbx-deploy`.
 
-Either one pins the latest release in your project. Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-deploy/releases).
+Either one pins the latest release in your project. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases).
 
 ## Commands
 
@@ -54,4 +54,4 @@ Not in scope: anything without a file to reconcile from, like acting on a runnin
 
 ---
 
-A community tool under [MPL-2.0](https://github.com/rbx-forge/rbx-deploy/blob/main/LICENSE), not affiliated with Roblox Corporation. Source, changelog and contributing guide on [GitHub](https://github.com/rbx-forge/rbx-deploy).
+A community tool under [MPL-2.0](https://github.com/rbx-forge/kaji/blob/main/tools/rbx-deploy/LICENSE), not affiliated with Roblox Corporation. Source, changelog and contributing guide on [GitHub](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy).

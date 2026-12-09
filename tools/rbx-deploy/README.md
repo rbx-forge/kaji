@@ -2,7 +2,7 @@
 
 Declarative Roblox Open Cloud CLI. You write the desired state of an experience into TOML files you commit, and `rbx` reconciles Roblox to match them: diffable, reviewable, safe to run on every push.
 
-**Documentation: <https://rbx-forge.github.io/rbx-deploy/>**
+**Documentation: <https://rbx-forge.github.io/kaji/rbx-deploy/>**
 
 ## Install
 
@@ -20,7 +20,7 @@ rokit add rbx-forge/rbx-deploy --alias rbx
 
 Either one writes the latest release into your project's `mise.toml` or `rokit.toml`, so every machine and CI runner gets the same version. Without `--alias`, Rokit names the command `rbx-deploy`.
 
-Neither? Every release publishes one archive per platform on the [releases page](https://github.com/rbx-forge/rbx-deploy/releases). `gh attestation verify <archive> --repo rbx-forge/rbx-deploy` proves an archive was built by this repository's release workflow; the `SHA256SUMS` beside them only catch a corrupt download. On Linux, take `x86_64-unknown-linux-musl` if the gnu build reports a missing `GLIBC_...` version.
+Neither? Every release publishes one archive per platform on the [releases page](https://github.com/rbx-forge/kaji/releases). `gh attestation verify <archive> --repo rbx-forge/rbx-deploy` proves an archive was built by this repository's release workflow; the `SHA256SUMS` beside them only catch a corrupt download. On Linux, take `x86_64-unknown-linux-musl` if the gnu build reports a missing `GLIBC_...` version.
 
 ## Usage
 
@@ -43,7 +43,7 @@ rbx shop sync --env all
 rbx check --env all        # exit 2 on drift, for CI
 ```
 
-The [quick start](https://rbx-forge.github.io/rbx-deploy/quickstart/) walks the whole path, from pinning the tool to a staging deploy running in CI.
+The [quick start](https://rbx-forge.github.io/kaji/rbx-deploy/quickstart/) walks the whole path, from pinning the tool to a staging deploy running in CI.
 
 ## Commands
 
@@ -76,7 +76,7 @@ The [quick start](https://rbx-forge.github.io/rbx-deploy/quickstart/) walks the 
 
 ## Prior art and thanks
 
-- **[Asphalt](https://github.com/jackTabsCode/asphalt)** (MIT): the lockfile-and-codegen pattern `rbx shop` uses for assets, and the alpha-bleed implementation, which is **adapted code**, not just inspiration. It lives in [rbx-core](https://github.com/rbx-forge/rbx-core), whose [THIRD-PARTY-NOTICES.md](https://github.com/rbx-forge/rbx-core/blob/main/THIRD-PARTY-NOTICES.md) carries the notice.
+- **[Asphalt](https://github.com/jackTabsCode/asphalt)** (MIT): the lockfile-and-codegen pattern `rbx shop` uses for assets, and the alpha-bleed implementation, which is **adapted code**, not just inspiration. It lives in [rbx-core](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-core), whose [THIRD-PARTY-NOTICES.md](https://github.com/rbx-forge/kaji/blob/main/tools/rbx-core/THIRD-PARTY-NOTICES.md) carries the notice.
 - **[Tarmac](https://github.com/Roblox/tarmac)** (MIT), where that alpha bleed originates; Asphalt adapted it first. Same notice file.
 - **[Mantle](https://github.com/blake-mealey/mantle)**: the declarative-IaC precedent for Roblox, and the origin of the `rbx_cookie` crate this tool depends on.
 - **[rbxcloud](https://github.com/Sleitnick/rbxcloud)**: the "a CLI for Open Cloud" precedent.

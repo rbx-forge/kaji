@@ -8,7 +8,7 @@ secrets `secret` manages. That makes the threat model worth stating.
 
 Report it privately, through GitHub: on this repository, open the **Security**
 tab and choose **Report a vulnerability**, or go straight to
-<https://github.com/rbx-forge/rbx-ops/security/advisories/new>.
+<https://github.com/rbx-forge/kaji/security/advisories/new>.
 
 Do not open a public issue for a vulnerability. Do not paste a real API key,
 cookie or secret into a report: a redacted reproduction is always enough.

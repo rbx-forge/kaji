@@ -14,7 +14,7 @@ use reqwest::{Client, RequestBuilder, Response};
 use rbx_core::api::{ApiBase, CsrfToken};
 use rbx_core::session::{self, Session};
 
-const UA: &str = "rbx-apikey (https://github.com/rbx-forge/rbx-apikey)";
+const UA: &str = "rbx-apikey (https://github.com/rbx-forge/kaji/tree/main/tools/rbx-apikey)";
 
 /// Where "who is this cookie" is asked. The key administration endpoints do
 /// not answer it, so it is a second host and gets its own const.

@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Found a security problem instead? Don't file it here: use a
-        [private advisory](https://github.com/rbx-forge/rbx-observe/security/advisories/new).
+        [private advisory](https://github.com/rbx-forge/kaji/security/advisories/new).
 
   - type: input
     id: version

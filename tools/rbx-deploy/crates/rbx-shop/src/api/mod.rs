@@ -380,7 +380,7 @@ struct CloudUniverseOwner {
 mod tests {
     use super::*;
 
-    /// One case per row of the table in <https://rbx-forge.github.io/rbx-deploy/shop/>, which states what a
+    /// One case per row of the table in <https://rbx-forge.github.io/kaji/rbx-deploy/shop/>, which states what a
     /// sync sends for each way `managed_pricing` can be written.
     ///
     /// `managed_pricing = false` is the row that turns off something Roblox

@@ -22,10 +22,10 @@ rokit add rbx-forge/rbx-open
 
 Either one pins the latest release in your project's config.
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-open/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 
 ```bash
-cargo install --git https://github.com/rbx-forge/rbx-open --locked
+cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-open --locked
 ```
 
 ## Quick start

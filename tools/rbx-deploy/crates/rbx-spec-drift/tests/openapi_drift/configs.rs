@@ -29,7 +29,7 @@ pub(crate) const CONFIGS_CLIENT: &str = "src/api/configs.rs";
 ///
 /// Asked of `cargo metadata` rather than written as `crates/rbx-core`, because
 /// the root manifest decides where rbx-core comes from: a path in this
-/// workspace or a git checkout pinned by tag. Either way the check reads the
+/// workspace today, a git checkout pinned by tag before. Either way the check reads the
 /// code that is actually built.
 ///
 /// Asked once per test binary, since the answer cannot change during a run,

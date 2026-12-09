@@ -30,7 +30,7 @@ use pace::Pacer;
 const USER_AGENT: &str = concat!(
     "rbx-observe/",
     env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/rbx-forge/rbx-observe)"
+    " (+https://github.com/rbx-forge/kaji/tree/main/tools/rbx-observe)"
 );
 
 /// The hosts, kept in one place so tests can point them all at a single mock

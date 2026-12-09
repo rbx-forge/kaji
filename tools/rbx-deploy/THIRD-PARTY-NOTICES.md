@@ -11,8 +11,8 @@ dependency manifest: the licenses of crates pulled in by Cargo are recorded in
 
 The alpha bleed applied to icons and thumbnails before upload is adapted from
 Asphalt and Tarmac (both MIT) and lives in
-[rbx-core](https://github.com/rbx-forge/rbx-core), a dependency, whose
-[THIRD-PARTY-NOTICES.md](https://github.com/rbx-forge/rbx-core/blob/main/THIRD-PARTY-NOTICES.md)
+[rbx-core](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-core), a dependency, whose
+[THIRD-PARTY-NOTICES.md](https://github.com/rbx-forge/kaji/blob/main/tools/rbx-core/THIRD-PARTY-NOTICES.md)
 carries both notices.
 
 ---

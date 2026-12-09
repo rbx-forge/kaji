@@ -1,11 +1,11 @@
-# The documentation site published at https://rbx-forge.github.io/rbx-ops/
+# The documentation site published at https://rbx-forge.github.io/kaji/rbx-ops/
 # by .github/workflows/docs.yml. `docs_dir` is `docs/` in place: the site and
 # the repository serve the same files.
 
 site_name: rbx-ops
 site_description: Operate a live Roblox experience from the command line.
-site_url: https://rbx-forge.github.io/rbx-ops/
-repo_url: https://github.com/rbx-forge/rbx-ops
+site_url: https://rbx-forge.github.io/kaji/rbx-ops/
+repo_url: https://github.com/rbx-forge/kaji/tree/main/tools/rbx-ops
 repo_name: rbx-forge/rbx-ops
 edit_uri: edit/main/docs/
 copyright: MPL-2.0
@@ -89,7 +89,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/rbx-forge/rbx-ops
+      link: https://github.com/rbx-forge/kaji/tree/main/tools/rbx-ops
       name: rbx-ops on GitHub
 
 nav:

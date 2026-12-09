@@ -11,7 +11,7 @@ Bug fixes with a test need no preamble. Send them.
 ## Setup
 
 ```sh
-git clone https://github.com/rbx-forge/rbx-deploy
+git clone https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy
 cd rbx-deploy
 lefthook install          # one-time: pre-commit runs cargo fmt + clippy
 cargo test --workspace
@@ -132,7 +132,7 @@ release is cut by hand, and a Dependabot PR is merged by hand like any other.
 | `lefthook` (local) | `git commit` | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo doc` with warnings denied |
 | `.github/workflows/ci.yml` | push / PR on `main` | eleven jobs: Test, Rustfmt, Punctuation, Clippy, No unused dependencies, Schemas up to date, Doc, MSRV (1.88), Shell completions, plus a Windows leg (platform-dependent crates) and a cross-target job (macOS check, musl build) |
 | `.github/workflows/supply-chain.yml` | push / PR on `main` touching the dependency graph, **and weekly** (Monday 06:00 UTC) | `cargo deny check` for advisories, licenses, bans and sources |
-| `.github/workflows/release.yml` | pushing a `v*` tag | builds four targets (Linux x86-64 gnu and musl, Windows x86-64, macOS aarch64), zips them, generates `SHA256SUMS`, attests build provenance, creates the GitHub Release |
+| `.github/workflows/release.yml` | pushing an `rbx-v*` tag | builds four targets (Linux x86-64 gnu and musl, Windows x86-64, macOS aarch64), zips them, generates `SHA256SUMS`, attests build provenance, creates the GitHub Release |
 | `.github/workflows/update-openapi.yml` | daily, 06:17 UTC | refreshes the vendored Roblox OpenAPI document, runs the drift check against it, and opens a PR if it changed |
 | `.github/workflows/docs.yml` | push on `main`, PRs touching `docs/` or `mkdocs.yml` | builds the MkDocs site from `docs/`; deploys to GitHub Pages on `main` only |
 | `.github/workflows/scheduled-failure.yml` | a scheduled run of Supply chain or Update OpenAPI spec failing | opens an issue for that workflow, or comments on the one already open |
@@ -159,8 +159,8 @@ somebody happened to touch a manifest.
 Dependabot proposes **cargo, GitHub Actions and pip** version updates, weekly.
 Only patch updates are grouped: Dependabot calls a 0.x to 0.(x+1) bump
 "minor", and for a 0.x crate that is a breaking change, so each minor or major
-bump gets its own PR and its own CI run. rbx-core is left out: moving its tag is
-a deliberate change, made with its changelog entry. Security-update PRs (one
+bump gets its own PR and its own CI run. rbx-core is a path dependency in this
+repository, which Dependabot never touches. Security-update PRs (one
 opened when an advisory hits `Cargo.lock`) are a repository setting, separate
 from `.github/dependabot.yml`. `cargo-deny` fails on an advisory whatever that
 setting says, and it also answers the three questions an advisory feed does
@@ -230,27 +230,26 @@ have to show real Roblox changes and nothing else.
 ## Cutting a release
 
 1. Run the live checks against a test universe. CI never talks to Roblox ([#91](https://github.com/rbx-forge/rbx-deploy/issues/91)), so this is what proves the build against the real API: the read commands and an upload of an unchanged place. Nothing that cannot be deleted gets created. The script stays out of the repository because it holds a real universe id, and it has to run locally because the key it uses is limited to one IP.
-2. Bump `[workspace.package].version` in `Cargo.toml`, then `cargo check` to refresh `Cargo.lock`
+2. Bump `version` in `crates/rbx/Cargo.toml` (the only versioned crate of this tool), then `cargo check -p rbx` to refresh the root `Cargo.lock`
 3. Move `## [Unreleased]` content to `## [X.Y.Z] - YYYY-MM-DD` in `CHANGELOG.md` (no `v` in the heading)
 
    The heading spelling is load-bearing: `release.yml` reads the section back
    out of this file by matching `## [X.Y.Z]` against the tag it was pushed
-   with, and publishes it as the release body, with GitHub's generated pull
-   request list appended under it. So `CHANGELOG.md` is the release notes, and
+   with, and publishes it as the release body. So `CHANGELOG.md` is the release notes, and
    the two cannot drift apart into two wordings of the same change.
 
    A tag whose version has no section here fails the release job before
    anything is published, rather than putting a release on the page with an
    empty body.
-4. Commit, then tag and push: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin main --follow-tags`
+4. Commit, then tag and push: `git tag -a rbx-vX.Y.Z -m "rbx-vX.Y.Z" && git push origin main --follow-tags`
 
    The `-a` is not optional. `--follow-tags` pushes **annotated** tags only, so a
-   plain `git tag vX.Y.Z` is created locally, silently skipped by the push, and
+   plain `git tag rbx-vX.Y.Z` is created locally, silently skipped by the push, and
    `release.yml` never fires: the commit lands on `main` and nothing else
    happens. Every release from v0.2.0 on is annotated.
 5. `release.yml` picks up the tag and publishes the binaries
 
-If you delete a release, delete its tag too (`git push origin :vX.Y.Z`).
+If you delete a release, delete its tag too (`git push origin :rbx-vX.Y.Z`).
 Re-pushing an existing tag re-triggers `release.yml` against stale code: that
 is how the cancelled v0.5.3 run of 2026-06-15 happened.
 

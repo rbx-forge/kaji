@@ -32,10 +32,10 @@ rokit add rbx-forge/rbx-account
 
 Either one pins the latest release in your project's config.
 
-Or take the Windows binary from the [releases page](https://github.com/rbx-forge/rbx-account/releases), which ships a zip and a `SHA256SUMS`, or build from source:
+Or take the Windows binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a zip and a `SHA256SUMS`, or build from source:
 
 ```bash
-cargo install --git https://github.com/rbx-forge/rbx-account --locked
+cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-account --locked
 ```
 
 ## Options
