@@ -27,9 +27,13 @@ on:
       - "requirements-docs.txt"
       - "docs/**"
       - "docs-hooks/**"
+      - "overrides/**"
       - "tools/*/docs/**"
       - "tools/*/README.md"
       - "tools/rbx-deploy/schemas/**"
+      # The version on each tool's home page (docs-hooks/version.py).
+      - "tools/*/Cargo.toml"
+      - "tools/*/crates/*/Cargo.toml"
       - ".github/workflows/docs.yml"
   # Build (without deploying) on pull requests that touch the site. `strict:
   # true` in mkdocs.yml turns a nav entry pointing at a missing file, a link to
@@ -44,9 +48,13 @@ on:
       - "requirements-docs.txt"
       - "docs/**"
       - "docs-hooks/**"
+      - "overrides/**"
       - "tools/*/docs/**"
       - "tools/*/README.md"
       - "tools/rbx-deploy/schemas/**"
+      # The version on each tool's home page (docs-hooks/version.py).
+      - "tools/*/Cargo.toml"
+      - "tools/*/crates/*/Cargo.toml"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 

@@ -1,0 +1,207 @@
+/* The home page (docs/index.md on overrides/home.html), laid out as a VitePress home: a hero
+ * with the name in a gradient and the logo on a soft glow, then the tools as cards, one grid
+ * per group, then how to install them. */
+
+.md-content__inner:has(.kj-home) {
+  max-width: 57.6rem;
+  margin: 0 auto 3.2rem;
+  padding: 0 1.2rem;
+}
+.md-content__inner:has(.kj-home)::before {
+  display: none;
+}
+
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+.kj-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  padding: 3.2rem 0 1.6rem;
+}
+.kj-hero__main {
+  flex: 0 1 30rem;
+}
+.md-typeset .kj-hero h1 {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--kj-hero-gradient);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: 2.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.md-typeset .kj-hero h1 .headerlink {
+  display: none;
+}
+.md-typeset .kj-hero__tagline {
+  margin: 0.8rem 0 0;
+  color: var(--kj-text-2);
+  font-size: 1.1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+/* The buttons are typeset.css's; the hero only spaces them. */
+.md-typeset .kj-hero .md-button {
+  margin: 1.6rem 0.6rem 0 0;
+}
+.kj-hero__image {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+}
+.kj-hero__image::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14rem;
+  height: 14rem;
+  border-radius: 50%;
+  background: var(--kj-glow);
+  filter: blur(68px);
+  opacity: 0.45;
+  transform: translate(-50%, -50%);
+}
+[data-md-color-scheme="slate"] .kj-hero__image::before {
+  opacity: 0.3;
+}
+.md-typeset .kj-hero__image p {
+  margin: 0;
+}
+.md-typeset .kj-hero__image img {
+  position: relative;
+  width: 14rem;
+}
+@media screen and (max-width: 60em) {
+  .kj-hero {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    padding-top: 2rem;
+    text-align: center;
+  }
+  /* In a column the basis is a height, not a width. */
+  .kj-hero__main {
+    flex: none;
+  }
+  .md-typeset .kj-hero h1 {
+    font-size: 1.8rem;
+  }
+  .md-typeset .kj-hero__tagline {
+    font-size: 0.9rem;
+  }
+  .md-typeset .kj-hero__image img {
+    width: 7rem;
+  }
+}
+
+/* ── Groups and tool cards ─────────────────────────────────────────────── */
+.md-typeset .kj-home h2 {
+  margin: 2rem 0 0.8rem;
+  padding-top: 0;
+  border-top: none;
+  font-size: 1rem;
+}
+.md-typeset .kj-tools.grid.cards {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+}
+.md-typeset .kj-tools.grid.cards > ul > li {
+  padding: 1.2rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background-color: var(--kj-bg-soft);
+  box-shadow: none;
+  font-size: 0.7rem;
+  line-height: 1.7;
+  color: var(--kj-text-2);
+  transition: border-color 0.25s;
+}
+.md-typeset .kj-tools.grid.cards > ul > li:hover {
+  border-color: var(--kj-brand);
+  box-shadow: none;
+}
+.md-typeset .kj-tools.grid.cards > ul > li > p {
+  margin: 0;
+}
+.md-typeset .kj-tools.grid.cards > ul > li > p:nth-child(2) {
+  margin: 0.8rem 0 0.3rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.md-typeset .kj-tools.grid.cards > ul > li > p:nth-child(2) a {
+  color: var(--kj-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* The whole card is the link to the tool. */
+.md-typeset .kj-tools.grid.cards > ul > li {
+  position: relative;
+}
+.md-typeset .kj-tools.grid.cards > ul > li > p:nth-child(2) a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.md-typeset .kj-tools.grid.cards > ul > li:hover > p:nth-child(2) a {
+  color: var(--kj-brand);
+}
+.md-typeset .kj-tools__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.3rem;
+  vertical-align: top;
+  background-color: var(--kj-bg-mute);
+}
+[data-md-color-scheme="slate"] .md-typeset .kj-tools__icon {
+  background-color: var(--kj-divider);
+}
+.md-typeset .kj-tools__icon svg {
+  width: 1.1rem;
+  max-height: 1.1rem;
+}
+.kj-tools__icon--indigo {
+  color: #5c73e7;
+}
+.kj-tools__icon--green {
+  color: #16a34a;
+}
+.kj-tools__icon--orange {
+  color: #ea580c;
+}
+.kj-tools__icon--teal {
+  color: #0d9488;
+}
+[data-md-color-scheme="slate"] .kj-tools__icon--indigo {
+  color: #a8b1ff;
+}
+[data-md-color-scheme="slate"] .kj-tools__icon--green {
+  color: #4ade80;
+}
+[data-md-color-scheme="slate"] .kj-tools__icon--orange {
+  color: #fb923c;
+}
+[data-md-color-scheme="slate"] .kj-tools__icon--teal {
+  color: #2dd4bf;
+}
+.md-typeset .kj-library {
+  margin-top: 1.2rem;
+  color: var(--kj-text-2);
+  font-size: 0.7rem;
+}
+
+/* ── Install ───────────────────────────────────────────────────────────── */
+.md-typeset .kj-home h2#install {
+  margin-top: 2.8rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--kj-divider);
+  font-size: 1.2rem;
+}

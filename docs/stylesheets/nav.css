@@ -1,0 +1,133 @@
+/* The sidebar and the table of contents, lighter as on a VitePress site: the sidebar on a soft
+ * column, section titles in the text colour, entries in the secondary one, the active entry in
+ * the brand. Colours are the variables of extra.css. */
+
+.md-main__inner.md-grid {
+  max-width: none;
+  margin-top: 0;
+}
+@media screen and (min-width: 76.25em) {
+  /* The column of the sidebar is painted on the page behind it, so it runs the full height. */
+  .md-main__inner:has(> .md-sidebar--primary:not([hidden])) {
+    background: linear-gradient(to right, var(--kj-sidebar-bg) 13.6rem, transparent 13.6rem);
+  }
+  .md-sidebar--primary {
+    width: 13.6rem;
+    padding: 0.6rem 0 0 0.4rem;
+  }
+  .md-sidebar--primary .md-nav__title[for="__drawer"] {
+    display: none;
+  }
+  .md-sidebar--primary .md-nav,
+  .md-sidebar--primary .md-nav--primary .md-nav__list {
+    background: none;
+    box-shadow: none;
+  }
+  .md-sidebar--secondary {
+    width: 12.8rem;
+    padding-top: 2.4rem;
+  }
+
+  /* One tool at a time. The sidebar shows the group of the active tab (Material's lifted
+   * navigation); of its tools, only the one the reader is in keeps its pages, and the others
+   * fold to their name, which links to their home page (`navigation.indexes`). */
+  .md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav > .md-nav__list
+    > .md-nav__item--section:not(.md-nav__item--active) > .md-nav {
+    display: none;
+  }
+  .md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav > .md-nav__list
+    > .md-nav__item--section:not(.md-nav__item--active) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+  .md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav > .md-nav__list
+    > .md-nav__item--section:not(.md-nav__item--active) > .md-nav__link {
+    color: var(--kj-text-2);
+    font-weight: 500;
+  }
+}
+.md-nav {
+  font-size: 0.7rem;
+  line-height: 1.2rem;
+}
+.md-sidebar--primary .md-nav__link {
+  margin-top: 0.4rem;
+  color: var(--kj-text-2);
+  font-weight: 500;
+}
+.md-sidebar--primary .md-nav__item--section {
+  margin: 0.8rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--kj-divider);
+}
+.md-sidebar--primary .md-nav__list > .md-nav__item--section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.md-sidebar--primary .md-nav__item--section > .md-nav__link {
+  color: var(--kj-text);
+  font-weight: 700;
+}
+.md-nav__link--active,
+.md-nav__link:is(:focus, :hover),
+.md-sidebar--primary .md-nav__link--active,
+.md-sidebar--primary .md-nav__item--section > .md-nav__link:is(:focus, :hover) {
+  color: var(--kj-brand);
+}
+.md-nav__link--active code {
+  color: inherit;
+}
+.md-nav--secondary .md-nav__title {
+  padding-top: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--kj-text);
+  font-weight: 600;
+}
+.md-nav--secondary .md-nav__link {
+  margin-top: 0.4rem;
+  color: var(--kj-text-2);
+  font-weight: 500;
+}
+.md-nav--secondary .md-nav__link--active,
+.md-nav--secondary .md-nav__link:is(:focus, :hover) {
+  color: var(--kj-brand);
+}
+.md-nav--secondary > .md-nav__list {
+  padding-left: 0.8rem;
+  border-left: 1px solid var(--kj-divider);
+}
+
+/* The group of the active tab, as a quiet label over its tools rather than Material's sticky
+ * white box, and without the divider of a section: it is the first thing in the sidebar. */
+.md-nav--lifted > .md-nav__list > .md-nav__item--section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav__link {
+  background: var(--kj-sidebar-bg);
+  box-shadow: 0 0 0.4rem 0.4rem var(--kj-sidebar-bg);
+  color: var(--kj-text-2);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* A tool's name, the link to its home page (`navigation.indexes`), weighs as a section title. */
+.md-sidebar--primary .md-nav__item--section > .md-nav__container > a.md-nav__link {
+  margin-top: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+.md-sidebar--primary .md-nav__item--section > .md-nav__container > a.md-nav__link--active,
+.md-sidebar--primary .md-nav__item--section > .md-nav__container > a.md-nav__link:is(:focus, :hover) {
+  color: var(--kj-brand);
+}
+/* A tool's own groups (Get started, Commands) stand out from the pages under them. */
+.md-sidebar--primary .md-nav__item--nested:not(.md-nav__item--section) > .md-nav__link {
+  color: var(--kj-text);
+  font-weight: 600;
+}

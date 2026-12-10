@@ -1,197 +1,275 @@
-/* Palette for the documentation site.
+/* The look of the site: MkDocs Material dressed as close to the default VitePress theme as it
+ * allows. nav.css styles the sidebar and the table of contents, typeset.css the text of a page,
+ * home.css the home page (overrides/home.html).
  *
- * These are VitePress's own default values, read off the stylesheet of a site
- * built with it rather than eyeballed: `#3451b2` indigo on pure white, text at
- * `#3c3c43` rather than black, and the dark side at `#1b1b1f`. Material ships
- * a fixed set of named primaries, so `primary: custom` in mkdocs.yml hands the
- * choice here.
+ * The palette is VitePress's own default, read off the stylesheet of a site built with it
+ * rather than eyeballed: `#3451b2` indigo on pure white, text at `#3c3c43` rather than black,
+ * and the dark side at `#1b1b1f`. Material ships a fixed set of named primaries, so
+ * `primary: custom` in mkdocs.yml hands the choice here.
  *
- * Every pair is measured, not assumed. On white: text 10.94:1, secondary text
- * 5.62:1, the indigo 7.08:1, and 6.56:1 where it sits on the code background,
- * which is the pair a palette usually misses. On `#1b1b1f`: 12.81, 5.99, 8.50
- * and 7.95. All above the 4.5:1 that WCAG AA asks for.
+ * Every pair is measured, not assumed (WCAG AA asks 4.5:1 for text). Light, on white: text
+ * 10.94, secondary text 5.62 (5.21 on the #f6f6f7 of the sidebar and cards), the indigo 7.08
+ * (6.56 on the code background, the pair a palette usually misses), white on the primary
+ * button 7.08 (8.88 hovered); in code on #f6f6f7 the lowest are keywords #cf222e 4.96 and
+ * comments #636c76 4.94 (github-light's own #d73a49 and #6a737d fall under 4.5 there, hence
+ * the darker two). Dark, on #1b1b1f: text 12.81, secondary 5.99 (5.60 on #202127), the indigo
+ * #a8b1ff 8.50 (7.95 on the code background), #1b1b1f on the primary button 8.50 (10.73
+ * hovered), code comments #8b949e 5.22 on #202127. Measure again after changing a colour.
  *
- * Two decisions worth stating, because they are the ones somebody would
- * otherwise "fix":
+ * Two decisions worth stating, because they are the ones somebody would otherwise "fix":
  *
- * 1. The header is not painted with the brand. Material's default is a solid
- *    bar of the primary colour; VitePress leaves it the page colour and spends
- *    the brand on links and the active entry. That is most of why one reads as
- *    a document and the other as an application chrome.
- * 2. Inline code keeps the brand colour rather than the body colour, which is
- *    also what VitePress does, so `--place-id` and a link are told apart
- *    without clicking. On pages where the two sit in the same sentence
- *    constantly, that is the difference worth paying for.
+ * 1. The header is not painted with the brand. Material's default is a solid bar of the
+ *    primary colour; VitePress leaves it the page colour and spends the brand on links, the
+ *    active entry and buttons. That is most of why one reads as a document and the other as
+ *    an application chrome.
+ * 2. Inline code keeps the brand colour rather than the body colour, which is also what
+ *    VitePress does, so `--place-id` and a link are told apart without clicking. On pages
+ *    where the two sit in the same sentence constantly, that is the difference worth paying
+ *    for.
  */
 
-/* ── Light ─────────────────────────────────────────────────────────────── */
+/* ── Colours ───────────────────────────────────────────────────────────── */
+:root,
 [data-md-color-scheme="default"] {
-  --brand: #3451b2;
-  --brand-strong: #3a5ccc;
-  --brand-soft: rgb(100 108 255 / 14%);
-
-  --md-primary-fg-color: #ffffff;
-  --md-primary-fg-color--light: #ffffff;
-  --md-primary-fg-color--dark: #f6f6f7;
-  /* What sits *on* the header. Neutral, because the header is not painted. */
-  --md-primary-bg-color: #3c3c43;
-  --md-primary-bg-color--light: #67676c;
-
-  --md-accent-fg-color: var(--brand-strong);
-
-  --md-default-bg-color: #ffffff;
-  --md-default-fg-color: #3c3c43;
-  --md-default-fg-color--light: #67676c;
-  --md-default-fg-color--lighter: #8e8e95;
-  --md-default-fg-color--lightest: #e2e2e3;
-
-  --md-typeset-a-color: var(--brand);
-  --md-code-fg-color: var(--brand);
-  --md-code-bg-color: #f6f6f7;
-
-  --md-typeset-table-color: #e2e2e3;
-  --md-footer-bg-color: #1b1b1f;
-  --md-footer-bg-color--dark: #161618;
+  --kj-brand: #3451b2;
+  --kj-brand-hover: #3a5ccc;
+  --kj-brand-soft: rgb(100 108 255 / 14%);
+  --kj-on-brand: #ffffff;
+  --kj-text: #3c3c43;
+  --kj-text-2: #67676c;
+  --kj-divider: #e2e2e3;
+  --kj-bg: #ffffff;
+  --kj-bg-soft: #f6f6f7;
+  --kj-bg-mute: #ebebef;
+  --kj-inline-code-bg: rgb(142 150 170 / 14%);
+  --kj-hero-gradient: linear-gradient(120deg, #3451b2 30%, #7c6cf0);
+  --kj-glow: linear-gradient(-45deg, #5c73e7 50%, #a8b1ff 50%);
+  --kj-code-bg: #f6f6f7;
+  --kj-code-fg: #24292e;
+  --kj-code-comment: #636c76;
+  --kj-sidebar-bg: #f6f6f7;
+  --kj-button-bg: #3451b2;
+  --kj-button-hover: #2b4399;
+  /* github-light, the highlighting of VitePress. */
+  --md-code-hl-keyword-color: #cf222e;
+  --md-code-hl-string-color: #032f62;
+  --md-code-hl-function-color: #6f42c1;
+  --md-code-hl-number-color: #005cc5;
+  --md-code-hl-constant-color: #005cc5;
+  --md-code-hl-special-color: #005cc5;
+  --md-code-hl-operator-color: #cf222e;
 }
 
-/* ── Dark ──────────────────────────────────────────────────────────────── */
 [data-md-color-scheme="slate"] {
-  --brand: #a8b1ff;
-  --brand-strong: #5c73e7;
-  --brand-soft: rgb(100 108 255 / 16%);
-
-  --md-primary-fg-color: #1b1b1f;
-  --md-primary-fg-color--light: #202127;
-  --md-primary-fg-color--dark: #161618;
-  --md-primary-bg-color: #dfdfd6;
-  --md-primary-bg-color--light: #98989f;
-
-  --md-accent-fg-color: var(--brand);
-
-  --md-default-bg-color: #1b1b1f;
-  --md-default-fg-color: #dfdfd6;
-  --md-default-fg-color--light: #98989f;
-  --md-default-fg-color--lighter: #6a6a71;
-  --md-default-fg-color--lightest: #2e2e32;
-
-  --md-typeset-a-color: var(--brand);
-  --md-code-fg-color: var(--brand);
-  --md-code-bg-color: #202127;
-
-  --md-typeset-table-color: #2e2e32;
-  --md-footer-bg-color: #161618;
-  --md-footer-bg-color--dark: #131316;
+  --kj-brand: #a8b1ff;
+  --kj-brand-hover: #c3c9ff;
+  --kj-brand-soft: rgb(100 108 255 / 16%);
+  --kj-on-brand: #1b1b1f;
+  --kj-text: #dfdfd6;
+  --kj-text-2: #98989f;
+  --kj-divider: #2e2e32;
+  --kj-bg: #1b1b1f;
+  --kj-bg-soft: #202127;
+  --kj-bg-mute: #2e2e32;
+  --kj-inline-code-bg: rgb(101 117 133 / 16%);
+  --kj-hero-gradient: linear-gradient(120deg, #a8b1ff 30%, #c4a8ff);
+  --kj-code-bg: #202127;
+  --kj-code-fg: #e1e4e8;
+  --kj-code-comment: #8b949e;
+  --kj-sidebar-bg: #161618;
+  --kj-button-bg: #a8b1ff;
+  --kj-button-hover: #c3c9ff;
+  /* github-dark. */
+  --md-code-hl-keyword-color: #f97583;
+  --md-code-hl-string-color: #9ecbff;
+  --md-code-hl-function-color: #b392f0;
+  --md-code-hl-number-color: #79b8ff;
+  --md-code-hl-constant-color: #79b8ff;
+  --md-code-hl-special-color: #79b8ff;
+  --md-code-hl-operator-color: #f97583;
 }
 
-/* ── Header and tabs ───────────────────────────────────────────────────── */
+/* Material's variables, from the ones above, for both schemes: a rule of its own because the
+ * slate scheme of Material sets them again on the same element. */
+[data-md-color-scheme] {
+  --md-primary-fg-color: var(--kj-brand);
+  --md-primary-fg-color--light: var(--kj-brand-hover);
+  --md-primary-fg-color--dark: var(--kj-brand);
+  --md-primary-bg-color: var(--kj-on-brand);
+  --md-accent-fg-color: var(--kj-brand-hover);
+  --md-accent-fg-color--transparent: var(--kj-brand-soft);
+  --md-default-bg-color: var(--kj-bg);
+  --md-default-fg-color: var(--kj-text);
+  --md-default-fg-color--light: var(--kj-text-2);
+  --md-default-fg-color--lighter: var(--kj-text-2);
+  --md-default-fg-color--lightest: var(--kj-divider);
+  --md-typeset-color: var(--kj-text);
+  --md-typeset-a-color: var(--kj-brand);
+  --md-typeset-table-color: var(--kj-divider);
+  --md-code-bg-color: var(--kj-code-bg);
+  --md-code-fg-color: var(--kj-code-fg);
+  --md-code-hl-name-color: var(--kj-code-fg);
+  --md-code-hl-variable-color: var(--kj-code-fg);
+  --md-code-hl-punctuation-color: var(--kj-code-fg);
+  --md-code-hl-comment-color: var(--kj-code-comment);
+  --md-code-hl-generic-color: var(--kj-code-comment);
+  --md-footer-bg-color: var(--kj-bg);
+  --md-footer-bg-color--dark: var(--kj-bg);
+  --md-footer-fg-color: var(--kj-text);
+  --md-footer-fg-color--light: var(--kj-text-2);
+  --md-footer-fg-color--lighter: var(--kj-text-2);
+}
 
-/* A hairline instead of a coloured slab. Without it the header and the page
- * are the same colour with nothing between them. */
+/* ── Header: page colour, one row, the group tabs on the right ─────────── */
+
+/* Material renders the tabs inside the header, as a second row (`navigation.tabs.sticky`).
+ * Both are laid in the same grid cell here, so the header is one 3.2rem row with the tabs
+ * over its empty middle. Below 76.25em Material hides the tabs and the drawer takes over. */
 .md-header {
+  display: grid;
+  height: 3.2rem;
+  background-color: var(--kj-bg);
+  color: var(--kj-text);
+  border-bottom: 1px solid var(--kj-divider);
   box-shadow: none;
-  border-bottom: 1px solid var(--md-typeset-table-color);
 }
-
-.md-header--shadow {
-  box-shadow: 0 0 0.2rem rgb(0 0 0 / 6%);
+.md-header > * {
+  grid-area: 1 / 1;
 }
-
-.md-tabs {
-  border-bottom: 1px solid var(--md-typeset-table-color);
+/* A grid item with auto margins shrinks to its content: `md-grid` centres it otherwise. */
+.md-header__inner {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  height: 3.2rem;
+  padding: 0 1.2rem;
 }
-
-.md-tabs__link {
-  opacity: 0.72;
-  font-weight: 500;
+.md-header__button.md-logo {
+  margin: 0;
+  padding: 0.4rem 0.3rem 0.4rem 0;
 }
-
-.md-tabs__link:hover,
-.md-tabs__link--active {
+.md-header__button.md-logo img {
+  height: 1.4rem;
+}
+.md-header__title {
+  flex-grow: 0;
+  margin: 0 1.4rem 0 0 !important;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+/* The site name stays; Material would swap it for the page title on scroll. */
+.md-header__title--active .md-header__topic:first-child {
   opacity: 1;
-  color: var(--brand);
+  transform: none;
+  pointer-events: auto;
+  z-index: 0;
 }
-
-.md-search__form {
-  background: var(--md-code-bg-color);
-  border: 1px solid var(--md-typeset-table-color);
-  border-radius: 8px;
+.md-header__topic:first-child {
+  position: relative;
 }
-
-.md-search__form:hover {
-  background: var(--md-code-bg-color);
-  border-color: var(--brand);
+.md-header__topic + .md-header__topic {
+  display: none;
 }
-
-/* ── Navigation ────────────────────────────────────────────────────────── */
-
-.md-nav__link--active,
-.md-nav__link--active code {
-  color: var(--brand);
-  font-weight: 600;
+.md-search {
+  order: 1;
+  margin-right: auto;
 }
-
-.md-nav__item .md-nav__link:hover {
-  color: var(--brand);
+.md-header__option {
+  order: 2;
 }
-
-/* ── Layout ────────────────────────────────────────────────────────────── */
-
-/* Material's default content column is sized for prose, and nearly every page
- * here carries a table of fields, flags or scopes. At the default width a
- * four-column table wraps its cells and stops reading as a grid, which is the
- * whole reason it is a table. */
-.md-grid {
-  max-width: 68rem;
+.md-header__source {
+  order: 3;
+  width: auto;
+  margin-left: 0.2rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--kj-divider);
 }
-
-/* ── Tables ────────────────────────────────────────────────────────────── */
-
-.md-typeset table:not([class]) {
-  border: 1px solid var(--md-typeset-table-color);
-  border-radius: 8px;
-  overflow: hidden;
-  font-size: 0.72rem;
+.md-source__repository {
+  display: none;
 }
-
-.md-typeset table:not([class]) th {
-  background: var(--md-code-bg-color);
-  font-weight: 600;
+.md-source__icon svg {
+  margin-left: 0.4rem;
 }
-
-.md-typeset table:not([class]) td {
-  vertical-align: top;
+@media screen and (min-width: 60em) {
+  .md-search__inner {
+    width: 8rem;
+  }
+  .md-search__form {
+    height: 2rem;
+    border-radius: 0.4rem;
+    background-color: var(--kj-bg-soft);
+  }
+  .md-search__form:hover {
+    background-color: var(--kj-bg-mute);
+  }
+  .md-search__input {
+    font-size: 0.7rem;
+  }
+  .md-search__icon[for="__search"] svg {
+    width: 0.8rem;
+  }
+  .md-search__input,
+  .md-search__input::placeholder,
+  .md-search__input ~ .md-search__icon {
+    color: var(--kj-text-2);
+  }
 }
-
-/* ── Code ──────────────────────────────────────────────────────────────── */
-
-.md-typeset code {
-  border-radius: 4px;
+/* The search, opened, spreads over the header: the tabs step aside. */
+[data-md-toggle="search"]:checked ~ .md-header .md-tabs {
+  visibility: hidden;
 }
-
-.md-typeset pre > code {
-  border-radius: 8px;
+.md-tabs {
+  z-index: 5;
+  align-self: center;
+  overflow: visible;
+  background: none;
+  color: var(--kj-text);
+  pointer-events: none;
 }
-
-/* ── Details, of which these pages have sixty-five ─────────────────────── */
-
-.md-typeset details {
-  border-radius: 8px;
-  border-color: var(--md-typeset-table-color);
-  box-shadow: none;
+.md-tabs .md-grid {
+  max-width: none;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 7.8rem;
 }
-
-.md-typeset details > summary {
-  background: var(--md-code-bg-color);
+.md-tabs__list {
+  margin: 0;
+  padding-right: 0.6rem;
+  border-right: 1px solid var(--kj-divider);
+  pointer-events: auto;
 }
-
-.md-typeset details > summary::before {
-  background-color: var(--brand);
+.md-tabs__item {
+  height: 2rem;
+  padding: 0 0.6rem;
+}
+/* The home page has an entry of its own in the header, the logo. */
+.md-tabs__item:first-child {
+  display: none;
+}
+.md-tabs__link {
+  margin-top: 0;
+  line-height: 2rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  opacity: 1;
+}
+.md-tabs__item--active .md-tabs__link,
+.md-tabs__link:hover {
+  color: var(--kj-brand);
+}
+/* The tabs are part of the header now: no second row to make room for. */
+.md-header--lifted ~ .md-container .md-sidebar {
+  top: 3.2rem;
+}
+@media screen and (min-width: 76.25em) {
+  .md-header--lifted ~ .md-container .md-typeset :target {
+    --md-scroll-margin: 4rem;
+  }
 }
 
 /* ── Search mark ───────────────────────────────────────────────────────── */
-
 .md-search-result__teaser mark,
 .md-typeset mark {
-  background: var(--brand-soft);
+  background: var(--kj-brand-soft);
   color: inherit;
 }

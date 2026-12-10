@@ -1,0 +1,9 @@
+{#- The home page (docs/index.md, `template: home.html`): its markdown only, full width, with
+    no edit button and no title added above the hero. home.css lays it out. -#}
+{% extends "main.html" %}
+
+{% block content %}
+  <div class="kj-home">
+    {{ page.content }}
+  </div>
+{% endblock %}

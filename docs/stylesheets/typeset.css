@@ -1,0 +1,328 @@
+/* The text of a page, as VitePress sets it: 16px on a 28px line, solid headings, soft code
+ * blocks with rounded corners, callouts with no border. Colours are the variables of extra.css.
+ *
+ * The column is wider than VitePress's 690px. Nearly every page here carries a table of
+ * fields, flags or scopes, and at prose width a four-column table wraps its cells and stops
+ * reading as a grid, which is the whole reason it is a table. */
+
+.md-content__inner {
+  max-width: 48rem;
+  margin: 0 auto 2.4rem;
+  padding: 1.6rem 1.6rem 0;
+}
+.md-typeset {
+  font-size: 0.8rem;
+  line-height: 1.75;
+  font-feature-settings: "kern", "liga", "calt";
+}
+.md-typeset p,
+.md-typeset ul,
+.md-typeset ol {
+  margin: 0.8em 0;
+}
+.md-typeset h1 {
+  margin: 0 0 0.8rem;
+  color: var(--kj-text);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.md-typeset h2 {
+  margin: 2.4rem 0 0.8rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--kj-divider);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1.33;
+  letter-spacing: -0.02em;
+}
+.md-typeset h3 {
+  margin: 1.6rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+}
+.md-typeset h4 {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.md-typeset .headerlink {
+  color: var(--kj-text-2);
+}
+.md-typeset a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.25s;
+}
+.md-typeset a:hover {
+  color: var(--kj-brand-hover);
+}
+.md-typeset :is(h1, h2, h3, h4) a.headerlink {
+  text-decoration: none;
+}
+.md-content__button {
+  color: var(--kj-text-2);
+}
+
+/* The version of a tool, under the title of its home page (docs-hooks/version.py). */
+.md-typeset .kj-version {
+  display: inline-block;
+  margin: -0.2rem 0 0.4rem;
+  padding: 0 0.6rem;
+  border-radius: 0.6rem;
+  background-color: var(--kj-brand-soft);
+  color: var(--kj-brand);
+  font-family: var(--md-code-font-family);
+  font-size: 0.65rem;
+  font-weight: 500;
+  line-height: 1.6rem;
+}
+.md-typeset .kj-version span {
+  font-family: var(--md-text-font-family);
+  color: var(--kj-text-2);
+}
+
+/* Buttons, as VitePress draws them: a pill, no underline. The primary one is the brand. */
+.md-typeset .md-button {
+  margin: 0.4rem 0.4rem 0.4rem 0;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 1.2rem;
+  background-color: var(--kj-bg-mute);
+  color: var(--kj-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 2rem;
+  text-decoration: none;
+}
+.md-typeset .md-button:is(:focus, :hover) {
+  background-color: var(--kj-divider);
+  color: var(--kj-text);
+}
+.md-typeset .md-button--primary {
+  background-color: var(--kj-button-bg);
+  color: var(--kj-on-brand);
+}
+.md-typeset .md-button--primary:is(:focus, :hover) {
+  background-color: var(--kj-button-hover);
+  color: var(--kj-on-brand);
+}
+
+/* ── Code ──────────────────────────────────────────────────────────────── */
+.md-typeset code,
+.md-typeset kbd,
+.md-typeset pre {
+  font-feature-settings: "calt" 0;
+}
+.md-typeset :not(pre) > code {
+  padding: 0.15rem 0.3rem;
+  border-radius: 0.2rem;
+  background-color: var(--kj-inline-code-bg);
+  color: var(--kj-brand);
+  font-size: 0.875em;
+}
+.md-typeset a > code {
+  color: inherit;
+}
+.md-typeset pre {
+  font-size: 1em;
+  line-height: 1.7;
+}
+.md-typeset pre > code {
+  padding: 1rem 1.2rem;
+  border-radius: 0.4rem;
+  font-size: 0.875em;
+}
+.md-typeset .highlight,
+.md-typeset .highlighttable {
+  margin: 0.8rem 0;
+}
+.md-typeset .md-code__content {
+  border-radius: 0.4rem;
+}
+.md-typeset .md-code__nav {
+  background: none;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.md-typeset :hover > .md-code__nav {
+  background: none;
+  opacity: 1;
+}
+.md-typeset .md-code__button {
+  color: var(--kj-text-2);
+}
+/* The language in the corner of a block, as VitePress shows it; the copy button replaces it on
+   hover. The class is `pygments_lang_class` in mkdocs.yml. One rule per language the pages
+   use; a `text` block (program output) has no label. */
+.md-typeset .highlight > pre::after {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.6rem;
+  color: var(--kj-text-2);
+  font-size: 0.6rem;
+  font-family: var(--md-text-font-family);
+  font-weight: 500;
+  transition: opacity 0.25s;
+}
+.md-typeset .highlight:hover > pre::after {
+  opacity: 0;
+}
+.md-typeset .language-sh.highlight > pre::after {
+  content: "sh";
+}
+.md-typeset .language-bash.highlight > pre::after {
+  content: "bash";
+}
+.md-typeset .language-powershell.highlight > pre::after {
+  content: "powershell";
+}
+.md-typeset .language-toml.highlight > pre::after {
+  content: "toml";
+}
+.md-typeset .language-json.highlight > pre::after {
+  content: "json";
+}
+.md-typeset .language-yaml.highlight > pre::after {
+  content: "yaml";
+}
+.md-typeset .language-http.highlight > pre::after {
+  content: "http";
+}
+.md-typeset .language-lua.highlight > pre::after {
+  content: "lua";
+}
+.md-typeset .language-luau.highlight > pre::after {
+  content: "luau";
+}
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
+.md-typeset table:not([class]) {
+  border: 1px solid var(--kj-divider);
+  border-radius: 0.4rem;
+  box-shadow: none;
+  font-size: 0.7rem;
+  line-height: 1.6;
+}
+.md-typeset table:not([class]) th {
+  background-color: var(--kj-bg-soft);
+  color: var(--kj-text);
+  font-weight: 600;
+}
+.md-typeset table:not([class]) :is(th, td) {
+  padding: 0.4rem 0.8rem;
+  border-top: 1px solid var(--kj-divider);
+  vertical-align: top;
+}
+.md-typeset table:not([class]) :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--kj-divider);
+}
+.md-typeset table:not([class]) code {
+  word-break: normal;
+}
+/* A flag or a field name in the first column is read whole: `--no-auto-cookie` broken over two
+ * lines reads as two flags. Material scrolls a table too wide for the column. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}
+/* The last column is the description, the one with sentences in it: on a phone it would
+ * otherwise shrink to a word per line while the table scrolls anyway. */
+.md-typeset table:not([class]) td:last-child {
+  min-width: 10rem;
+}
+
+/* ── Callouts: no border, no icon, a soft colour ───────────────────────── */
+.md-typeset :is(.admonition, details) {
+  border: none;
+  border-radius: 0.4rem;
+  box-shadow: none;
+  padding: 0.8rem 0.8rem 0.4rem;
+  background-color: var(--kj-bg-soft);
+  color: var(--kj-text);
+  font-size: 0.7rem;
+  line-height: 1.7;
+}
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary) {
+  margin: 0 0 0.4rem;
+  padding: 0;
+  border: none;
+  background: none !important;
+  color: inherit;
+  font-weight: 600;
+}
+.md-typeset :is(.admonition, details) > :is(.admonition-title, summary)::before {
+  display: none;
+}
+.md-typeset details > summary {
+  padding-right: 1.6rem;
+}
+.md-typeset details:not([open]) {
+  padding-bottom: 0.4rem;
+}
+.md-typeset details:not([open]) > summary {
+  margin-bottom: 0;
+}
+.md-typeset :is(.admonition, details) a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration-color: currentcolor;
+}
+.md-typeset :is(.admonition, details) a:hover {
+  color: var(--kj-brand);
+}
+.md-typeset :is(.admonition, details) > :last-child {
+  margin-bottom: 0.4rem;
+}
+.md-typeset :is(.admonition, details):is(.tip, .hint, .success, .check, .done) {
+  background-color: rgb(16 185 129 / 14%);
+}
+.md-typeset :is(.admonition, details):is(.warning, .caution, .attention) {
+  background-color: rgb(234 179 8 / 14%);
+}
+.md-typeset :is(.admonition, details):is(.danger, .error, .failure, .fail, .missing, .bug) {
+  background-color: rgb(244 63 94 / 14%);
+}
+.md-typeset :is(.admonition, details):is(.note, .info, .todo, .abstract, .summary, .tldr) {
+  background-color: var(--kj-brand-soft);
+}
+
+/* ── Content tabs ──────────────────────────────────────────────────────── */
+.md-typeset .tabbed-labels > label {
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+/* A tab's label is a link to itself: not underlined like a link in the text. */
+.md-typeset .tabbed-labels > label > a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ── Footer ────────────────────────────────────────────────────────────── */
+.md-footer {
+  border-top: 1px solid var(--kj-divider);
+}
+.md-footer__inner {
+  max-width: 50rem;
+}
+.md-footer__link {
+  color: var(--kj-text);
+}
+.md-footer__title {
+  color: var(--kj-brand);
+  font-weight: 500;
+}
+.md-footer-meta {
+  background-color: var(--kj-bg);
+  color: var(--kj-text-2);
+}
+.md-footer-meta__inner {
+  justify-content: center;
+}
+.md-copyright {
+  width: 100%;
+  text-align: center;
+  font-size: 0.7rem;
+}
