@@ -2,17 +2,11 @@
 
 ## 1. Install
 
-=== "mise"
+```sh
+mise use --pin github:rbx-forge/rbx-ops
+```
 
-    ```sh
-    mise use --pin github:rbx-forge/rbx-ops
-    ```
-
-=== "Rokit"
-
-    ```sh
-    rokit add rbx-forge/rbx-ops
-    ```
+New to mise? [Installation](../../../docs/installation.md) starts from nothing.
 
 ## 2. Get a read-only key
 

@@ -18,13 +18,7 @@ With [mise](https://mise.jdx.dev):
 mise use --pin github:rbx-forge/rbx-ops
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
-
-```bash
-rokit add rbx-forge/rbx-ops
-```
-
-Either one pins the latest release in your project's config.
+It pins the latest release in your project's `mise.toml`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
 
 Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 

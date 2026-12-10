@@ -12,13 +12,7 @@ With [mise](https://mise.jdx.dev):
 mise use --pin github:rbx-forge/rbx-deploy
 ```
 
-With [Rokit](https://github.com/rojo-rbx/rokit):
-
-```sh
-rokit add rbx-forge/rbx-deploy --alias rbx
-```
-
-Either one writes the latest release into your project's `mise.toml` or `rokit.toml`, so every machine and CI runner gets the same version. Without `--alias`, Rokit names the command `rbx-deploy`.
+It writes the latest release into your project's `mise.toml`, so every machine and CI runner gets the same version. The command is `rbx`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
 
 Neither? Every release publishes one archive per platform on the [releases page](https://github.com/rbx-forge/kaji/releases). `gh attestation verify <archive> --repo rbx-forge/rbx-deploy` proves an archive was built by this repository's release workflow; the `SHA256SUMS` beside them only catch a corrupt download. On Linux, take `x86_64-unknown-linux-musl` if the gnu build reports a missing `GLIBC_...` version.
 

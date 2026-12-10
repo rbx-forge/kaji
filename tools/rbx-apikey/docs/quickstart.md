@@ -2,17 +2,11 @@
 
 ## 1. Install
 
-=== "mise"
+```sh
+mise use --pin github:rbx-forge/rbx-apikey
+```
 
-    ```sh
-    mise use --pin github:rbx-forge/rbx-apikey
-    ```
-
-=== "Rokit"
-
-    ```sh
-    rokit add rbx-forge/rbx-apikey
-    ```
+New to mise? [Installation](../../../docs/installation.md) starts from nothing.
 
 ## 2. Declare a key
 

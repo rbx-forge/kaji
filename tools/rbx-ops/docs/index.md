@@ -18,19 +18,13 @@ rbx-ops data --datastore PlayerData get Player_156 --env prod
 
 ## Install
 
-=== "mise"
+With [mise](https://mise.jdx.dev):
 
-    ```sh
-    mise use --pin github:rbx-forge/rbx-ops
-    ```
+```sh
+mise use --pin github:rbx-forge/rbx-ops
+```
 
-=== "Rokit"
-
-    ```sh
-    rokit add rbx-forge/rbx-ops
-    ```
-
-Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases).
+Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 
