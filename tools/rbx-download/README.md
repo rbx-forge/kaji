@@ -4,25 +4,25 @@ Download Roblox assets by id from the command line: images, audio, meshes, model
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
 
 ```bash
 mise use --pin github:rbx-forge/rbx-download
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-download/releases), which ships a `SHA256SUMS` alongside the archives, or build from source with Rust 1.88 or newer:
 
 ```bash
-rokit add rbx-forge/rbx-download
+cargo install --git https://github.com/rbx-forge/kaji rbx-download --locked
 ```
 
-Either one pins the latest release in your project's config.
+## Documentation
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
+The full documentation is on the site:
 
-```bash
-cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-download --locked
-```
+- [Quick start](https://rbx-forge.github.io/kaji/rbx-download/quickstart/): a list of assets from a file, end to end.
+- [Command and flags](https://rbx-forge.github.io/kaji/rbx-download/commands/): every flag, the backends, the cookie, the file names, exit codes.
+- [Troubleshooting](https://rbx-forge.github.io/kaji/rbx-download/troubleshooting/): each error message, its cause and its fix.
 
 ## Quick start
 
