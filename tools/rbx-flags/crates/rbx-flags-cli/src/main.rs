@@ -67,7 +67,7 @@ enum Command {
     },
     /// Compare this machine with the project and write nothing.
     ///
-    /// Exit code 0: in step. 2: something differs (`rbx-flags apply` fixes
+    /// Exit code 0: in step. 3: something differs (`rbx-flags apply` fixes
     /// what it can). 1: could not answer.
     Check {
         /// Also fetch the values Roblox serves for Studio's flags, and say
@@ -117,6 +117,12 @@ impl From<RunningArg> for StudioRunning {
 const CLOUD_NOTE: &str = "Studio also keeps a copy of the betas with your account online. \
                           rbx-flags writes the registry only; whether the online copy takes \
                           over at the next start was not measured.";
+
+/// The exit code of a `check` that found drift.
+///
+/// Not 2: clap exits 2 on a command line it cannot parse, and a launcher that
+/// runs `apply` on 2 would then run it after a typo too.
+const DRIFT_EXIT_CODE: u8 = 3;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -421,7 +427,7 @@ fn check(config: &Path, online: bool, format: OutputFormat) -> Result<ExitCode> 
         }
     }
     Ok(if drift {
-        ExitCode::from(2)
+        ExitCode::from(DRIFT_EXIT_CODE)
     } else {
         ExitCode::SUCCESS
     })
@@ -774,6 +780,15 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn drift_has_an_exit_code_of_its_own() {
+        let usage = Cli::try_parse_from(["rbx-flags", "check", "--no-such-flag"]).unwrap_err();
+        assert_eq!(usage.exit_code(), 2);
+        assert_eq!(DRIFT_EXIT_CODE, 3);
+        assert_ne!(i32::from(DRIFT_EXIT_CODE), usage.exit_code());
+        assert_ne!(ExitCode::from(DRIFT_EXIT_CODE), ExitCode::FAILURE);
     }
 
     #[test]

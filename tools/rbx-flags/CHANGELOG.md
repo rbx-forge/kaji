@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **`check` exits 3 on drift**, no longer 2: clap already exits 2 on a command line it cannot parse, so a launcher testing for 2 ran `apply` after a typo too. Exit 0 is still in step, 1 an error, 2 a usage error. Launch scripts that test `$? -eq 2` need `3`.
+
 ## [0.1.0] - 2026-12-09
 
 First release.

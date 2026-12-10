@@ -82,7 +82,7 @@ Flags file: C:\Users\you\AppData\Local\Roblox\ClientSettings\ClientAppSettings.j
 In step with rbxflags.toml.
 ```
 
-Exit 0 means in step, 2 means something differs, 1 means it could not answer.
+Exit 0 means in step, 3 means something differs, 1 means it could not answer.
 
 ## 6. Add a beta feature
 
