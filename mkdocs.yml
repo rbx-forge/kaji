@@ -174,6 +174,11 @@ extra:
 nav:
   - Home: index.md
 
+  # What every tool shares, before picking one.
+  - Get started:
+      - Installation: installation.md
+      - Authentication: authentication.md
+
   - Deploy and configure:
       - rbx-deploy:
           - rbx-deploy/index.md
@@ -211,6 +216,7 @@ nav:
               - Scopes by command: rbx-deploy/reference/scopes.md
               - Stability and support: rbx-deploy/reference/stability.md
               - What rbx does not do: rbx-deploy/reference/non-goals.md
+          - Troubleshooting: rbx-deploy/troubleshooting.md
       - rbx-apikey:
           - rbx-apikey/index.md
           - Quick start: rbx-apikey/quickstart.md
@@ -221,7 +227,13 @@ nav:
               - Authentication: rbx-apikey/reference/authentication.md
               - Secret storage: rbx-apikey/reference/secrets.md
               - JSON output: rbx-apikey/reference/json.md
-      - rbx-questionnaire: rbx-questionnaire/index.md
+          - Troubleshooting: rbx-apikey/troubleshooting.md
+      - rbx-questionnaire:
+          - rbx-questionnaire/index.md
+          - Quick start: rbx-questionnaire/quickstart.md
+          - Commands: rbx-questionnaire/commands.md
+          - Configuration: rbx-questionnaire/configuration.md
+          - Troubleshooting: rbx-questionnaire/troubleshooting.md
 
   - Operate:
       - rbx-ops:
@@ -245,22 +257,50 @@ nav:
               - API keys and scopes: rbx-ops/reference/scopes.md
               - Safety model: rbx-ops/reference/safety.md
               - JSON output: rbx-ops/reference/json.md
-      # The README, then the two pages it sends a reader to.
+          - Troubleshooting: rbx-ops/troubleshooting.md
       - rbx-observe:
           - rbx-observe/index.md
+          - Quick start: rbx-observe/quickstart.md
           - Commands: rbx-observe/commands.md
           - Endpoints: rbx-observe/endpoints.md
+          - Troubleshooting: rbx-observe/troubleshooting.md
 
   - Assets:
       - rbx-assets:
           - rbx-assets/index.md
+          - Quick start: rbx-assets/quickstart.md
           - Configuration: rbx-assets/configuration.md
           - Commands: rbx-assets/commands.md
           - The lock: rbx-assets/lock.md
-      - rbx-download: rbx-download/index.md
-      - rbx-grant: rbx-grant/index.md
+          - Troubleshooting: rbx-assets/troubleshooting.md
+      - rbx-download:
+          - rbx-download/index.md
+          - Quick start: rbx-download/quickstart.md
+          - Commands: rbx-download/commands.md
+          - Troubleshooting: rbx-download/troubleshooting.md
+      - rbx-grant:
+          - rbx-grant/index.md
+          - Quick start: rbx-grant/quickstart.md
+          - Commands: rbx-grant/commands.md
+          - Configuration: rbx-grant/configuration.md
+          - Troubleshooting: rbx-grant/troubleshooting.md
 
   - Studio and accounts:
-      - rbx-open: rbx-open/index.md
-      - rbx-account: rbx-account/index.md
-      - rbx-flags: rbx-flags/index.md
+      - rbx-open:
+          - rbx-open/index.md
+          - Quick start: rbx-open/quickstart.md
+          - Commands: rbx-open/commands.md
+          - rbxplace.toml: rbx-open/configuration.md
+          - Troubleshooting: rbx-open/troubleshooting.md
+      - rbx-account:
+          - rbx-account/index.md
+          - Quick start: rbx-account/quickstart.md
+          - Commands: rbx-account/commands.md
+          - Aliases: rbx-account/configuration.md
+          - Troubleshooting: rbx-account/troubleshooting.md
+      - rbx-flags:
+          - rbx-flags/index.md
+          - Quick start: rbx-flags/quickstart.md
+          - Configuration: rbx-flags/configuration.md
+          - Commands: rbx-flags/commands.md
+          - Troubleshooting: rbx-flags/troubleshooting.md
