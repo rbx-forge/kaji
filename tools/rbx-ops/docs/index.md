@@ -24,7 +24,7 @@ With [mise](https://mise.jdx.dev):
 mise use --pin github:rbx-forge/rbx-ops
 ```
 
-Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
+Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-ops/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 

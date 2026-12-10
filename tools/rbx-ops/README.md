@@ -20,10 +20,10 @@ mise use --pin github:rbx-forge/rbx-ops
 
 It pins the latest release in your project's `mise.toml`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-ops/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 
 ```bash
-cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-ops rbx-ops --locked
+cargo install --git https://github.com/rbx-forge/kaji rbx-ops --locked
 ```
 
 ## Commands

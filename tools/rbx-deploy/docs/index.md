@@ -24,7 +24,7 @@ With [mise](https://mise.jdx.dev):
 mise use --pin github:rbx-forge/rbx-deploy
 ```
 
-It pins the latest release in your project; the command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
+It pins the latest release in your project; the command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-deploy/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 
