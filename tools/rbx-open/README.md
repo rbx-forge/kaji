@@ -2,30 +2,24 @@
 
 Open a Roblox place in Studio, or join it in the client, from the command line: by its name in `rbxplace.toml`, by id, from a file on disk, or as a new place from a template.
 
+Documentation: [quick start](https://rbx-forge.github.io/kaji/rbx-open/quickstart/), [commands](https://rbx-forge.github.io/kaji/rbx-open/commands/), [rbxplace.toml](https://rbx-forge.github.io/kaji/rbx-open/configuration/), [troubleshooting](https://rbx-forge.github.io/kaji/rbx-open/troubleshooting/).
+
 ## Requirements
 
 Roblox Studio installed on the machine (or the Roblox app, for `--play`), on Windows or macOS. On Linux the link goes to `xdg-open`, so it works wherever something has registered the `roblox-studio:` scheme, and under WSL it reaches Studio on the Windows side.
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
 
 ```bash
 mise use --pin github:rbx-forge/rbx-open
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-open/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 
 ```bash
-rokit add rbx-forge/rbx-open
-```
-
-Either one pins the latest release in your project's config.
-
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
-
-```bash
-cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-open --locked
+cargo install --git https://github.com/rbx-forge/kaji rbx-open --locked
 ```
 
 ## Quick start
@@ -67,7 +61,7 @@ places.main = 345678901234567
 - `--new`: a new place from a template; `--baseplate` takes the stock one, `--template <id>` names one
 - `--play`: join the place in the Roblox client instead of opening it in Studio
 
-No option takes a credential: the `--universe-id` listing and the template list answer without one.
+Every flag, with examples and exit codes, is on the [commands page](https://rbx-forge.github.io/kaji/rbx-open/commands/). No option takes a credential: the `--universe-id` listing and the template list answer without one.
 
 ## Playing instead of editing
 
@@ -79,11 +73,11 @@ No option takes a credential: the `--universe-id` listing and the template list 
 
 ## A place that opens empty and unsaved
 
-The signed-in Studio account has no edit rights on that place, and Studio opened a detached copy: saving it would create a new experience. Sign in with an account that can edit it and open it again.
+The signed-in Studio account has no edit rights on that place, and Studio opened a detached copy: saving it would create a new experience. Sign in with an account that can edit it and open it again. Every error message, with its cause and fix, is on the [troubleshooting page](https://rbx-forge.github.io/kaji/rbx-open/troubleshooting/).
 
 ## How it works
 
-The tool hands Studio a `roblox-studio:1+task:EditPlace+placeId:<id>` link: through `explorer.exe` on Windows, `open` on macOS, `xdg-open` on Linux (and the Windows side under WSL). A file on disk is recognised by its extension and passed to the system's opener.
+The tool hands Studio a `roblox-studio:1+task:EditPlace+placeId:<id>+universeId:0` link: through `explorer.exe` on Windows, `open` on macOS, `xdg-open` on Linux (and the Windows side under WSL). A file on disk is recognised by its extension and passed to the system's opener.
 
 A failure it can see is an error with a non-zero exit, and some failures it cannot see:
 
@@ -94,6 +88,7 @@ A failure it can see is an error with a non-zero exit, and some failures it cann
 ## Prior art
 
 [ROpen](https://github.com/Barocena/ROpen) (Luau, MPL-2.0), which this tool comes from, and [rojo-rbx/edit-roblox-place](https://github.com/rojo-rbx/edit-roblox-place) (Rust, MIT), which sent the same link in 2019. What this adds is opening places by name. No code from either is reused.
+
 ## License
 
 [MPL-2.0](LICENSE). A community tool, not affiliated with Roblox Corporation.
