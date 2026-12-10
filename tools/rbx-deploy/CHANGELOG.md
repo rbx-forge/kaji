@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.3] - 2026-12-10
+
 - An empty or blank `RBX_API_KEY` (or `--api-key`) counts as no key, as it already did in the other tools. `RBX_API_KEY=` in a shell profile or a CI file used to be sent as an empty key, and the command failed on a 401 that named no cause instead of saying no key was set.
 - `rbx config sync` prints about a minute of propagation for the `Immediate` strategy instead of five: Roblox says an immediate publish reaches players in 15 seconds to a minute.
 - `rbx meta sync`'s warning on a non-square icon quotes Roblox's icon guide, which says such an icon is rejected, instead of promising that Roblox pads it.
@@ -1768,7 +1770,8 @@ as. The cookie is never written to disk. See `docs/cookie.md`.
 documented field names and a `schema_version`. Ids are strings, prices are
 numbers, and an optional field is absent rather than null.
 
-[Unreleased]: https://github.com/rbx-forge/rbx-deploy/compare/v0.22.2...HEAD
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-v0.22.3...HEAD
+[0.22.3]: https://github.com/rbx-forge/kaji/compare/rbx-v0.22.2...rbx-v0.22.3
 [0.22.2]: https://github.com/rbx-forge/rbx-deploy/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/rbx-forge/rbx-deploy/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/rbx-forge/rbx-deploy/compare/v0.21.1...v0.22.0
