@@ -40,7 +40,7 @@ hide:
 
 -   :material-clipboard-check-outline:{ .kj-tools__icon .kj-tools__icon--indigo }
 
-    __[rbx-questionnaire](../tools/rbx-questionnaire/README.md)__
+    __[rbx-questionnaire](../tools/rbx-questionnaire/docs/index.md)__
 
     Declare, review and submit an experience's content questionnaire, which decides its age rating.
 
@@ -58,7 +58,7 @@ hide:
 
 -   :material-storefront-outline:{ .kj-tools__icon .kj-tools__icon--green }
 
-    __[rbx-observe](../tools/rbx-observe/README.md)__
+    __[rbx-observe](../tools/rbx-observe/docs/index.md)__
 
     Read the public storefront of an experience: passes, products, prices, badges and their asset ids.
 
@@ -76,13 +76,13 @@ hide:
 
 -   :material-download-outline:{ .kj-tools__icon .kj-tools__icon--orange }
 
-    __[rbx-download](../tools/rbx-download/README.md)__
+    __[rbx-download](../tools/rbx-download/docs/index.md)__
 
     Download assets by id: images, audio, meshes, models, animations, places and more.
 
 -   :material-lock-open-variant-outline:{ .kj-tools__icon .kj-tools__icon--orange }
 
-    __[rbx-grant](../tools/rbx-grant/README.md)__
+    __[rbx-grant](../tools/rbx-grant/docs/index.md)__
 
     Grant a universe permission to use assets by id, such as audio uploaded by another account.
 
@@ -94,19 +94,19 @@ hide:
 
 -   :material-open-in-app:{ .kj-tools__icon .kj-tools__icon--teal }
 
-    __[rbx-open](../tools/rbx-open/README.md)__
+    __[rbx-open](../tools/rbx-open/docs/index.md)__
 
     Open a place in Studio, or join it in the client, by name, id, file or template.
 
 -   :material-account-switch-outline:{ .kj-tools__icon .kj-tools__icon--teal }
 
-    __[rbx-account](../tools/rbx-account/README.md)__
+    __[rbx-account](../tools/rbx-account/docs/index.md)__
 
     Switch the account Studio, or the Player, is signed in as, without opening either.
 
 -   :material-flag-outline:{ .kj-tools__icon .kj-tools__icon--teal }
 
-    __[rbx-flags](../tools/rbx-flags/README.md)__
+    __[rbx-flags](../tools/rbx-flags/docs/index.md)__
 
     Set Roblox Studio's local fast flags and beta features from a file the project commits.
 
@@ -151,7 +151,9 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 
 === "rbx-observe"
 
-    Installed with Rokit for now: see [its install section](../tools/rbx-observe/README.md#install).
+    ```sh
+    mise use --pin github:rbx-forge/rbx-observe
+    ```
 
 === "rbx-assets"
 
