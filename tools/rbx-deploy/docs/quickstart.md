@@ -1,21 +1,12 @@
 # Quick start
 
-From nothing to a staging deploy running in CI. You need a Roblox account, and [mise](https://mise.jdx.dev) or [Rokit](https://github.com/rojo-rbx/rokit).
+From nothing to a staging deploy running in CI. You need a Roblox account, and [mise](https://mise.jdx.dev) ([Installation](../../../docs/installation.md) starts from nothing).
 
 ## 1. Pin the tools
 
-=== "mise"
-
-    ```sh
-    mise use --pin github:rbx-forge/rbx-deploy github:rojo-rbx/rojo
-    ```
-
-=== "Rokit"
-
-    ```sh
-    rokit add rbx-forge/rbx-deploy --alias rbx
-    rokit add rojo-rbx/rojo
-    ```
+```sh
+mise use --pin github:rbx-forge/rbx-deploy github:rojo-rbx/rojo
+```
 
 Rojo builds the `.rbxl` from your source; `rbx` ships it and manages everything else about the experience.
 
@@ -75,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5          # or CompeyDev/setup-rokit@v0.2.1
+      - uses: jdx/mise-action@v5
       - run: rojo build --output build.rbxl
       - run: rbx check --env staging --offline
       - run: rbx place upload --env staging --file build.rbxl --yes

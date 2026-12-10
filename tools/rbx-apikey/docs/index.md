@@ -18,19 +18,13 @@ rbx-apikey doctor               # why doesn't this key work?
 
 ## Install
 
-=== "mise"
+With [mise](https://mise.jdx.dev):
 
-    ```sh
-    mise use --pin github:rbx-forge/rbx-apikey
-    ```
+```sh
+mise use --pin github:rbx-forge/rbx-apikey
+```
 
-=== "Rokit"
-
-    ```sh
-    rokit add rbx-forge/rbx-apikey
-    ```
-
-Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases).
+Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ---
 

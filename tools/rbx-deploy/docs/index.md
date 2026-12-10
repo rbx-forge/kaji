@@ -18,21 +18,13 @@ rbx check --env all                                # exit 2 on drift, for CI
 
 ## Install
 
-=== "mise"
+With [mise](https://mise.jdx.dev):
 
-    ```sh
-    mise use --pin github:rbx-forge/rbx-deploy
-    ```
+```sh
+mise use --pin github:rbx-forge/rbx-deploy
+```
 
-=== "Rokit"
-
-    ```sh
-    rokit add rbx-forge/rbx-deploy --alias rbx
-    ```
-
-    Without `--alias`, Rokit names the command `rbx-deploy`.
-
-Either one pins the latest release in your project. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases).
+It pins the latest release in your project; the command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 
