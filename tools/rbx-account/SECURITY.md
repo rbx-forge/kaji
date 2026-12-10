@@ -61,5 +61,7 @@ Each release archive carries a build provenance attestation, a signed
 statement of which workflow run and commit produced it:
 
 ```sh
-gh attestation verify rbx-account-v0.0.0-x86_64-pc-windows-msvc.zip --repo rbx-forge/rbx-account
+gh attestation verify rbx-account-v0.0.0-x86_64-pc-windows-msvc.zip --repo rbx-forge/kaji
 ```
+
+A release up to 0.5.2, published before the tool moved to this repository, verifies with `--repo rbx-forge/rbx-account`.

@@ -2,9 +2,22 @@
 
 ## 1. Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-ops
-```
+=== "mise.toml"
+
+    ```toml
+    [tool_alias]
+    rbx-ops = "github:rbx-forge/kaji"
+
+    [tools]
+    rbx-ops = { version = "latest", version_prefix = "rbx-ops-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx-ops "github:rbx-forge/kaji"
+    mise use --pin "rbx-ops[version_prefix=rbx-ops-v]"
+    ```
 
 New to mise? [Installation](../../../docs/installation.md) starts from nothing.
 

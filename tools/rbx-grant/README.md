@@ -6,13 +6,24 @@ Grant a Roblox universe permission to use assets by id, from the command line: a
 
 ## Install
 
-With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
+With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`, so the alias names the repository and `version_prefix` picks this tool's tags:
 
-```bash
-mise use --pin github:rbx-forge/rbx-grant
+```toml
+[tool_alias]
+rbx-grant = "github:rbx-forge/kaji"
+
+[tools]
+rbx-grant = { version = "latest", version_prefix = "rbx-grant-v" }
 ```
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-grant/releases), which ships a `SHA256SUMS` alongside the archives, or build from source with Rust 1.88 or newer:
+Or from the command line, which writes the same two entries with the version pinned:
+
+```bash
+mise config set tool_alias.rbx-grant "github:rbx-forge/kaji"
+mise use --pin "rbx-grant[version_prefix=rbx-grant-v]"
+```
+
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source with Rust 1.88 or newer:
 
 ```bash
 cargo install --git https://github.com/rbx-forge/kaji rbx-grant --locked

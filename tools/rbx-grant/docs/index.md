@@ -28,13 +28,24 @@ The grant needs a **user's** Open Cloud API key with the `asset-permissions:writ
 
 ## Install
 
-With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
+=== "mise.toml"
 
-```sh
-mise use --pin github:rbx-forge/rbx-grant
-```
+    ```toml
+    [tool_alias]
+    rbx-grant = "github:rbx-forge/kaji"
 
-Archives for Linux x86_64, Windows x86_64 and macOS Apple Silicon, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-grant/releases). To build from source instead, with Rust 1.88 or newer:
+    [tools]
+    rbx-grant = { version = "latest", version_prefix = "rbx-grant-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx-grant "github:rbx-forge/kaji"
+    mise use --pin "rbx-grant[version_prefix=rbx-grant-v]"
+    ```
+
+Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. Archives for Linux x86_64, Windows x86_64 and macOS Apple Silicon, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/kaji/releases). To build from source instead, with Rust 1.88 or newer:
 
 ```sh
 cargo install --git https://github.com/rbx-forge/kaji rbx-grant --locked

@@ -4,9 +4,23 @@ From nothing to a staging deploy running in CI. You need a Roblox account, and [
 
 ## 1. Pin the tools
 
-```sh
-mise use --pin github:rbx-forge/rbx-deploy github:rojo-rbx/rojo
-```
+=== "mise.toml"
+
+    ```toml
+    [tool_alias]
+    rbx = "github:rbx-forge/kaji"
+
+    [tools]
+    rbx = { version = "latest", version_prefix = "rbx-v" }
+    "github:rojo-rbx/rojo" = "latest"
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx "github:rbx-forge/kaji"
+    mise use --pin "rbx[version_prefix=rbx-v]" github:rojo-rbx/rojo
+    ```
 
 Rojo builds the `.rbxl` from your source; `rbx` ships it and manages everything else about the experience.
 

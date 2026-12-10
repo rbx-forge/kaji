@@ -53,5 +53,7 @@ Each release archive carries a build provenance attestation, a signed
 statement of which workflow run and commit produced it:
 
 ```sh
-gh attestation verify rbx-grant-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/rbx-grant
+gh attestation verify rbx-grant-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/kaji
 ```
+
+A release up to 0.1.1, published before the tool moved to this repository, verifies with `--repo rbx-forge/rbx-grant`.
