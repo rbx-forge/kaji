@@ -120,7 +120,8 @@ fn selection(only: &[String], from: &[PathBuf]) -> Result<Vec<String>> {
     // that came out empty was written for.
     if all.is_empty() && !from.is_empty() {
         bail!(
-            "--only-from lists no path (blank lines and `#` comments do not count), and an              empty selection would send every file"
+            "--only-from lists no path (blank lines and `#` comments do not count), and an \
+             empty selection would send every file"
         );
     }
     Ok(all)

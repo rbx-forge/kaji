@@ -216,7 +216,7 @@ description = "Asset"
 
 **Cause:** Roblox refused the upload outright. `<error>` is Roblox's answer: a missing scope, the audio quota, a file Roblox would not take. `Roblox reported the upload as failed: <error>` is the same, reported when the upload's operation finished.
 
-**Fix:** read Roblox's answer. For audio, the plan warns about the quota: 100 uploads a month for an ID-verified account, 10 otherwise.
+**Fix:** read Roblox's answer. For audio, the plan warns about the quota: 2,000 uploads over 30 days for an ID-verified account, 100 otherwise (see [Audio quota](configuration.md#audio-quota)).
 
 ### `<path> changed during the run; nothing more was sent. The ids so far are in the lock`
 
