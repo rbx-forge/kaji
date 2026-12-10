@@ -514,7 +514,7 @@
           ]
         },
         "mesh_and_image_apis_allowed": {
-          "description": "The Creator Hub's \"Allow Mesh / Image APIs\": whether a published experience may use `EditableMesh` and `EditableImage`. Roblox accepts it only from an owner who is 13+ and ID verified. Requires cookie (universe configuration endpoint).",
+          "description": "The Creator Hub's \"Allow Mesh / Image APIs\": whether a published experience may use `EditableMesh` and `EditableImage`. Requires cookie (universe configuration endpoint).",
           "type": [
             "boolean",
             "null"
