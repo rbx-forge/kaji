@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 - **`check` exits 3 on drift**, no longer 2: clap already exits 2 on a command line it cannot parse, so a launcher testing for 2 ran `apply` after a typo too. Exit 0 is still in step, 1 an error, 2 a usage error. Launch scripts that test `$? -eq 2` need `3`.
 
 ## [0.1.0] - 2026-12-09
@@ -19,5 +21,6 @@ First release.
 - `check --online` shows the value Roblox serves for each forced flag, and says when forcing it is redundant.
 - Roblox Studio only, Windows only.
 
-[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-flags-v0.1.0...HEAD
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-flags-v0.2.0...HEAD
+[0.2.0]: https://github.com/rbx-forge/kaji/compare/rbx-flags-v0.1.0...rbx-flags-v0.2.0
 [0.1.0]: https://github.com/rbx-forge/kaji/releases/tag/rbx-flags-v0.1.0
