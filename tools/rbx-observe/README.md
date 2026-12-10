@@ -17,8 +17,8 @@ rbx-observe asset <asset-id> --size 1024x1024
 No API key. No cookie. No account. Everything it reads is what a logged-out
 visitor sees.
 
-> **Status: early (0.3.0).** Nine commands, tested against recorded response
-> shapes. Field names in `--json` can still move before 1.0.
+> **Status: early.** Nine commands, tested against recorded response shapes.
+> Field names in `--json` can still move before 1.0.
 
 ## What it is for
 
@@ -65,34 +65,34 @@ it is declined regardless of how it is framed.
 
 ## Install
 
-With [Rokit](https://github.com/rojo-rbx/rokit), in your project's
-`rokit.toml`:
-
-```toml
-[tools]
-rbx-observe = "rbx-forge/rbx-observe@0.3.0"
-```
-
-then `rokit install`. Or add it to whatever you have open:
+With [mise](https://mise.jdx.dev), which pins the latest release in your
+project's config:
 
 ```sh
-rokit add rbx-forge/rbx-observe            # this project
-rokit add --global rbx-forge/rbx-observe   # everywhere
+mise use --pin github:rbx-forge/rbx-observe
 ```
 
-The command is `rbx-observe`, same as the repository, so no `--alias` is
-needed.
-
-Prebuilt for Linux x86_64, Windows x86_64 and macOS Apple Silicon; each
-release also carries `SHA256SUMS`. From source instead, with Rust 1.88 or
-newer:
+Or take a binary for your platform from the
+[releases page](https://github.com/rbx-forge/rbx-observe/releases): Linux
+x86_64, Windows x86_64 and macOS Apple Silicon, with a `SHA256SUMS` alongside
+the archives. Or build from source, with Rust 1.88 or newer:
 
 ```sh
-git clone https://github.com/rbx-forge/kaji/tree/main/tools/rbx-observe
-cd rbx-observe
-cargo build --release
-./target/release/rbx-observe game <universe-id>
+cargo install --git https://github.com/rbx-forge/kaji rbx-observe --locked
 ```
+
+## Documentation
+
+The full documentation is on the site:
+
+- [Quick start](https://rbx-forge.github.io/kaji/rbx-observe/quickstart/):
+  from a ranking to a snapshot file and its images, end to end.
+- [Commands](https://rbx-forge.github.io/kaji/rbx-observe/commands/): the nine
+  commands, every flag, `--json`, exit codes.
+- [Endpoints](https://rbx-forge.github.io/kaji/rbx-observe/endpoints/): every
+  Roblox endpoint read, its traps, and the rate-limiting model.
+- [Troubleshooting](https://rbx-forge.github.io/kaji/rbx-observe/troubleshooting/):
+  each error message, its cause and its fix.
 
 ## Commands
 
