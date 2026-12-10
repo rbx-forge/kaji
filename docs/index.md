@@ -119,6 +119,8 @@ The library the tools share is [rbx-core](../tools/rbx-core/README.md). Not a to
 
 Each tool installs on its own, with [mise](https://mise.jdx.dev): pick a tool's tab for its command.
 
+New to mise, or setting up a game's CI? See [Installation](installation.md), then [Authentication](authentication.md).
+
 The tools released from this repository, under tags `<tool>-vX.Y.Z`, are installed through an alias that names the repository; `version_prefix` picks the tool's tags. The other tools are still released from their own repositories until their first release from here, so their command names those.
 
 === "rbx-deploy"
