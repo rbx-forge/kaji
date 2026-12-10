@@ -11,6 +11,8 @@ rbx-flags show --betas      # the flags file and every beta, as they are
 rbx-flags reset             # put back everything rbx-flags wrote
 ```
 
+Documentation: [quick start](https://rbx-forge.github.io/kaji/rbx-flags/quickstart/), [configuration](https://rbx-forge.github.io/kaji/rbx-flags/configuration/), [commands](https://rbx-forge.github.io/kaji/rbx-flags/commands/), [troubleshooting](https://rbx-forge.github.io/kaji/rbx-flags/troubleshooting/).
+
 **Roblox Studio only.** The flags file rbx-flags writes was measured with Studio. The Roblox Player was not measured, so rbx-flags makes no claim about it, whatever it reads.
 
 ## Requirements
@@ -87,7 +89,7 @@ A name without one of these prefixes is refused. An `SF` flag gets a warning: it
 
 ## Commands
 
-All take `--config <path>` and `--json`, before or after the command.
+All take `--config <path>` and `--json`, before or after the command. Every flag, exit code and JSON field is on the [commands page](https://rbx-forge.github.io/kaji/rbx-flags/commands/), and every error message, with its cause and fix, on the [troubleshooting page](https://rbx-forge.github.io/kaji/rbx-flags/troubleshooting/).
 
 ### `init`
 
@@ -122,8 +124,7 @@ The flags file as it is: every key, its value, whether rbx-flags wrote it, and w
 
 ### `reset`
 
-Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%
-bx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
+Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%bx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
 
 ## Where the flags go
 
