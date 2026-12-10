@@ -13,6 +13,8 @@ rbx-questionnaire submit --env prod    # shows the resulting age rating, then as
 
 These are the Creator Hub's own endpoints, authenticated with a `.ROBLOSECURITY` cookie. Roblox does not document them, and they can change without notice.
 
+Documentation: [quick start](https://rbx-forge.github.io/kaji/rbx-questionnaire/quickstart/), [commands](https://rbx-forge.github.io/kaji/rbx-questionnaire/commands/), [configuration](https://rbx-forge.github.io/kaji/rbx-questionnaire/configuration/), [troubleshooting](https://rbx-forge.github.io/kaji/rbx-questionnaire/troubleshooting/).
+
 ## Nothing is defaulted
 
 **An unanswered question stops a submission.** It is never filled in for you: "no" to everything is a true answer for many games and a false filing for others.
@@ -52,6 +54,8 @@ The answers land in the file, where a reviewer reads them. Existing answers are 
 
 Roblox keeps the last submission: run `check` in CI, and `submit` when the answers change.
 
+Every flag, the exit codes and the full flow of `submit` are in [Commands](https://rbx-forge.github.io/kaji/rbx-questionnaire/commands/).
+
 ## Follow-up questions
 
 Some options reveal further questions, required like the rest. Answering "no" throughout reveals none, which is why a tool that only says "no" seems to work. Of 26 questions in a real questionnaire, 14 are reachable that way; a `yes` on violence adds two that are not yes/no:
@@ -74,6 +78,8 @@ A new question shows as unanswered and blocks a submission. A removed question i
 
 The cookie comes from `--cookie` or `RBX_COOKIE`, else from a signed-in local Roblox Studio **if you say yes**: asked once on a terminal, refused where nobody can answer. `--auto-cookie` answers yes in advance, `--no-auto-cookie` refuses; in CI, set `RBX_COOKIE`. The account needs edit access to the universe: a `403` is almost always that, or an expired cookie.
 
+What each error means, and what to do about it: [Troubleshooting](https://rbx-forge.github.io/kaji/rbx-questionnaire/troubleshooting/).
+
 ## Install
 
 With [mise](https://mise.jdx.dev):
@@ -82,15 +88,9 @@ With [mise](https://mise.jdx.dev):
 mise use --pin github:rbx-forge/rbx-questionnaire
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
+This pins the latest release in your project's `mise.toml`.
 
-```bash
-rokit add rbx-forge/rbx-questionnaire
-```
-
-Either one pins the latest release in your project's config.
-
-Or take a binary from the [releases page](https://github.com/rbx-forge/kaji/releases), with a `SHA256SUMS` beside them, or build from source with `cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-questionnaire --locked`.
+Or take a binary from the [releases page](https://github.com/rbx-forge/rbx-questionnaire/releases), with a `SHA256SUMS` beside them, or build from source with `cargo install --git https://github.com/rbx-forge/kaji rbx-questionnaire --locked`.
 
 ## License
 

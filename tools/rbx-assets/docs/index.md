@@ -9,7 +9,7 @@ rbx-assets sync                 # ask, upload, wait for moderation, write the id
 rbx-assets check                # offline publish gate for CI: exit 2 if anything is not ready
 ```
 
-[Configuration](configuration.md){ .md-button .md-button--primary } [Commands](commands.md){ .md-button } [The lock](lock.md){ .md-button }
+[Quick start](quickstart.md){ .md-button .md-button--primary } [Configuration](configuration.md){ .md-button } [Commands](commands.md){ .md-button } [The lock](lock.md){ .md-button } [Troubleshooting](troubleshooting.md){ .md-button }
 
 **Once per content.** A file is keyed by the BLAKE3 of its bytes: a renamed file keeps its id, two identical files share one asset.
 
@@ -47,6 +47,8 @@ Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool
 3. Say who uploads: `[owner]` in `rbxplace.toml` (with `--env` for an env's own owner), `[creator]` in `rbxassets.toml`, or `RBX_ASSETS_CREATOR=group:<id>`.
 4. `rbx-assets sync --dry-run`, read the plan, then `rbx-assets sync`.
 5. Commit `rbxassets.lock.toml` and the generated modules. Add `rbx-assets check` to CI.
+
+The [Quick start](quickstart.md) walks through the same steps on a real project, moderation waits included. When a command stops, [Troubleshooting](troubleshooting.md) gives the cause and the fix for each message.
 
 ## Exit codes
 
