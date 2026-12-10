@@ -46,7 +46,6 @@ cargo install --git https://github.com/rbx-forge/kaji rbx-assets-cli --locked
 - **Who is behind an id.** `whois <id>` joins the lock, the declared source and licence of the file, Open Cloud's moderation state and the public thumbnail and details, to answer a moderation or takedown notice.
 - **Models too.** `.rbxm`, `.rbxmx`, `.fbx`, `.gltf` and `.glb` files upload as `Model` assets, once per content like the rest. A file that holds an animation, or a glTF that leans on files beside it, is blocked before anything is sent.
 - **A Studio-only target.** `sync --target local` copies the files into Studio's content folder and writes `rbxasset://` ids, for iterating without uploading; `check` refuses to let them reach a publish. Models keep their cloud id, since Studio loads a model by id only.
-- **Moving from asphalt.** `import asphalt` reads `asphalt.toml` and its lock and records the ids, so nothing is uploaded twice. Its `web` ids become the input's `existing` ids, which feed the module only.
 
 ## The library
 
