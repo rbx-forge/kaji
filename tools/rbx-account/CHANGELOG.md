@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-10
+
 - On a platform other than Windows and macOS, the refusal says Studio runs on those two only, instead of claiming Studio keeps its accounts in the macOS keychain, which this tool does not read.
 
 ## [0.5.2] - 2026-12-07

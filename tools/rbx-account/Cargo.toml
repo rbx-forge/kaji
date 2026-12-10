@@ -1,6 +1,6 @@
 [package]
 name = "rbx-account"
-version = "0.5.2"
+version = "0.5.3"
 edition = "2021"
 # The workspace's MSRV (see the root Cargo.toml). Its own sources need 1.82;
 # its graph alone would need 1.85.
