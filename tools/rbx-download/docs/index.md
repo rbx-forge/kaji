@@ -10,7 +10,7 @@ rbx-download 1234567890 --asset-version 3   # one version, through Open Cloud
 
 [Quick start](quickstart.md){ .md-button .md-button--primary } [Command and flags](commands.md){ .md-button } [Troubleshooting](troubleshooting.md){ .md-button }
 
-**Public first.** With no key, it reads `assetdelivery.roblox.com`, which reaches most public assets without any credential. An API key switches to Open Cloud, the only backend that pins a version.
+**Public first.** With no key, it reads `assetdelivery.roblox.com`, which needs a cookie for most assets, public ones included, since April 2025. An API key switches to Open Cloud, the only backend that pins a version.
 
 **A cookie only when you say so.** A signed-in Studio's session is a full-account credential: it is used only after a yes, and never in a run that cannot ask.
 

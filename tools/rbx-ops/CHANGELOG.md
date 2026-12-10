@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `memorystore set` no longer says an item written without `--ttl` stays until something removes it: Roblox's specification marks the TTL required and caps it at 45 days. The line printed when Roblox reports no expiry says just that.
+- `servers versions` and `servers list` say nothing has run recently enough to be listed, instead of naming a 30-day window Roblox does not document.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

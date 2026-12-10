@@ -11,7 +11,7 @@ rbx-ops data --datastore PlayerData copy Player_156 --from prod --to staging --a
 `--datastore` names the store and `--scope` its scope (default `global`; a wrong scope reads as "not found"). Writes are dry runs without `--apply`, and ask before writing.
 
 !!! warning "An overwrite cannot be undone through the API"
-    After `set` or `reset`, the previous value is gone at once: Roblox keeps no revision of it, unless a [snapshot](#rbx-ops-data-snapshot) was taken before. So every write first saves the current value to `.rbx/backups/<env>/<entry>-<UTC time>.json`. Add `.rbx/` to `.gitignore`: it is player data.
+    After `set` or `reset`, the previous value can be gone at once: Roblox keeps one version per key per UTC hour, the first write's, and drops the later ones of the same hour ([its versioning guide](https://create.roblox.com/docs/cloud-services/data-stores/versioning-listing-and-caching)); four overwrites in a row left only the last (measured on 2026-08-03). A [snapshot](#rbx-ops-data-snapshot) taken before keeps it. So every write first saves the current value to `.rbx/backups/<env>/<entry>-<UTC time>.json`. Add `.rbx/` to `.gitignore`: it is player data.
 
 ## Entries
 
@@ -36,7 +36,7 @@ rbx-ops data --datastore PlayerData set Player_156 --file profile.json --env pro
 | Flag | Meaning |
 | --- | --- |
 | `--value <json>` / `--file <path>` | The new value |
-| `--drop-metadata` | Also drop the entry's `users` and `attributes` (kept by default: `users` is how Roblox answers a player's data request) |
+| `--drop-metadata` | Also drop the entry's `users` and `attributes` (kept by default: `users` ties the entry to the players it concerns) |
 | backup flags | See [Backups](#backups) |
 | `--apply`, `--yes`, `--json` | As above; `--json` needs `--yes` |
 
@@ -82,7 +82,7 @@ Keys of the store.
 
 `rbx-ops data revisions <entry>`
 
-The revisions Roblox kept: after a delete, or after a snapshot. Expect fewer than you wrote. `--revision <id>` prints that revision's value. `--json`.
+The revisions Roblox kept: at most one per key per UTC hour of writes, plus the value before a delete or after a snapshot. Expect fewer than you wrote. `--revision <id>` prints that revision's value. `--json`.
 
 ### rbx-ops data restore-key
 
@@ -127,7 +127,7 @@ Every store of the experience. A store exists from its first write.
 
 `rbx-ops data delete-store <store>`
 
-The store is named positionally; `--datastore` is ignored. With `--apply`, you type the store's name back to confirm (`--yes` skips). Deleted stores are listed by `stores --show-deleted` and come back with `restore-store`; Roblox does not say for how long. `--json` needs `--yes`.
+The store is named positionally; `--datastore` is ignored. With `--apply`, you type the store's name back to confirm (`--yes` skips). Deleted stores are listed by `stores --show-deleted` and come back with `restore-store` for 30 days, after which Roblox deletes them permanently. `--json` needs `--yes`.
 
 ### rbx-ops data restore-store
 
@@ -137,7 +137,7 @@ Undo a `delete-store`. `--apply`, `--json`. Both need `universe-datastores.contr
 
 ### rbx-ops data snapshot
 
-After a snapshot, the next write to **every** key keeps the replaced value as a revision for 30 days. One per experience per UTC day (a second call reports the first). It protects values as they were when taken, so take it right before the risky write. `--apply`. Needs `universe-datastores.control:snapshot`.
+After a snapshot, the next write to **every** key keeps the replaced value as a revision for at least 30 days. One per experience per UTC day (a second call reports the first). It protects values as they were when taken, so take it right before the risky write. `--apply`. Needs `universe-datastores.control:snapshot`.
 
 ## Ordered data stores
 

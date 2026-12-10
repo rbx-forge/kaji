@@ -72,7 +72,7 @@ With several ids, each one is attempted and reported on its own line. One that f
 | `--asset-version <n>` given | Open Cloud (requires an API key) |
 | `--public` given | Public, always |
 
-The public backend fetches most publicly available assets without auth. A cookie extends its reach to assets your account can access. The Open Cloud backend uses your API key's permissions and is the only one supporting `--asset-version`. The key needs the `legacy-asset:manage` scope.
+The public backend needs a cookie for most assets, public ones included: since April 2025 Roblox answers `401` to an anonymous request apart from a few ids it exempted ([announcement](https://devforum.roblox.com/t/creator-action-required-new-asset-delivery-api-endpoints-for-community-tools/3574403)). With a cookie it reaches public assets and the ones your account can access. The Open Cloud backend uses your API key's permissions and is the only one supporting `--asset-version`. The key needs the `legacy-asset:manage` scope.
 
 ## The cookie
 

@@ -39,7 +39,7 @@ rbx place upload --env all --file build.rbxl --yes
 - Envs are written in order (`all` alphabetically, a group as declared). The run stops at the first failure: earlier envs keep their new version, later ones are not touched.
 
 !!! warning "150 MiB at most"
-    A file over 157,286,400 bytes is refused before anything is sent. Roblox would answer `400 Request upload was interrupted before completion`, which reads like a network error, and a retry fails the same way. Measured on 2026-11-09: the spec documents no limit. `promote` applies the same limit to the source version.
+    A file over 157,286,400 bytes is refused before anything is sent. Roblox would answer `400 Request upload was interrupted before completion`, which reads like a network error, and a retry fails the same way. Measured on 2026-11-09: the spec documents no limit. `promote` applies the same limit to the source version. Roblox's [place files page](https://create.roblox.com/docs/projects/place-files) says it supports places up to 100 MB (104,857,600 bytes) and that saving or publishing a larger one from Studio might fail, so a file between the two passes this check without that support.
 
 ### rbx place download
 

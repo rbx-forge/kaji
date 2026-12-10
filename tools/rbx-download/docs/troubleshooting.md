@@ -165,7 +165,7 @@ a Roblox Studio session is signed in on this machine and was not used: sending i
 ```
 
 **Cause:** a Studio is signed in, and the run either could not ask (no terminal) or you answered no. The run goes on without a cookie.
-**Fix:** nothing, for public assets. For private ones, `--auto-cookie` or `RBX_COOKIE`. `--no-auto-cookie` skips the lookup and this line.
+**Fix:** since April 2025 Roblox answers `401` without a cookie for most assets, public ones included, so pass `--auto-cookie` or set `RBX_COOKIE` unless the run succeeded without one. `--no-auto-cookie` skips the lookup and this line.
 
 ### The Studio session was used
 

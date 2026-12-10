@@ -35,8 +35,7 @@ pub struct GetDocument {
     /// The item id, as given.
     pub item: String,
     /// When Roblox will drop the item, computed server-side from the `--ttl`
-    /// of the write that put it there. **Absent** when the item has no TTL, in
-    /// which case it stays until something removes it.
+    /// of the write that put it there. **Absent** when Roblox reports none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expire_time: Option<String>,
     /// The cached value, nested as JSON rather than escaped into a string.
@@ -173,8 +172,8 @@ mod tests {
         }
     }
 
-    /// No TTL is an absent key, not a null one: the item stays until something
-    /// removes it, which is a different fact from "expires at null".
+    /// No reported expiry is an absent key, not a null one, which is a
+    /// different fact from "expires at null".
     #[test]
     fn an_item_with_no_ttl_omits_the_expiry() {
         let doc = parsed(&GetDocument::new(

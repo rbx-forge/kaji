@@ -305,7 +305,7 @@ pub fn template(project: &str) -> String {
 
 # The display name and description of every uploaded asset, per kind. One
 # neutral text for all: a moderation notice cites the asset id, and a file name
-# would say which pack the art came from. Roblox refuses its own brand here.
+# would say which pack the art came from. Keep `roblox` and `rbx` out of both.
 [naming.image]
 display_name = "Asset"
 description = "Asset"

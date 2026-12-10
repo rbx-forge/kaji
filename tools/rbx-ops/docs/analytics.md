@@ -9,7 +9,7 @@ rbx-ops analytics query --metric DailyActiveUsers --days 90 --csv --env prod > d
 
 ## rbx-ops analytics metrics
 
-The metric names confirmed to work. Roblox publishes no list, and `--metric` takes any string.
+The metric names confirmed to work. Roblox lists its own on its [supported metrics page](https://create.roblox.com/docs/cloud/guides/analytics/metrics), and `--metric` takes any string.
 
 ```text
 Visits                       Sessions started

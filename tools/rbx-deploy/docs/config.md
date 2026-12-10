@@ -88,7 +88,7 @@ rbx config sync --env dev --strategy gradual-rollout
 | Flag | Description |
 | --- | --- |
 | `--message` / `--no-message` | Publish message, or none |
-| `--strategy` | `immediate` (default, about 5 minutes to propagate) or `gradual-rollout` (about 15, server by server) |
+| `--strategy` | `immediate` (default: Roblox says 15 seconds to a minute, and some clients a few minutes more) or `gradual-rollout` (over 15 minutes) |
 | `--dry-run` | Show the diff, publish nothing |
 | `--yes` | Skip the confirmation and the message prompt (publishes with no message unless `--message` is given) |
 | `--overwrite-newer` | Publish even though someone published since your last sync or pull |
@@ -187,7 +187,7 @@ Keys are kept verbatim; in game, `ConfigService:GetConfigAsync():GetValue("featu
 
 ## Repositories
 
-The Configs API works the same on eight repositories. `InExperienceConfig` (the default) and `DataStoresConfig` (right-to-be-forgotten templates, see [`rbx rtbf`](rtbf.md)) have documented schemas. `RecommendationServicesConfig`, `ExtendedServicesConfig`, `LeaderboardsConfig`, `ExperienceUserConfig`, `JourneysConfig` and `AntiCheatConfig` are in Roblox's enum and documented nowhere; they work if you know their keys.
+The Configs API works the same on every repository, and `--repository` takes eight. `InExperienceConfig` (the default), `DataStoresConfig` (right-to-be-forgotten templates, see [`rbx rtbf`](rtbf.md)) and `JourneysConfig` ([Roblox's journeys guide](https://create.roblox.com/docs/cloud/guides/journeys)) have documented schemas. `RecommendationServicesConfig`, `ExtendedServicesConfig`, `LeaderboardsConfig`, `ExperienceUserConfig` and `AntiCheatConfig` are in Roblox's enum and documented nowhere; they work if you know their keys. `DataCaptureConfig`, added to Roblox's enum since, is not taken yet.
 
 | `--repository` | `repository` in the file | Used |
 | --- | --- | --- |

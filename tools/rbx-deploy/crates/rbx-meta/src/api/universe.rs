@@ -65,9 +65,9 @@ impl RbxClient {
                          https://create.roblox.com/dashboard/creations/experiences/{}/access\n    \
                          and try the change manually.\n  \
                          Common reasons Roblox refuses this PATCH:\n    \
-                         • 60-day cooldown after the last price change (just wait it out).\n    \
-                         • Experience is PRIVATE (paid private servers need PUBLIC visibility).\n    \
-                         • Creator not eligible (must be ID-verified or have made a real-money purchase since 2025-01-01).",
+                         • A cooldown after the last price change (Roblox documents no length).\n    \
+                         • Experience is PRIVATE (private servers need PUBLIC visibility).\n    \
+                         • Creator not eligible to have a public experience (must be ID-verified or have made a real-money purchase since 2025-01-01).",
                         self.universe_id
                     );
             }

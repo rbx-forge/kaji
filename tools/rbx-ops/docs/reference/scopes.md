@@ -3,7 +3,7 @@
 Create keys in the [Creator Hub](https://create.roblox.com/dashboard/credentials), bound to the experiences they act on, with only the scopes below.
 
 !!! tip "Keep read and write in separate keys"
-    A key's scopes are fixed when you create it, so a read-only key stays read-only whatever calls it. The read key is the one that ends up in a terminal while debugging; it should be the one that cannot ban anybody.
+    A key's scopes are stored on the key, not chosen by the tool calling it, so a read-only key stays read-only whatever calls it, until someone edits the key. The read key is the one that ends up in a terminal while debugging; it should be the one that cannot ban anybody.
 
 | Command | Scope | |
 | --- | --- | --- |

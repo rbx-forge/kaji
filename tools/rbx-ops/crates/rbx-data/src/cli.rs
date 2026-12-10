@@ -135,10 +135,11 @@ pub(crate) enum Command {
     /// Force the next write to every key to keep a backup
     ///
     /// The answer to the warning the rest of this crate carries. Normally an
-    /// overwrite is unrecoverable: Roblox keeps the current revision and drops
-    /// the one it replaced. After a snapshot, the *next* write to every key in
-    /// the experience creates a versioned backup of the previous value first,
-    /// and that backup is guaranteed readable for 30 days. So the state as of
+    /// overwrite within the same UTC hour is unrecoverable: Roblox keeps one
+    /// version per key per UTC hour and drops the later ones. After a
+    /// snapshot, the *next* write to every key in the experience creates a
+    /// versioned backup of the previous value first, and that backup is
+    /// guaranteed readable for at least 30 days. So the state as of
     /// the snapshot survives one overwrite per key.
     ///
     /// Run it before a migration or a bulk edit, not on a schedule: Roblox
@@ -169,7 +170,7 @@ pub(crate) enum Command {
     ///
     /// And the value survives: Roblox soft-deletes, so the entry stays in a
     /// listing with `--show-deleted` and its last value stays readable through
-    /// `data revisions` for thirty days. `set` and `reset` destroy it at once.
+    /// `data revisions` for thirty days. `set` and `reset` can destroy it at once.
     ///
     /// The local copy is still written first, because thirty days is a window
     /// and a file is not.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `rbx config sync` prints about a minute of propagation for the `Immediate` strategy instead of five: Roblox says an immediate publish reaches players in 15 seconds to a minute.
+- `rbx meta sync`'s warning on a non-square icon quotes Roblox's icon guide, which says such an icon is rejected, instead of promising that Roblox pads it.
+- The hints on a refused Beta mode or private server change no longer state figures Roblox does not document (a 10-minute or 60-day cooldown), and say that the ID verification or purchase rule is Roblox's condition for a public experience.
+
 ## [0.22.2] - 2026-12-09
 
 ### Fixed

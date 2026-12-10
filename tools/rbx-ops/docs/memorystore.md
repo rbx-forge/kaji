@@ -18,7 +18,7 @@ Create or update an item (one request either way). Without `--apply`, describes 
 | Flag | Meaning |
 | --- | --- |
 | `--value <json>` / `--file <path>` | The value |
-| `--ttl <d>` | `300s`, `10m`, `2h`. Without it the item stays until deleted |
+| `--ttl <d>` | `300s`, `10m`, `2h`. Roblox's specification marks it required and caps it at 45 days (`3888000s`) |
 | `--sort-key <n>` / `--string-sort-key <s>` | Ordering for `list` |
 | `--apply` | Write |
 
@@ -34,7 +34,7 @@ The value as JSON on stdout, the expiry on stderr. A missing item is an error. `
 { "schema_version": 1, "map": "Cache", "item": "rotation", "expire_time": "2026-08-15T09:43:49Z", "value": { "map": "desert" } }
 ```
 
-`expire_time` is absent without a TTL.
+`expire_time` is absent when Roblox reports none.
 
 ## rbx-ops memorystore list
 
@@ -52,7 +52,7 @@ An empty map and a map whose items all expired look the same.
 
 ## Telling servers
 
-Servers see a new value when their own code next reads the map. To make them read now, send a [message](message.md) with a reference to the item (messages are capped at 1 KB, items are not):
+Servers see a new value when their own code next reads the map. To make them read now, send a [message](message.md) with a reference to the item (messages are capped at 1 KB, item values at 32 KB):
 
 ```sh
 rbx-ops memorystore --map Cache set rotation --file rotation.json --ttl 1h --apply --env prod

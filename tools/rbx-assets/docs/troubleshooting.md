@@ -64,9 +64,9 @@ description = "Asset"
 
 **Fix:** remove `bleed` from the input.
 
-### `[naming]` caused by `` `<text>` names the platform; Roblox refuses its own brand in asset names, use a neutral word such as `Image` ``
+### `[naming]` caused by `` `<text>` names the platform; Roblox refuses its own brand in API key names, so it is kept out of asset names too: use a neutral word such as `Image` ``
 
-**Cause:** a display name or description contains `roblox` or `rbx`, in any case. Roblox refuses its own brand in these fields. `the display name is empty` and `the description is over 1000 characters` come from the same check.
+**Cause:** a display name or description contains `roblox` or `rbx`, in any case. Roblox refuses its own brand in API key names, so the tool keeps it out of asset names too. `the display name is empty` and `the description is over 1000 characters` come from the same check.
 
 **Fix:** use a neutral word, the same for every asset of the kind.
 

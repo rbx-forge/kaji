@@ -8,8 +8,8 @@ rbx-ops servers list --env prod --status crashed --full
 rbx-ops servers logs aba9aeae-bc55-49c8-bb0e-6363ee6ba820 --version 407 --env prod
 ```
 
-!!! warning "Roblox keeps 30 days"
-    Terminated servers and their logs are discarded after thirty days. Export what you want to keep (`--csv` or `--json`) on a schedule.
+!!! warning "Roblox does not keep them"
+    Terminated servers and their logs drop off Roblox's listing after a while (about thirty days as this tool was written; Roblox documents no figure). Export what you want to keep (`--csv` or `--json`) on a schedule.
 
 ## rbx-ops servers versions
 
@@ -27,7 +27,7 @@ place versions with servers (newest first)
 { "schema_version": 1, "default_place_version": "412", "place_versions": ["412", "407"] }
 ```
 
-`default_place_version` is absent when nothing ran in thirty days.
+`default_place_version` is absent when Roblox lists no server.
 
 ## rbx-ops servers list
 

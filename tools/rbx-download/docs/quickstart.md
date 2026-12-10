@@ -45,7 +45,7 @@ Done: 4 ok, 0 failed
 
 `assets/lobby` is created if it is not there. Each file is named `<id>_<name>.<ext>`: the name comes from Roblox's asset details, stripped of the characters a file name cannot hold, and the extension from the asset's type (see [File names](commands.md#file-names)).
 
-No key was given, so the public backend was used. If a Roblox Studio is signed in on this machine, the run asks first whether it may send that session's cookie, which lets it reach assets your account can see beyond the public ones. Answer `N` for public assets: they need no cookie. See [The cookie](commands.md#the-cookie).
+No key was given, so the public backend was used. If a Roblox Studio is signed in on this machine, the run asks first whether it may send that session's cookie, which lets it reach public assets and the ones your account can see. Without a cookie, Roblox answers `401` for most assets, public ones included, since April 2025. See [The cookie](commands.md#the-cookie).
 
 ## 4. Run it again
 

@@ -171,9 +171,9 @@ enum Command {
         /// is sent as whole seconds (`10m` becomes `600s`), the only form the
         /// API reads.
         ///
-        /// Omit it and the item stays until something removes it. For a cache
-        /// that is rarely what you want: a TTL is what stops a stale value
-        /// outliving whatever was producing it.
+        /// Roblox's specification marks it required and caps it at 45 days
+        /// (`3888000s`). Keep it short for a cache: a TTL is what stops a
+        /// stale value outliving whatever was producing it.
         #[arg(long)]
         ttl: Option<String>,
 
@@ -325,10 +325,7 @@ pub async fn run(cli: MemoryStoreCli, global: &GlobalFlags) -> Result<()> {
             if let Some(expires) = written.expire_time.as_deref() {
                 println!("{}", format!("  expires {expires}").dimmed());
             } else {
-                println!(
-                    "{}",
-                    "  no TTL: it stays until something removes it".dimmed()
-                );
+                println!("{}", "  Roblox reported no expiry".dimmed());
             }
             Ok(())
         }

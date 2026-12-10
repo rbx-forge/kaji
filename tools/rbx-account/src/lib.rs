@@ -175,8 +175,8 @@ fn get_store() -> Result<Box<dyn CredentialStore>> {
     {
         anyhow::bail!(
             "rbx-account is not supported on this platform.\n\
-             Studio stores its signed-in accounts in the Windows registry or the \
-             macOS keychain, and neither exists here."
+             Roblox Studio runs on Windows and macOS only, so there are no \
+             signed-in accounts to read here."
         )
     }
 }

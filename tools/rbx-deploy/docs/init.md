@@ -27,7 +27,7 @@ Create a group. Costs 100 Robux.
 | `--record` | no | Write the group as `[owner]` in `rbxplace.toml`, creating the file if needed |
 | `--yes` / `-y` | no | Skip the confirmation |
 
-`--record` refuses before spending anything if the file already has an `[owner]` or does not parse, so a failed script can be re-run without buying a second group. Roblox only lets eligible accounts create groups (verified email, minimum account age).
+`--record` refuses before spending anything if the file already has an `[owner]` or does not parse, so a failed script can be re-run without buying a second group. Roblox decides which accounts may create a group; its docs do not list the conditions.
 
 ### rbx init create-universe
 

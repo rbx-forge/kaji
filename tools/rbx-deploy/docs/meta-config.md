@@ -58,7 +58,7 @@ visibility = "private"
 | `audience` | string[] | cookie | With `limited` only: `"playtesters"`, `"friends"` (Community Members on a group experience), or both |
 | `allow_copying` | bool | cookie | The "copy this place" button. Not a protection |
 | `studio_access_to_apis_allowed` | bool | cookie | Studio scripts may call data stores and Open Cloud |
-| `mesh_and_image_apis_allowed` | bool | cookie | "Allow Mesh / Image APIs": `EditableMesh` and `EditableImage` work in the published experience. Roblox accepts it only from an owner who is 13+ and ID verified |
+| `mesh_and_image_apis_allowed` | bool | cookie | "Allow Mesh / Image APIs": `EditableMesh` and `EditableImage` work in the published experience |
 | `beta_mode` | bool | cookie | Experience Beta: hidden from Home recommendations |
 | `genre` | string | cookie | Legacy genre: `all`, `tutorial`, `scary`, `town_and_city`, `war`, `funny`, `fantasy`, `adventure`, `sci_fi`, `pirate`, `fps`, `rpg`, `sports`, `ninja`, `wild_west` |
 | `engine_avatar_settings` | path | cookie | A `.toml` or `.json` avatar document. See [below](#gameengine_avatar_settings) |
@@ -67,7 +67,7 @@ visibility = "private"
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `price` | integer | Robux. `0` is free, paid starts at `10`; `1` to `9` is refused. Paid needs `visibility = "public"` |
+| `price` | integer | Robux. `0` is free, paid starts at `10`; `1` to `9` is refused. Roblox's guide requires a public experience before private servers can be enabled; `sync` checks `visibility = "public"` for paid ones |
 
 Omit the table to disable private servers.
 

@@ -12,7 +12,7 @@ description = "Asset"
 
 `init` writes one table for each kind (`image`, `audio`, `model`). A configuration written before a kind existed gets an error naming the table to add when an input of that kind appears.
 
-The display name and description of every asset of that kind. One neutral text for all: a moderation notice cites the asset, and a file name would say which pack the art came from. Roblox refuses its own brand (`roblox`, `rbx`) in these fields, and a description is at most 1000 characters; both are checked before anything is sent. A kind with no table cannot be uploaded.
+The display name and description of every asset of that kind. One neutral text for all: a moderation notice cites the asset, and a file name would say which pack the art came from. `roblox` and `rbx` are refused in these fields, because Roblox refuses its own brand in API key names (measured) and asset names were not tried, and so is a description over 1000 characters, a limit of this tool (Roblox's asset API documents none); both are checked before anything is sent. A kind with no table cannot be uploaded.
 
 ## `[batching]`
 
@@ -112,7 +112,7 @@ One input per folder of files.
 - `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels, and 20 MB to upload, after `bleed` re-encodes it), `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB to upload) or `model` (`.rbxm`, `.rbxmx`, `.fbx`, `.gltf`, `.glb`; at most 20 MB to upload; see [Models](#models)). The size limit is Roblox's, so `--target local` copies larger files.
 - `path`: a glob. `*` stops at `/`, `**` crosses it. A matching file the kind cannot take (another extension, too large) is blocked in the plan, not skipped.
 - `bleed`: images only, and required for them; on an audio or model input it is refused. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
-- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you. Roblox applies it to images only among these kinds: audio and models ignore it.
+- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you. Roblox's Asset Privacy setting covers images, not audio or models, which keep their own defaults; whether `privacy` changes an audio or model upload has not been measured.
 - `source`: the id of a `[sources]` table, required.
 - `batch_size`: replaces `[batching] size` for this input.
 - `codegen`: writes a Luau module of the input's ids. `output` is the module's path; `style` is `nested` (one table per folder) or `flat` (one table, keys are paths); `strip_extensions` drops the extension from keys. Keys are relative to the folder before the first wildcard of `path`.
