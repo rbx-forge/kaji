@@ -17,9 +17,9 @@ The tools are moving into this repository one by one. Until a tool has had its f
 | Released from | Tools | Install form |
 | --- | --- | --- |
 | [rbx-forge/kaji](https://github.com/rbx-forge/kaji/releases), tags `<tool>-vX.Y.Z` | rbx-assets, rbx-flags | an alias plus `version_prefix` |
-| its own repository, `github:rbx-forge/<tool>` | rbx-deploy, rbx-apikey, rbx-ops, rbx-questionnaire, rbx-download, rbx-grant, rbx-open, rbx-account | the repository name |
+| its own repository, `github:rbx-forge/<tool>` | rbx-deploy, rbx-apikey, rbx-ops, rbx-questionnaire, rbx-observe, rbx-download, rbx-grant, rbx-open, rbx-account | the repository name |
 
-A tool's first release from kaji moves it to the alias form, and its page then shows the new lines. rbx-observe documents its own install for now: see [its page](../tools/rbx-observe/README.md#install).
+A tool's first release from kaji moves it to the alias form, and its page then shows the new lines.
 
 ### Tools released from kaji
 
