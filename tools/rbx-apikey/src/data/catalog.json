@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-09",
+  "version": "2026-12-10",
   "source_url": "https://github.com/Roblox/creator-docs/blob/a98a0b134b52249fe64ec156ec6fe849253f5fc7/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
@@ -27,6 +27,12 @@
     "asset-permissions": {
       "operations": [
         "write"
+      ],
+      "target_type": "none"
+    },
+    "asset.audio": {
+      "operations": [
+        "read"
       ],
       "target_type": "none"
     },
@@ -205,6 +211,13 @@
       ],
       "target_type": "none"
     },
+    "marketplace.look": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
     "memory-store": {
       "operations": [
         "flush",
@@ -251,13 +264,13 @@
       "operations": [
         "query"
       ],
-      "target_type": "creator"
+      "target_type": "none"
     },
     "research.role": {
       "operations": [
         "read"
       ],
-      "target_type": "creator"
+      "target_type": "none"
     },
     "scope": {
       "operations": [
