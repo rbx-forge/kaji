@@ -11,31 +11,25 @@ rbx-account                   # pick from a list
 rbx-account <name> --player   # switch the Roblox Player instead
 ```
 
+Documentation: [quick start](https://rbx-forge.github.io/kaji/rbx-account/quickstart/), [commands](https://rbx-forge.github.io/kaji/rbx-account/commands/), [aliases](https://rbx-forge.github.io/kaji/rbx-account/configuration/), [troubleshooting](https://rbx-forge.github.io/kaji/rbx-account/troubleshooting/).
+
 ## Requirements
 
-- **Windows.** macOS is an untested stub, and Studio does not exist on Linux.
+- **Windows.** The macOS version is a stub that stops every command with "macOS support is not yet tested" ([issue #20](https://github.com/rbx-forge/kaji/issues/20)), and no macOS build is released. Studio does not exist on Linux.
 - Every account you want to switch to must have signed in to Studio once. `rbx-account` switches between them; it signs nobody in.
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
 
 ```bash
 mise use --pin github:rbx-forge/rbx-account
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
+Or take the Windows binary from the [releases page](https://github.com/rbx-forge/rbx-account/releases), which ships a zip and a `SHA256SUMS`, or build from source:
 
 ```bash
-rokit add rbx-forge/rbx-account
-```
-
-Either one pins the latest release in your project's config.
-
-Or take the Windows binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a zip and a `SHA256SUMS`, or build from source:
-
-```bash
-cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-account --locked
+cargo install --git https://github.com/rbx-forge/kaji rbx-account --locked
 ```
 
 ## Options
@@ -56,7 +50,7 @@ $ rbx-account current --json
 {"account":{"user_id":"1234567890","username":"MainAccount"}}
 ```
 
-`current` gives `{"account":null}` when Studio has no active account.
+`current` gives `{"account":null}` when Studio has no active account. Every command and flag is on the [commands page](https://rbx-forge.github.io/kaji/rbx-account/commands/).
 
 ## Aliases
 
@@ -102,11 +96,13 @@ Windows only.
 
 ## How it works
 
-On Windows, Studio lists signed-in accounts in the registry (`LoggedInUsersStore`) and keeps the active user id in Credential Manager (`RobloxStudioAuthuserid`). `rbx-account` rewrites the latter. On macOS the locations are known but unverified; contributions from someone with a Mac and Studio are welcome.
+On Windows, Studio lists signed-in accounts in the registry (`LoggedInUsersStore`) and keeps the active user id in Credential Manager (`RobloxStudioAuthuserid`). `rbx-account` rewrites the latter. On macOS the locations are known but unverified, and the tool is a stub ([issue #20](https://github.com/rbx-forge/kaji/issues/20)); contributions from someone with a Mac and Studio are welcome.
 
 For `--player`, it reads the account's Studio session from Credential Manager, then reads and checks the Player's cookie store, so a store it could not write into refuses the switch before anything is sent or closed. It then sends the Studio session to `auth.roblox.com` to get a single-use sign-in ticket, the one the website gets when you press Play. It redeems that ticket for a session of the Player's own, checks with `users.roblox.com` that the session is the account's, and writes it into the Player's cookie store (`%LOCALAPPDATA%\Roblox\LocalStorage\RobloxCookies.dat`, encrypted for your Windows user), changing nothing else in it. Sessions go to Roblox's own hosts over HTTPS, never through a redirect, and are never printed. A request with no answer gives up after 30 seconds. These are the only network calls the tool makes, and only `--player` makes them.
 
 The store is replaced in one step, through a file beside it, and the store as it was before the switch is kept next to it as `RobloxCookies.dat.rbx-account.bak`. That backup is encrypted the same way and holds the Player's previous session, so treat it like the store itself; each switch replaces it. The new backup is prepared before the sign-in ticket is requested or a Player closed, and one that cannot be prepared stops the switch there. It takes the place of the previous backup only when the store is written, so a switch that stops keeps the previous one, and it holds the store exactly as it was replaced, unless the Player left that store torn during the switch: it then holds the last copy the Player could read. With the Player closed, copying it back over `RobloxCookies.dat` undoes the switch.
+
+Every error message, with its cause and fix, is on the [troubleshooting page](https://rbx-forge.github.io/kaji/rbx-account/troubleshooting/).
 
 ## License
 
