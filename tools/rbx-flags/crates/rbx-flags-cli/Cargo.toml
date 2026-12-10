@@ -1,6 +1,6 @@
 [package]
 name = "rbx-flags-cli"
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 # Set by a dependency, not by this crate's own sources: `image`, which arrives
 # through `rbx-core`, declares 1.88.
