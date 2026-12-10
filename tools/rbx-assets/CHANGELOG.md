@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
 - The audio quota warning quotes Roblox's current limit, 2,000 uploads over 30 days for an ID-verified account and 100 otherwise, instead of the older 100 a month and 10.
 - The `--only-from` error for a list with no path no longer prints a run of spaces in the middle of its sentence.
 
@@ -33,6 +35,7 @@ First version.
 - The creator comes from `RBX_ASSETS_CREATOR`, then `rbxplace.toml` (with `--env`), then `[creator]`.
 - `--json` prints one document with `schema_version` on stdout.
 
-[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.2.0...HEAD
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.2.1...HEAD
+[0.2.1]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.2.0...rbx-assets-v0.2.1
 [0.2.0]: https://github.com/rbx-forge/kaji/compare/rbx-assets-v0.1.0...rbx-assets-v0.2.0
 [0.1.0]: https://github.com/rbx-forge/kaji/releases/tag/rbx-assets-v0.1.0
