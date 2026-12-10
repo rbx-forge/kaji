@@ -3,11 +3,11 @@
 //! The unit tests next door prove the money conversion and the idempotency key.
 //! These prove the parts only a request can show: that `launch` sends nothing
 //! without `--apply`, that it sends one campaign per creative with the same
-//! budget in each, and that the required idempotency header is on every create.
+//! budget in each, and that every create carries its idempotency key in the body.
 
 use rbx_ads::{run, AdsCli};
 use rbx_core::GlobalFlags;
-use wiremock::matchers::{body_partial_json, header, header_exists, method, path};
+use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const UNIVERSE: u64 = 5544332211;
@@ -99,7 +99,6 @@ async fn launch_creates_one_campaign_per_creative() {
     Mock::given(method("POST"))
         .and(path("/ads-management/v1/campaigns"))
         .and(header("x-api-key", "test-key"))
-        .and(header_exists("x-idempotency-key"))
         .respond_with(ResponseTemplate::new(200).set_body_json(created("c1")))
         .expect(3)
         .mount(&server)
@@ -163,16 +162,13 @@ async fn launch_creates_one_campaign_per_creative() {
         assert_eq!(body["targetUniverseId"], UNIVERSE.to_string());
     }
 
-    // A distinct key per campaign, or Roblox would fold the three into one.
+    // A distinct key per campaign, in the body where Roblox reads it, or
+    // Roblox would fold the three into one.
     let mut keys: Vec<String> = requests
         .iter()
         .map(|r| {
-            r.headers
-                .get("x-idempotency-key")
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_owned()
+            let body: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+            body["idempotencyKey"].as_str().unwrap().to_owned()
         })
         .collect();
     keys.sort();

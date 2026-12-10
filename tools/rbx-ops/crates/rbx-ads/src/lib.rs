@@ -895,23 +895,44 @@ async fn set_status(
 /// A key derived from the campaign itself, so a retry and a re-run of the same
 /// command both resolve to the campaign that already exists.
 ///
-/// Roblox requires `x-idempotency-key` on create, and `execute_with_retry`
-/// resends on a 429 or a timeout. A random key would make each resend a fresh
-/// campaign with a fresh budget, which is the one mistake here that costs real
-/// money. Deriving it from the request body also means running `launch` twice
-/// by accident is free.
+/// Roblox deduplicates a create on the `idempotencyKey` body field, a UUID it
+/// keeps for 24 hours, and `execute_with_retry` resends on a 429 or a timeout.
+/// A random key would make each resend a fresh campaign with a fresh budget,
+/// which is the one mistake here that costs real money. Deriving it from the
+/// request body also means running `launch` twice by accident within those 24
+/// hours is free.
 ///
-/// FNV-1a rather than a hashing crate: it is eight lines, and its output has to
-/// stay identical across releases for any of the above to hold, which
-/// `DefaultHasher` does not promise.
+/// Two FNV-1a passes rather than a hashing crate: they are a few lines, and
+/// the output has to stay identical across releases for any of the above to
+/// hold, which `DefaultHasher` does not promise. The 128 bits are shaped as a
+/// version 8 UUID (RFC 9562, custom content), since Roblox wants a UUID.
 fn idempotency_key(campaign: &CreateCampaign) -> String {
     let body = serde_json::to_string(campaign).unwrap_or_default();
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in body.as_bytes() {
+    let high = fnv1a(0xcbf2_9ce4_8422_2325, body.as_bytes());
+    let low = fnv1a(high ^ 0x9e37_79b9_7f4a_7c15, body.as_bytes());
+    let mut bytes = [0u8; 16];
+    bytes[..8].copy_from_slice(&high.to_be_bytes());
+    bytes[8..].copy_from_slice(&low.to_be_bytes());
+    bytes[6] = (bytes[6] & 0x0f) | 0x80;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    )
+}
+
+fn fnv1a(seed: u64, data: &[u8]) -> u64 {
+    let mut hash = seed;
+    for byte in data {
         hash ^= u64::from(*byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    format!("rbx-ads-{hash:016x}")
+    hash
 }
 
 #[cfg(test)]
@@ -962,7 +983,23 @@ mod tests {
         // matching the campaign it created before and buys a second one.
         assert_eq!(
             idempotency_key(&campaign("icon test [1]", "1")),
-            "rbx-ads-e6f3ef68085d70f6"
+            "e6f3ef68-085d-80f6-826f-38c8776129d4"
+        );
+    }
+
+    #[test]
+    fn the_key_is_a_uuid() {
+        let key = idempotency_key(&campaign("icon test [1]", "1"));
+        let groups: Vec<usize> = key.split('-').map(str::len).collect();
+        assert_eq!(groups, [8, 4, 4, 4, 12], "{key}");
+        assert!(
+            key.chars().all(|c| c == '-' || c.is_ascii_hexdigit()),
+            "{key}"
+        );
+        assert_eq!(&key[14..15], "8", "version 8: {key}");
+        assert!(
+            matches!(&key[19..20], "8" | "9" | "a" | "b"),
+            "variant: {key}"
         );
     }
 }

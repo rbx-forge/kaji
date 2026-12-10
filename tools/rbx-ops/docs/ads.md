@@ -20,7 +20,7 @@ Ads Manager reports per campaign, so testing three images needs three campaigns:
 
 For **thumbnails**, prefer the free A/B test in the Creator Dashboard. The **icon** has no such test, which is where this helps.
 
-Do not count on a second `launch` finding the first one's campaigns. The tool sends an `x-idempotency-key` header derived from the campaign's definition, and Roblox's current specification no longer documents that header: it deduplicates on an `idempotencyKey` body field, a UUID, for 24 hours, which the tool does not send yet. Change `--name` for a second test.
+Each campaign carries an `idempotencyKey` derived from its definition, which Roblox remembers for 24 hours: a retry, or the same `launch` run again within those 24 hours, returns the campaign already created instead of buying a second one. After 24 hours the same command creates new campaigns. Change `--name` for a second test.
 
 ## rbx-ops ads launch
 

@@ -90,12 +90,14 @@ pub async fn get_campaign(
 
 /// Create one campaign.
 ///
-/// `idempotency_key` is required by Roblox and is the reason a retry cannot
-/// cost money twice: `execute_with_retry` resends this request on a timeout or
-/// a 429, and without a stable key each resend would be a new campaign with a
-/// new budget. The caller derives the key from the campaign's own definition,
-/// so a resend and a re-run of the same command both land on the first
-/// campaign rather than a second.
+/// `idempotency_key` is the reason a retry cannot cost money twice:
+/// `execute_with_retry` resends this request on a timeout or a 429, and
+/// without a stable key each resend would be a new campaign with a new budget.
+/// Roblox reads it from the `idempotencyKey` field of the body, a UUID it
+/// remembers for 24 hours (an `x-idempotency-key` header, which an older
+/// version of the API documented, is ignored). The caller derives the key from
+/// the campaign's own definition, so a resend and a re-run of the same command
+/// within that window both land on the first campaign rather than a second.
 pub async fn create_campaign(
     client: &Client,
     base: &ApiBase,
@@ -104,12 +106,13 @@ pub async fn create_campaign(
     idempotency_key: &str,
 ) -> Result<Campaign> {
     let url = base.join("/ads-management/v1/campaigns");
+    let mut payload = serde_json::to_value(body).context("encoding a campaign")?;
+    payload["idempotencyKey"] = serde_json::Value::String(idempotency_key.to_owned());
     let response = execute_with_retry(|| {
         let request = client
             .post(&url)
             .header("x-api-key", api_key)
-            .header("x-idempotency-key", idempotency_key)
-            .json(body);
+            .json(&payload);
         async move { Ok(request.send().await?) }
     })
     .await?;
