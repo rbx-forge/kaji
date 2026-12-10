@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
 - `ads launch` sends its deduplication key as the `idempotencyKey` body field, a UUID, which is where Roblox reads it. It used to send an `x-idempotency-key` header that Roblox no longer documents, so a retried or repeated `launch` could create and pay for a second campaign. The key is still derived from the campaign, so the same command run again within 24 hours returns the campaigns it already created.
 - `memorystore set` no longer says an item written without `--ttl` stays until something removes it: Roblox's specification marks the TTL required and caps it at 45 days. The line printed when Roblox reports no expiry says just that.
 - `servers versions` and `servers list` say nothing has run recently enough to be listed, instead of naming a 30-day window Roblox does not document.
