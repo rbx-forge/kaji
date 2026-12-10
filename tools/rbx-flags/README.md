@@ -6,7 +6,7 @@ Set Roblox Studio's local fast flags and beta features (File > Beta Features) fr
 rbx-flags init              # write rbxflags.toml, every policy key spelled out
 rbx-flags apply --dry-run   # what apply would write
 rbx-flags apply             # write it
-rbx-flags check             # does this machine match? exit 0 yes, 2 no
+rbx-flags check             # does this machine match? exit 0 yes, 3 no
 rbx-flags show --betas      # the flags file and every beta, as they are
 rbx-flags reset             # put back everything rbx-flags wrote
 ```
@@ -113,7 +113,7 @@ A run that stops part way, for instance on a failed beta write after the flags f
 
 Compares the machine with the project and writes nothing. It never prompts.
 
-- Exit `0`: in step. Exit `2`: something differs (a flag or a beta to set, a key or beta to put back, a change by hand, a beta skipped while Studio runs, a legacy file `legacy = "remove"` would delete). A legacy file under `legacy = "report"` is a warning only. Exit `1`: it could not answer. An error wins over drift. Right after Studio is closed, its process can take a moment to end, so a `check` run at once may still see it running.
+- Exit `0`: in step. Exit `3`: something differs (a flag or a beta to set, a key or beta to put back, a change by hand, a beta skipped while Studio runs, a legacy file `legacy = "remove"` would delete). A legacy file under `legacy = "report"` is a warning only. Exit `1`: it could not answer. An error wins over drift. Right after Studio is closed, its process can take a moment to end, so a `check` run at once may still see it running.
 - `--online` also fetches the values Roblox serves for Studio, from `https://clientsettingscdn.roblox.com/v2/settings/application/PCStudioApp` (public, no credential), and shows each forced flag's served value: **redundant** when Roblox already serves the forced value, **dynamic** for a `DF` flag (Roblox may serve a new value during a session). It does not claim a served value beats a local one. This is the only network call rbx-flags makes.
 
 `apply --dry-run` and `check` show the same rows.
@@ -124,7 +124,7 @@ The flags file as it is: every key, its value, whether rbx-flags wrote it, and w
 
 ### `reset`
 
-Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%bx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
+Puts back every flag and beta rbx-flags wrote, as each was before rbx-flags first wrote it, from the ledger, and empties the ledger. Keys and betas changed by hand since are left as they are (and forgotten) unless `--force`. When rbx-flags created the flags file and nothing is left in it, the file is deleted, so a machine that had none has none again; a file that existed before, or that still holds keys rbx-flags did not write, stays. The state folder `%LOCALAPPDATA%\rbx-flags` stays too, with an empty ledger and the backups: delete it by hand to remove every trace. Needs no project file. `--dry-run` and `--studio-running` work as for `apply`.
 
 ## Where the flags go
 
@@ -229,10 +229,10 @@ rbx-flags is not built into any launcher. A project's launch script composes it:
 
 ```bash
 rbx-flags check
-if [ $? -eq 2 ]; then rbx-flags apply --studio-running skip-betas; fi
+if [ $? -eq 3 ]; then rbx-flags apply --studio-running skip-betas; fi
 ```
 
-`check` exits `2` only on drift, which `apply` can act on; a reported legacy file is not drift. Exit `1` is an error (no project file, an unreadable flags file): `apply` would stop on it too, so the script does not run it.
+`check` exits `3` only on drift, which `apply` can act on; a reported legacy file is not drift. Exit `1` is an error (no project file, an unreadable flags file): `apply` would stop on it too, so the script does not run it. Exit `2` is a command line that cannot be parsed.
 
 Since the flags file survives Studio updates, `apply` only matters when `rbxflags.toml` changes, and betas only while Studio is closed.
 

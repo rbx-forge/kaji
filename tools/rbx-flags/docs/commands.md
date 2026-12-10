@@ -133,16 +133,17 @@ Keys and betas changed by hand since are left as they are, and forgotten, unless
 | --- | --- |
 | 0 | Done, or nothing to write. `check`: in step |
 | 1 | An error, a refusal (Studio running, a change by hand), or a run that stopped part way. `check`: it could not answer. An error wins over drift |
-| 2 | `check`: the machine differs from the project. Also any command line that cannot be parsed (an unknown flag) |
+| 2 | A command line that cannot be parsed (an unknown flag) |
+| 3 | `check`: the machine differs from the project |
 
 A launcher composes the commands:
 
 ```sh
 rbx-flags check
-if [ $? -eq 2 ]; then rbx-flags apply --studio-running skip-betas; fi
+if [ $? -eq 3 ]; then rbx-flags apply --studio-running skip-betas; fi
 ```
 
-`check` exits 2 on drift, which `apply` can act on; a reported legacy file is not drift. Exit 1 is an error (no project file, an unreadable flags file) that `apply` would stop on too. Since the flags file survives Studio updates, `apply` only matters when `rbxflags.toml` changes, and betas only while Studio is closed.
+`check` exits 3 on drift, which `apply` can act on; a reported legacy file is not drift. Exit 1 is an error (no project file, an unreadable flags file) that `apply` would stop on too, and exit 2 a mistyped command line. Since the flags file survives Studio updates, `apply` only matters when `rbxflags.toml` changes, and betas only while Studio is closed.
 
 ## JSON output
 

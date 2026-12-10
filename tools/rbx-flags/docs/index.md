@@ -6,7 +6,7 @@ Set Roblox Studio's local fast flags and beta features (File > Beta Features) fr
 rbx-flags init              # write rbxflags.toml, every policy key spelled out
 rbx-flags apply --dry-run   # what apply would write
 rbx-flags apply             # write it
-rbx-flags check             # does this machine match? exit 0 yes, 2 no
+rbx-flags check             # does this machine match? exit 0 yes, 3 no
 rbx-flags reset             # put back everything rbx-flags wrote
 ```
 
@@ -26,7 +26,7 @@ rbx-flags reset             # put back everything rbx-flags wrote
 ## When to reach for it
 
 - A project depends on a fast flag (say, local `rbxasset://` images on a MaterialVariant) or a beta feature (an API that answers "not available yet" without it), and every machine that opens it in Studio needs the same setting.
-- A launch script that opens Studio wants to know the machine is in step first: `rbx-flags check` exits 2 when it is not.
+- A launch script that opens Studio wants to know the machine is in step first: `rbx-flags check` exits 3 when it is not.
 - Moving between projects with different flags: `apply` in each puts back what the previous one set.
 
 ## Install
