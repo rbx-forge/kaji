@@ -27,11 +27,24 @@ rbx-open prod main --play     # join it in the Roblox client instead
 
 ## Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-open
-```
+=== "mise.toml"
 
-This pins the latest release in the project's mise config. Archives for Windows, macOS (Apple silicon) and Linux, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-open/releases).
+    ```toml
+    [tool_alias]
+    rbx-open = "github:rbx-forge/kaji"
+
+    [tools]
+    rbx-open = { version = "latest", version_prefix = "rbx-open-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx-open "github:rbx-forge/kaji"
+    mise use --pin "rbx-open[version_prefix=rbx-open-v]"
+    ```
+
+Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. Archives for Windows, macOS (Apple silicon) and Linux, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/kaji/releases).
 
 ## Requirements
 

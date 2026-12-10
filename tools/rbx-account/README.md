@@ -20,13 +20,24 @@ Documentation: [quick start](https://rbx-forge.github.io/kaji/rbx-account/quicks
 
 ## Install
 
-With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
+With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`, so the alias names the repository and `version_prefix` picks this tool's tags:
 
-```bash
-mise use --pin github:rbx-forge/rbx-account
+```toml
+[tool_alias]
+rbx-account = "github:rbx-forge/kaji"
+
+[tools]
+rbx-account = { version = "latest", version_prefix = "rbx-account-v" }
 ```
 
-Or take the Windows binary from the [releases page](https://github.com/rbx-forge/rbx-account/releases), which ships a zip and a `SHA256SUMS`, or build from source:
+Or from the command line, which writes the same two entries with the version pinned:
+
+```bash
+mise config set tool_alias.rbx-account "github:rbx-forge/kaji"
+mise use --pin "rbx-account[version_prefix=rbx-account-v]"
+```
+
+Or take the Windows binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a zip and a `SHA256SUMS`, or build from source:
 
 ```bash
 cargo install --git https://github.com/rbx-forge/kaji rbx-account --locked

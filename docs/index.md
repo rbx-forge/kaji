@@ -126,7 +126,8 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 === "rbx-deploy"
 
     ```sh
-    mise use --pin github:rbx-forge/rbx-deploy
+    mise config set tool_alias.rbx "github:rbx-forge/kaji"
+    mise use --pin "rbx[version_prefix=rbx-v]"
     ```
 
     The command is `rbx`.
@@ -146,7 +147,8 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 === "rbx-ops"
 
     ```sh
-    mise use --pin github:rbx-forge/rbx-ops
+    mise config set tool_alias.rbx-ops "github:rbx-forge/kaji"
+    mise use --pin "rbx-ops[version_prefix=rbx-ops-v]"
     ```
 
 === "rbx-observe"
@@ -171,19 +173,22 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 === "rbx-grant"
 
     ```sh
-    mise use --pin github:rbx-forge/rbx-grant
+    mise config set tool_alias.rbx-grant "github:rbx-forge/kaji"
+    mise use --pin "rbx-grant[version_prefix=rbx-grant-v]"
     ```
 
 === "rbx-open"
 
     ```sh
-    mise use --pin github:rbx-forge/rbx-open
+    mise config set tool_alias.rbx-open "github:rbx-forge/kaji"
+    mise use --pin "rbx-open[version_prefix=rbx-open-v]"
     ```
 
 === "rbx-account"
 
     ```sh
-    mise use --pin github:rbx-forge/rbx-account
+    mise config set tool_alias.rbx-account "github:rbx-forge/kaji"
+    mise use --pin "rbx-account[version_prefix=rbx-account-v]"
     ```
 
 === "rbx-flags"

@@ -18,13 +18,24 @@ rbx-ops data --datastore PlayerData get Player_156 --env prod
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+=== "mise.toml"
 
-```sh
-mise use --pin github:rbx-forge/rbx-ops
-```
+    ```toml
+    [tool_alias]
+    rbx-ops = "github:rbx-forge/kaji"
 
-Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-ops/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
+    [tools]
+    rbx-ops = { version = "latest", version_prefix = "rbx-ops-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx-ops "github:rbx-forge/kaji"
+    mise use --pin "rbx-ops[version_prefix=rbx-ops-v]"
+    ```
+
+Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 

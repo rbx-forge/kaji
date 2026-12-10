@@ -29,11 +29,24 @@ rbx-account qa --player       # switch the Roblox Player instead
 
 ## Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-account
-```
+=== "mise.toml"
 
-This pins the latest release in the project's mise config. The Windows zip, with a `SHA256SUMS`, is on the [releases page](https://github.com/rbx-forge/rbx-account/releases).
+    ```toml
+    [tool_alias]
+    rbx-account = "github:rbx-forge/kaji"
+
+    [tools]
+    rbx-account = { version = "latest", version_prefix = "rbx-account-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx-account "github:rbx-forge/kaji"
+    mise use --pin "rbx-account[version_prefix=rbx-account-v]"
+    ```
+
+Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. The Windows zip, with a `SHA256SUMS`, is on the [releases page](https://github.com/rbx-forge/kaji/releases).
 
 ## Requirements
 

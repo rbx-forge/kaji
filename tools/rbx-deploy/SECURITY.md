@@ -63,8 +63,10 @@ Each release archive carries a build provenance attestation, a signed statement
 of which workflow run and commit produced it. Check one before you trust it:
 
 ```sh
-gh attestation verify rbx-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/rbx-deploy
+gh attestation verify rbx-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/kaji
 ```
+
+A release up to 0.22.2, published before the tool moved to this repository, verifies with `--repo rbx-forge/rbx-deploy`.
 
 `SHA256SUMS` is published beside the archives but is not a defence against a
 tampered release: it is replaced together with them. Use it to detect a

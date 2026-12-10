@@ -4,9 +4,22 @@ The first task: open a project's place in Studio by its name, then join it in th
 
 ## 1. Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-open
-```
+=== "mise.toml"
+
+    ```toml
+    [tool_alias]
+    rbx-open = "github:rbx-forge/kaji"
+
+    [tools]
+    rbx-open = { version = "latest", version_prefix = "rbx-open-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx-open "github:rbx-forge/kaji"
+    mise use --pin "rbx-open[version_prefix=rbx-open-v]"
+    ```
 
 ## 2. Name the places
 

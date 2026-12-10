@@ -12,15 +12,26 @@ rbx-ops ban add builderman --reason "exploit" --duration 7d --env prod --apply  
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`, so the alias names the repository and `version_prefix` picks this tool's tags:
 
-```bash
-mise use --pin github:rbx-forge/rbx-ops
+```toml
+[tool_alias]
+rbx-ops = "github:rbx-forge/kaji"
+
+[tools]
+rbx-ops = { version = "latest", version_prefix = "rbx-ops-v" }
 ```
 
-It pins the latest release in your project's `mise.toml`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
+Or from the command line, which writes the same two entries with the version pinned:
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-ops/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
+```bash
+mise config set tool_alias.rbx-ops "github:rbx-forge/kaji"
+mise use --pin "rbx-ops[version_prefix=rbx-ops-v]"
+```
+
+Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
+
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 
 ```bash
 cargo install --git https://github.com/rbx-forge/kaji rbx-ops --locked

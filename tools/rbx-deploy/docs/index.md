@@ -18,13 +18,24 @@ rbx check --env all                                # exit 2 on drift, for CI
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+=== "mise.toml"
 
-```sh
-mise use --pin github:rbx-forge/rbx-deploy
-```
+    ```toml
+    [tool_alias]
+    rbx = "github:rbx-forge/kaji"
 
-It pins the latest release in your project; the command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-deploy/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
+    [tools]
+    rbx = { version = "latest", version_prefix = "rbx-v" }
+    ```
+
+=== "mise commands"
+
+    ```sh
+    mise config set tool_alias.rbx "github:rbx-forge/kaji"
+    mise use --pin "rbx[version_prefix=rbx-v]"
+    ```
+
+Every tool of the repository is released from `rbx-forge/kaji`, rbx-deploy under tags `rbx-vX.Y.Z`, after its command: the alias names the repository and `version_prefix` picks this tool's tags. The command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 
