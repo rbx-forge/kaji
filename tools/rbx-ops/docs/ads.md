@@ -12,7 +12,7 @@ rbx-ops ads pause --name "icon test" --apply
 !!! warning "This spends real money"
     Every write is a dry run without `--apply`, and asks before acting. `--yes` removes that question: together with `--apply` it is an unattended charge. A campaign cannot be refunded.
 
-Roblox ships this API as an experiment, and it has **no reporting**: read impressions, clicks and spend in Ads Manager.
+Roblox ships this API in beta, some endpoints experimental, and it has **no reporting** endpoint: read impressions, clicks and spend in Ads Manager or through the Analytics Query API (`SponsoredAdsClicks`, `SponsoredAdsImpressions`, `SponsoredAdsSpendUsd`, see [Roblox's guide](https://create.roblox.com/docs/cloud/guides/advertising#report-on-performance)).
 
 ## Testing an image
 
@@ -20,7 +20,7 @@ Ads Manager reports per campaign, so testing three images needs three campaigns:
 
 For **thumbnails**, prefer the free A/B test in the Creator Dashboard. The **icon** has no such test, which is where this helps.
 
-Running the same `launch` twice finds the existing campaigns instead of buying more (the idempotency key comes from the campaign's definition). Change `--name` for a second test.
+Do not count on a second `launch` finding the first one's campaigns. The tool sends an `x-idempotency-key` header derived from the campaign's definition, and Roblox's current specification no longer documents that header: it deduplicates on an `idempotencyKey` body field, a UUID, for 24 hours, which the tool does not send yet. Change `--name` for a second test.
 
 ## rbx-ops ads launch
 

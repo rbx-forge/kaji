@@ -8,8 +8,8 @@ rbx-ops sessions query --env dev --since 1h --fps-below 20 --full
 rbx-ops sessions logs 0f6c1a52-7b1e-4c55-9a43-1d2e3f4a5b6c --env dev --severity error
 ```
 
-!!! warning "Roblox keeps 31 days"
-    Sessions and their client logs are discarded after 31 days. `--since` cannot reach further back.
+!!! warning "31 days back at most"
+    Roblox searches sessions that started in the last 31 days only, so `--since` cannot reach further back.
 
 `servers` reads an experience from the server side; this is the client side of the same investigation. A session names the server it ran on, and `sessions logs` ends with the `servers logs` command for it.
 

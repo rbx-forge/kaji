@@ -54,7 +54,7 @@ The ids from the file are added after the ones on the command line. With neither
 
 An empty or blank key (`RBX_API_KEY=`) counts as no key.
 
-The **public** backend fetches most public assets with no credential, and a cookie extends it to the assets your account can see. The **Open Cloud** backend uses the key's permissions: the key needs the `legacy-asset:manage` scope. It is the only one that serves `--asset-version`. The first line of a run names the backend: `Downloading 3 asset(s) via Public...` or `via Cloud...`.
+The **public** backend needs a cookie for most assets, public ones included: since April 2025 Roblox answers `401` to an anonymous request apart from a few ids it exempted ([announcement](https://devforum.roblox.com/t/creator-action-required-new-asset-delivery-api-endpoints-for-community-tools/3574403)). With a cookie it reaches public assets and the ones your account can see. The **Open Cloud** backend uses the key's permissions: the key needs the `legacy-asset:manage` scope. It is the only one that serves `--asset-version`. The first line of a run names the backend: `Downloading 3 asset(s) via Public...` or `via Cloud...`.
 
 Both backends read the asset's name and type from `economy.roblox.com` first, unless `--type` is given.
 

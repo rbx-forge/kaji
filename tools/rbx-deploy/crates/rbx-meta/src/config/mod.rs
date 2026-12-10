@@ -92,9 +92,8 @@ pub struct Game {
     pub studio_access_to_apis_allowed: Option<bool>,
 
     /// The Creator Hub's "Allow Mesh / Image APIs": whether a published
-    /// experience may use `EditableMesh` and `EditableImage`. Roblox accepts it
-    /// only from an owner who is 13+ and ID verified. Requires cookie (universe
-    /// configuration endpoint).
+    /// experience may use `EditableMesh` and `EditableImage`. Requires cookie
+    /// (universe configuration endpoint).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mesh_and_image_apis_allowed: Option<bool>,
 

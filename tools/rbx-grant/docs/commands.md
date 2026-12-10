@@ -60,7 +60,7 @@ Repeated ids are sent once, in the order of their first occurrence, and the firs
 
     The default is no, and a no stops the run with `Aborted.` before anything is sent. `--yes` skips the question. A run that cannot ask (no terminal, or `--json`) refuses without `--yes`.
 
-- **Which assets need a grant.** Any restricted asset does. Audio and video are always restricted. Images, decals and meshes are restricted when their owner has Asset Privacy on, which is the default for accounts and groups created since its full release in 2026 and an opt-in for older ones, and it applies only to assets uploaded after it was turned on. An asset's Permissions page in the Creator Hub shows which it is.
+- **Which assets need a grant.** Any restricted asset does. Imported audio starts out restricted; audio and video keep their own defaults whatever the Asset Privacy setting. Images, decals and meshes are restricted when their owner has Asset Privacy on, which is the default for accounts and groups created since its full release in 2026 and an opt-in for older ones, and it applies only to assets uploaded after it was turned on. An asset's Permissions page in the Creator Hub shows which it is.
 
 - **Dependencies are granted too.** Each asset is sent with `grantToDependencies` on, so an asset that uses others brings them along. `--no-dependencies` turns it off, and the plan line says `without their dependencies`.
 

@@ -168,9 +168,9 @@ pub enum ConfigCommands {
 
 #[derive(Clone, Debug, ValueEnum)]
 pub enum Strategy {
-    /// Propagates in ~5 minutes.
+    /// Reaches players in about a minute (Roblox: 15 seconds to 1 minute).
     Immediate,
-    /// Rolls out gradually over ~15 minutes.
+    /// Rolls out gradually over 15 minutes.
     GradualRollout,
 }
 
@@ -184,7 +184,7 @@ impl Strategy {
 
     pub fn eta_minutes(&self) -> u32 {
         match self {
-            Strategy::Immediate => 5,
+            Strategy::Immediate => 1,
             Strategy::GradualRollout => 15,
         }
     }

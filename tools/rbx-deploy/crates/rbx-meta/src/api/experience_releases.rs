@@ -103,15 +103,13 @@ fn beta_mode_hint(body: &str) -> String {
         let remaining = parse_remaining_minutes(body);
         match remaining {
             Some(mins) => format!(
-                "\n  hint: Roblox enforces a ~10 min cooldown after DISABLING Beta mode before \
+                "\n  hint: Roblox enforces a cooldown after DISABLING Beta mode before \
                  it can be re-enabled.\n         Try again in ~{} min.",
                 mins.max(1)
             ),
-            None => {
-                "\n  hint: Roblox enforces a ~10 min cooldown after DISABLING Beta mode before \
+            None => "\n  hint: Roblox enforces a cooldown after DISABLING Beta mode before \
                      it can be re-enabled. Try again in a few minutes."
-                    .to_string()
-            }
+                .to_string(),
         }
     } else {
         String::new()

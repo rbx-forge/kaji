@@ -8,7 +8,7 @@ Every error goes to stderr after `error:` and exits 1. When a lower-level error 
 
 ```text
 rbx-account is not supported on this platform.
-Studio stores its signed-in accounts in the Windows registry or the macOS keychain, and neither exists here.
+Roblox Studio runs on Windows and macOS only, so there are no signed-in accounts to read here.
 ```
 
 A build for Linux or another system. Studio does not exist there.

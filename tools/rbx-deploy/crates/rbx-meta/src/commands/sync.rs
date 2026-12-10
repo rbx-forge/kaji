@@ -1494,15 +1494,17 @@ fn print_plan(plan: &SyncPlan, env: &str, has_cookie: bool) {
                 "▸".cyan(),
                 path.display().to_string().yellow()
             );
-            // Roblox takes a non-square icon without complaint and fits it
-            // into a square, leaving the rest empty: a 16:9 image becomes an
-            // icon whose bottom half is blank. Said here, before the upload,
-            // because nothing after it will.
+            // Roblox's icon guide (2026-11) says a non-square icon is
+            // rejected. On 2026-10-09 one was taken without complaint and
+            // fitted into a square, leaving the rest empty: a 16:9 image
+            // became an icon whose bottom half was blank. Either way it is
+            // said here, before the upload.
             if let Ok((width, height)) = rbx_core::image::dimensions(bytes) {
                 if width != height {
                     println!(
-                        "    {} the icon is {width} x {height}, not square. Roblox fits it into \
-                         a square and leaves the rest empty; 512 x 512 is the size it shows.",
+                        "    {} the icon is {width} x {height}, not square. Roblox's guide says \
+                         a non-square icon is rejected (one was once taken and padded instead); \
+                         512 x 512 is the size it shows.",
                         "warning:".yellow().bold()
                     );
                 }

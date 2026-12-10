@@ -11,7 +11,8 @@ use std::collections::BTreeMap;
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 
-/// The longest description Roblox takes.
+/// The longest description this tool sends. Roblox's asset API documents no
+/// limit.
 pub const MAX_DESCRIPTION: usize = 1000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,8 +43,9 @@ impl Names {
             let lower = text.to_lowercase();
             if lower.contains("roblox") || lower.contains("rbx") {
                 bail!(
-                    "`{text}` names the platform; Roblox refuses its own brand in asset names, \
-                     use a neutral word such as `Image`"
+                    "`{text}` names the platform; Roblox refuses its own brand in API key \
+                     names, so it is kept out of asset names too: use a neutral word such as \
+                     `Image`"
                 );
             }
         }

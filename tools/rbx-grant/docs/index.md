@@ -22,7 +22,7 @@ rbx-grant --env prod --yes                                # rbxgrant.toml's list
 
 ## When to reach for it
 
-A game uses an asset it does not own: a sound from the studio's other group, a video uploaded by a team member's account. Audio and video are always restricted, and so are images, decals and meshes whose owner has Asset Privacy on: such an asset only plays in a universe it was granted to. `rbx-grant` sends that grant from the command line, for one asset or a project's whole list in `rbxgrant.toml`.
+A game uses an asset it does not own: a sound from the studio's other group, a video uploaded by a team member's account. Imported audio starts out restricted, and so do images, decals and meshes whose owner has Asset Privacy on: such an asset only plays in a universe it was granted to. `rbx-grant` sends that grant from the command line, for one asset or a project's whole list in `rbxgrant.toml`.
 
 The grant needs a **user's** Open Cloud API key with the `asset-permissions:write` scope, and that user needs rights on the assets and edit access to the universe. A game's own deploy key is usually the wrong one: see [The key](commands.md#the-key).
 

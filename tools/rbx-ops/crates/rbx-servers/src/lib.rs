@@ -79,8 +79,8 @@ enum Command {
         /// Emit CSV instead of a table.
         ///
         /// Every field Roblox returns, not just the six the table shows, so the
-        /// output is worth keeping: Roblox discards a terminated server after
-        /// thirty days and nothing brings it back.
+        /// output is worth keeping: a terminated server drops off Roblox's
+        /// listing after a while and nothing brings it back.
         #[arg(long, conflicts_with = "full")]
         csv: bool,
 
@@ -98,8 +98,8 @@ enum Command {
     /// Show what one server logged before it stopped
     ///
     /// This is the other half of a crash investigation: `list --status crashed`
-    /// finds the server, this says what it was doing. Roblox keeps logs for the
-    /// same 30 days as the server row.
+    /// finds the server, this says what it was doing. Roblox keeps logs for as
+    /// long as the server row.
     Logs {
         /// Job id, in full. Get it from `servers list --full`.
         job_id: String,
@@ -227,7 +227,8 @@ pub async fn run(cli: ServersCli, global: &GlobalFlags) -> Result<()> {
                 // a consumer reads `.place_versions | length` instead of
                 // having to tell "none" from "the command printed nothing".
                 format.note(
-                    "No place version has servers. Nothing has run in the last 30 days.".dimmed(),
+                    "No place version has servers: nothing has run recently enough to be listed."
+                        .dimmed(),
                 );
                 if format.is_json() {
                     output::emit(&VersionsDocument::new(versions))?;
@@ -274,7 +275,7 @@ pub async fn run(cli: ServersCli, global: &GlobalFlags) -> Result<()> {
                         // "no servers" from "the command printed nothing".
                         None => {
                             format.note(
-                                "No place version has servers. Nothing has run in the last 30 days."
+                                "No place version has servers: nothing has run recently enough to be listed."
                                     .dimmed(),
                             );
                             if format.is_json() {
@@ -346,7 +347,7 @@ pub async fn run(cli: ServersCli, global: &GlobalFlags) -> Result<()> {
                         .place_versions()
                         .into_iter()
                         .next()
-                        .context("no place version has servers in the last 30 days")?
+                        .context("no place version has servers that Roblox still lists")?
                 }
             };
 

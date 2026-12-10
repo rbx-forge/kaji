@@ -2,7 +2,7 @@
 
 What the Open Cloud API key needs for each command, gathered from the command pages, which stay the authority and carry the details. Create the key in the [Creator Hub](https://create.roblox.com/dashboard/credentials), bound to the experiences it acts on.
 
-**Keep a read key and a write key.** Roblox fixes a key's scopes when you create it, so a read-only key stays read-only whatever calls it. The read key is the one that ends up pasted into a terminal while debugging; it should be the one that cannot publish.
+**Keep a read key and a write key.** A key's scopes are stored on the key, not chosen by the tool calling it, so a read-only key stays read-only whatever calls it, until someone edits the key. The read key is the one that ends up pasted into a terminal while debugging; it should be the one that cannot publish.
 
 | Command | Read | Write |
 | --- | --- | --- |

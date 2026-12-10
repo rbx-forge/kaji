@@ -103,7 +103,7 @@ A social link or private servers that Roblox no longer has are removed from the 
 
 ## Required API scopes
 
-Reading the universe and the place needs no scope: Roblox's specification names `universe:read` and `universe.place:read` for those reads, and Roblox does not check them (measured on 2026-11-10, a key holding neither reads both). So `sync`, which reads before it writes, runs with the write scopes alone.
+Reading the universe and the place needs no scope: Roblox's specification names no scope for those reads, and Roblox does not check `universe:read` or `universe.place:read` there (measured on 2026-11-10, a key holding neither reads both). So `sync`, which reads before it writes, runs with the write scopes alone.
 
 | Resource | Scopes |
 | --- | --- |
@@ -112,4 +112,4 @@ Reading the universe and the place needs no scope: Roblox's specification names 
 | Icon and thumbnails (own media) | `asset:read`, `asset:write` on the experience |
 | Home Page thumbnails | `universe.thumbnail:read`, `universe.thumbnail:write` |
 | `visibility = "public"` or `"private"` | `legacy-universe:manage`. It has no universe target: the key can switch every universe its owner has |
-| Translated media | not established; if an upload is refused, this is the scope to look for. Reading media needs none |
+| Translated media | `legacy-universe:manage`, which Roblox's specification names for the translated icon and thumbnail writes (not measured). Reading media needs none |

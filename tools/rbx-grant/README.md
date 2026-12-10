@@ -84,7 +84,7 @@ Repeated ids are sent once.
 ## Before you grant
 
 - **It is permanent.** Roblox's documentation on asset privacy says that a permission granted to an experience cannot be revoked. So the tool lists the ids (the first 20, then a count of the rest), shows the count and the universe, says that the grant cannot be revoked, and asks. `--yes` skips the question. A run that cannot ask (no terminal, or `--json`) refuses without `--yes`. `--dry-run` shows the plan and sends nothing, with or without a key.
-- **Which assets need a grant.** Any restricted asset does. Audio and video are always restricted. Images, decals and meshes are restricted when their owner has Asset Privacy on, which is the default for accounts and groups created since its full release in 2026 and an opt-in for older ones, and it applies only to assets uploaded after it was turned on. An asset's Permissions page in the Creator Hub shows which it is.
+- **Which assets need a grant.** Any restricted asset does. Imported audio starts out restricted; audio and video keep their own defaults whatever the Asset Privacy setting. Images, decals and meshes are restricted when their owner has Asset Privacy on, which is the default for accounts and groups created since its full release in 2026 and an opt-in for older ones, and it applies only to assets uploaded after it was turned on. An asset's Permissions page in the Creator Hub shows which it is.
 - **Dependencies are granted too.** Each asset is sent with `grantToDependencies` on, so an asset that uses others brings them along. `--no-dependencies` turns it off.
 
 ## The key

@@ -72,7 +72,7 @@ A product `rbx shop sync` creates starts as Not Listed in the Shop. Listing it i
 
 ## `[owner]`
 
-`type` (`"user"` or `"group"`) and `id`. Only read when creating a badge, to say who pays: Roblox charges the universe's owner. You rarely need it, since `sync` asks Roblox who owns the universe. It is the fallback when that fails, before `[<env>.owner]` and `[owner]` in `rbxplace.toml`.
+`type` (`"user"` or `"group"`) and `id`. Only read when creating a badge, to say who pays: Roblox charges the payment source the request names, and `sync` names the universe's owner. You rarely need it, since `sync` asks Roblox who owns the universe. It is the fallback when that fails, before `[<env>.owner]` and `[owner]` in `rbxplace.toml`.
 
 ## `[codegen]`
 
