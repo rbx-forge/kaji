@@ -6,25 +6,26 @@ Grant a Roblox universe permission to use assets by id, from the command line: a
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
 
 ```bash
 mise use --pin github:rbx-forge/rbx-grant
 ```
 
-Or with [Rokit](https://github.com/rojo-rbx/rokit):
+Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-grant/releases), which ships a `SHA256SUMS` alongside the archives, or build from source with Rust 1.88 or newer:
 
 ```bash
-rokit add rbx-forge/rbx-grant
+cargo install --git https://github.com/rbx-forge/kaji rbx-grant --locked
 ```
 
-Either one pins the latest release in your project's config.
+## Documentation
 
-Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
+The full documentation is on the site:
 
-```bash
-cargo install --git https://github.com/rbx-forge/kaji/tree/main/tools/rbx-grant --locked
-```
+- [Quick start](https://rbx-forge.github.io/kaji/rbx-grant/quickstart/): a project's list of sounds granted to its universe, end to end.
+- [Command and flags](https://rbx-forge.github.io/kaji/rbx-grant/commands/): every flag, the key, the output, `--json`, exit codes.
+- [Configuration](https://rbx-forge.github.io/kaji/rbx-grant/configuration/): `rbxgrant.toml`, and `rbxplace.toml` for `--env`.
+- [Troubleshooting](https://rbx-forge.github.io/kaji/rbx-grant/troubleshooting/): each error message, its cause and its fix.
 
 ## Quick start
 
