@@ -6,7 +6,8 @@
 # keeps them in tools/<tool>/docs/, next to its code, where its tests read
 # them; docs-hooks/tools.py adds them to the site under the tool's name, and a
 # tool with no docs/ is rendered from its README.md. This docs/ holds only what
-# belongs to no tool: the landing page and the stylesheet.
+# belongs to no tool: the landing page, the logo and the stylesheets. The
+# templates Material is extended with are in overrides/.
 #
 # Material for MkDocs, from one pinned Python package (requirements-docs.txt).
 # Nothing rendered is committed: the site is built by CI.
@@ -44,21 +45,45 @@ hooks:
   # serves becomes a link to its page, any other file of the repository a link
   # to it on GitHub, and a link to nothing fails the build.
   - docs-hooks/repo_links.py
+  # Puts each tool's version, read from its Cargo.toml, under the title of the
+  # tool's home page.
+  - docs-hooks/version.py
 
 theme:
   name: material
+  # Templates that extend Material's (the home page), see overrides/main.html.
+  custom_dir: overrides
   language: en
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
   icon:
     repo: fontawesome/brands/github
   font:
     text: Inter
     code: JetBrains Mono
   features:
-    # One tab per tool across the top, and the sidebar shows the tool the
-    # reader is in, not the seventy pages of all ten.
+    # Tabs, one per job (the groups of the home page), so the sidebar shows
+    # one group and not the eighty pages of every tool. extra.css lays the
+    # tabs over the header row, as the site of a VitePress project does.
+    #
+    # Two other shapes were weighed. One tab per tool (the first version) puts
+    # thirteen tabs in a row that overflows below about 1500px. The section
+    # links in the header with no `navigation.tabs` (no lifted sidebar) keeps
+    # every tool in one sidebar, which is what tabs were chosen to avoid.
+    #
+    # Within a group, nav.css folds the tools the reader is not in to their
+    # name, a link to their home page (`navigation.indexes` makes each tool's
+    # index.md its section's own link), so the sidebar lists the pages of one
+    # tool and the names of its two or three neighbours. The phone drawer
+    # keeps the full tree.
     - navigation.tabs
     - navigation.tabs.sticky
     - navigation.sections
+    - navigation.indexes
+    # A tool's own groups (rbx-deploy's Get started, Commands, Reference) sit
+    # one level deeper than when each tool was a tab, where Material makes
+    # them collapsible: open by default, so a tool's pages are all in sight.
+    - navigation.expand
     - navigation.top
     - navigation.tracking
     - navigation.instant
@@ -99,7 +124,14 @@ theme:
         name: Follow the system
 
 extra_css:
+  # Colours and the header row.
   - stylesheets/extra.css
+  # The sidebar and the table of contents.
+  - stylesheets/nav.css
+  # The text of a page: headings, code, tables, callouts.
+  - stylesheets/typeset.css
+  # The home page: the hero and the tool cards.
+  - stylesheets/home.css
 
 markdown_extensions:
   - tables
@@ -111,8 +143,15 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
+      # A `language-<name>` class on each block, for the label typeset.css
+      # shows in its corner.
+      pygments_lang_class: true
       line_spans: __span
   - pymdownx.inlinehilite
+  # The icons of the tool cards of the home page.
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
@@ -128,98 +167,100 @@ extra:
       link: https://github.com/rbx-forge/kaji
       name: rbx-forge/kaji on GitHub
 
-# Each tool's own reading order, under its prefix. The three tools that had a
+# Each tool's own reading order, under its prefix, inside the group of the
+# home page it belongs to: the groups are the tabs. The three tools that had a
 # site keep their nav as it was; a tool documented by its README is one page.
+# rbx-core, a library and not a tool, is left out: the home page links it.
 nav:
   - Home: index.md
 
-  - rbx-deploy:
-      - Home: rbx-deploy/index.md
-      # The two ways in: from nothing, or from a universe that already exists.
-      - Get started:
-          - Quick start: rbx-deploy/quickstart.md
-          - rbx init: rbx-deploy/init.md
-          - rbx import: rbx-deploy/import.md
-      # In the order `rbx --help` prints them. PAGES in the rbx crate's
-      # docs_coverage.rs is read off this list.
-      - Commands:
-          - rbx env: rbx-deploy/env.md
-          - rbx check and rbx status: rbx-deploy/check.md
-          - rbx place: rbx-deploy/place.md
-          - rbx meta:
-              - Commands: rbx-deploy/meta.md
-              - Configuration: rbx-deploy/meta-config.md
-          - rbx config: rbx-deploy/config.md
-          - rbx rtbf: rbx-deploy/rtbf.md
-          - rbx shop:
-              - Commands: rbx-deploy/shop.md
-              - Configuration: rbx-deploy/shop-config.md
-              - Code generation: rbx-deploy/shop-codegen.md
-          - rbx probe: rbx-deploy/probe.md
-          - rbx completions: rbx-deploy/completions.md
-      - Guides:
-          - Working in a team: rbx-deploy/teams.md
-          - The Studio cookie: rbx-deploy/cookie.md
-      # What every command shares.
-      - Reference:
-          - Global flags: rbx-deploy/reference/global-flags.md
-          - Config files: rbx-deploy/reference/config-files.md
-          - Editor support: rbx-deploy/reference/editor-support.md
-          - Exit codes and --json: rbx-deploy/reference/exit-codes-and-json.md
-          - Scopes by command: rbx-deploy/reference/scopes.md
-          - Stability and support: rbx-deploy/reference/stability.md
-          - What rbx does not do: rbx-deploy/reference/non-goals.md
+  - Deploy and configure:
+      - rbx-deploy:
+          - rbx-deploy/index.md
+          # The two ways in: from nothing, or from a universe that already exists.
+          - Get started:
+              - Quick start: rbx-deploy/quickstart.md
+              - rbx init: rbx-deploy/init.md
+              - rbx import: rbx-deploy/import.md
+          # In the order `rbx --help` prints them. PAGES in the rbx crate's
+          # docs_coverage.rs is read off this list.
+          - Commands:
+              - rbx env: rbx-deploy/env.md
+              - rbx check and rbx status: rbx-deploy/check.md
+              - rbx place: rbx-deploy/place.md
+              - rbx meta:
+                  - Commands: rbx-deploy/meta.md
+                  - Configuration: rbx-deploy/meta-config.md
+              - rbx config: rbx-deploy/config.md
+              - rbx rtbf: rbx-deploy/rtbf.md
+              - rbx shop:
+                  - Commands: rbx-deploy/shop.md
+                  - Configuration: rbx-deploy/shop-config.md
+                  - Code generation: rbx-deploy/shop-codegen.md
+              - rbx probe: rbx-deploy/probe.md
+              - rbx completions: rbx-deploy/completions.md
+          - Guides:
+              - Working in a team: rbx-deploy/teams.md
+              - The Studio cookie: rbx-deploy/cookie.md
+          # What every command shares.
+          - Reference:
+              - Global flags: rbx-deploy/reference/global-flags.md
+              - Config files: rbx-deploy/reference/config-files.md
+              - Editor support: rbx-deploy/reference/editor-support.md
+              - Exit codes and --json: rbx-deploy/reference/exit-codes-and-json.md
+              - Scopes by command: rbx-deploy/reference/scopes.md
+              - Stability and support: rbx-deploy/reference/stability.md
+              - What rbx does not do: rbx-deploy/reference/non-goals.md
+      - rbx-apikey:
+          - rbx-apikey/index.md
+          - Quick start: rbx-apikey/quickstart.md
+          - Configuration: rbx-apikey/configuration.md
+          - Commands: rbx-apikey/commands.md
+          - doctor: rbx-apikey/doctor.md
+          - Reference:
+              - Authentication: rbx-apikey/reference/authentication.md
+              - Secret storage: rbx-apikey/reference/secrets.md
+              - JSON output: rbx-apikey/reference/json.md
+      - rbx-questionnaire: rbx-questionnaire/index.md
 
-  - rbx-ops:
-      - Home: rbx-ops/index.md
-      - Quick start: rbx-ops/quickstart.md
-      - Commands:
-          - servers: rbx-ops/servers.md
-          - sessions: rbx-ops/sessions.md
-          - analytics: rbx-ops/analytics.md
-          - ban: rbx-ops/ban.md
-          - group: rbx-ops/group.md
-          - restart: rbx-ops/restart.md
-          - data: rbx-ops/data.md
-          - memorystore: rbx-ops/memorystore.md
-          - message: rbx-ops/message.md
-          - secret: rbx-ops/secret.md
-          - ads: rbx-ops/ads.md
-          - user: rbx-ops/user.md
-      - Reference:
-          - Configuration: rbx-ops/reference/configuration.md
-          - API keys and scopes: rbx-ops/reference/scopes.md
-          - Safety model: rbx-ops/reference/safety.md
-          - JSON output: rbx-ops/reference/json.md
+  - Operate:
+      - rbx-ops:
+          - rbx-ops/index.md
+          - Quick start: rbx-ops/quickstart.md
+          - Commands:
+              - servers: rbx-ops/servers.md
+              - sessions: rbx-ops/sessions.md
+              - analytics: rbx-ops/analytics.md
+              - ban: rbx-ops/ban.md
+              - group: rbx-ops/group.md
+              - restart: rbx-ops/restart.md
+              - data: rbx-ops/data.md
+              - memorystore: rbx-ops/memorystore.md
+              - message: rbx-ops/message.md
+              - secret: rbx-ops/secret.md
+              - ads: rbx-ops/ads.md
+              - user: rbx-ops/user.md
+          - Reference:
+              - Configuration: rbx-ops/reference/configuration.md
+              - API keys and scopes: rbx-ops/reference/scopes.md
+              - Safety model: rbx-ops/reference/safety.md
+              - JSON output: rbx-ops/reference/json.md
+      # The README, then the two pages it sends a reader to.
+      - rbx-observe:
+          - rbx-observe/index.md
+          - Commands: rbx-observe/commands.md
+          - Endpoints: rbx-observe/endpoints.md
 
-  - rbx-apikey:
-      - Home: rbx-apikey/index.md
-      - Quick start: rbx-apikey/quickstart.md
-      - Configuration: rbx-apikey/configuration.md
-      - Commands: rbx-apikey/commands.md
-      - doctor: rbx-apikey/doctor.md
-      - Reference:
-          - Authentication: rbx-apikey/reference/authentication.md
-          - Secret storage: rbx-apikey/reference/secrets.md
-          - JSON output: rbx-apikey/reference/json.md
+  - Assets:
+      - rbx-assets:
+          - rbx-assets/index.md
+          - Configuration: rbx-assets/configuration.md
+          - Commands: rbx-assets/commands.md
+          - The lock: rbx-assets/lock.md
+      - rbx-download: rbx-download/index.md
+      - rbx-grant: rbx-grant/index.md
 
-  - rbx-open: rbx-open/index.md
-  - rbx-account: rbx-account/index.md
-  - rbx-grant: rbx-grant/index.md
-  - rbx-assets:
-      - Home: rbx-assets/index.md
-      - Configuration: rbx-assets/configuration.md
-      - Commands: rbx-assets/commands.md
-      - The lock: rbx-assets/lock.md
-  - rbx-download: rbx-download/index.md
-  - rbx-flags: rbx-flags/index.md
-
-  # The README, then the two pages it sends a reader to.
-  - rbx-observe:
-      - Home: rbx-observe/index.md
-      - Commands: rbx-observe/commands.md
-      - Endpoints: rbx-observe/endpoints.md
-
-  - rbx-questionnaire: rbx-questionnaire/index.md
-  # A library, not a tool: the README says what is in it.
-  - rbx-core: rbx-core/index.md
+  - Studio and accounts:
+      - rbx-open: rbx-open/index.md
+      - rbx-account: rbx-account/index.md
+      - rbx-flags: rbx-flags/index.md

@@ -1,20 +1,194 @@
+---
+template: home.html
+hide:
+  - navigation
+  - toc
+---
+
+<div class="kj-hero" markdown>
+<div class="kj-hero__main" markdown>
+
 # rbx-forge tools
 
-Command-line tools for Roblox developers, built from one repository. Each tool installs and runs on its own; pick the one for the job.
+<p class="kj-hero__tagline">Command-line tools for Roblox developers, built from one repository. Each tool installs and runs on its own; pick the one for the job.</p>
 
-| Tool | What it does |
-|---|---|
-| [rbx-deploy](../tools/rbx-deploy/docs/index.md) | `rbx`: describe an experience in TOML files you commit, and make Roblox match them, env by env. |
-| [rbx-ops](../tools/rbx-ops/docs/index.md) | Operate a live experience: servers, players, data, messages, secrets and ad campaigns. |
-| [rbx-apikey](../tools/rbx-apikey/docs/index.md) | Declare Open Cloud API keys in a file, keep Roblox in step with it, and find out why a key does not work. |
-| [rbx-open](../tools/rbx-open/README.md) | Open a place in Studio, or join it in the client, by name, id, file or template. |
-| [rbx-account](../tools/rbx-account/README.md) | Switch the account Studio, or the Player, is signed in as, without opening either. |
-| [rbx-grant](../tools/rbx-grant/README.md) | Grant a universe permission to use assets by id, such as audio uploaded by another account. |
-| [rbx-assets](../tools/rbx-assets/docs/index.md) | Upload a game's images, sounds and models once per content, in moderated batches, and record their ids in a lock file. |
-| [rbx-download](../tools/rbx-download/README.md) | Download assets by id: images, audio, meshes, models, animations, places and more. |
-| [rbx-flags](../tools/rbx-flags/README.md) | Set Roblox Studio's local fast flags and beta features from a file the project commits. |
-| [rbx-observe](../tools/rbx-observe/README.md) | Read the public storefront of an experience: passes, products, prices, badges and their asset ids. |
-| [rbx-questionnaire](../tools/rbx-questionnaire/README.md) | Declare, review and submit an experience's content questionnaire, which decides its age rating. |
-| [rbx-core](../tools/rbx-core/README.md) | The library the tools share. Not a tool: nothing to install. |
+[Install](#install){ .md-button .md-button--primary } [GitHub](https://github.com/rbx-forge/kaji){ .md-button }
+
+</div>
+<div class="kj-hero__image" markdown>
+
+![](assets/logo.svg)
+
+</div>
+</div>
+
+## Deploy and configure
+
+<div class="grid cards kj-tools" markdown>
+
+-   :material-rocket-launch-outline:{ .kj-tools__icon .kj-tools__icon--indigo }
+
+    __[rbx-deploy](../tools/rbx-deploy/docs/index.md)__
+
+    `rbx`: describe an experience in TOML files you commit, and make Roblox match them, env by env.
+
+-   :material-key-variant:{ .kj-tools__icon .kj-tools__icon--indigo }
+
+    __[rbx-apikey](../tools/rbx-apikey/docs/index.md)__
+
+    Declare Open Cloud API keys in a file, keep Roblox in step with it, and find out why a key does not work.
+
+-   :material-clipboard-check-outline:{ .kj-tools__icon .kj-tools__icon--indigo }
+
+    __[rbx-questionnaire](../tools/rbx-questionnaire/README.md)__
+
+    Declare, review and submit an experience's content questionnaire, which decides its age rating.
+
+</div>
+
+## Operate
+
+<div class="grid cards kj-tools" markdown>
+
+-   :material-server-outline:{ .kj-tools__icon .kj-tools__icon--green }
+
+    __[rbx-ops](../tools/rbx-ops/docs/index.md)__
+
+    Operate a live experience: servers, players, data, messages, secrets and ad campaigns.
+
+-   :material-storefront-outline:{ .kj-tools__icon .kj-tools__icon--green }
+
+    __[rbx-observe](../tools/rbx-observe/README.md)__
+
+    Read the public storefront of an experience: passes, products, prices, badges and their asset ids.
+
+</div>
+
+## Assets
+
+<div class="grid cards kj-tools" markdown>
+
+-   :material-image-multiple-outline:{ .kj-tools__icon .kj-tools__icon--orange }
+
+    __[rbx-assets](../tools/rbx-assets/docs/index.md)__
+
+    Upload a game's images, sounds and models once per content, in moderated batches, and record their ids in a lock file.
+
+-   :material-download-outline:{ .kj-tools__icon .kj-tools__icon--orange }
+
+    __[rbx-download](../tools/rbx-download/README.md)__
+
+    Download assets by id: images, audio, meshes, models, animations, places and more.
+
+-   :material-lock-open-variant-outline:{ .kj-tools__icon .kj-tools__icon--orange }
+
+    __[rbx-grant](../tools/rbx-grant/README.md)__
+
+    Grant a universe permission to use assets by id, such as audio uploaded by another account.
+
+</div>
+
+## Studio and accounts
+
+<div class="grid cards kj-tools" markdown>
+
+-   :material-open-in-app:{ .kj-tools__icon .kj-tools__icon--teal }
+
+    __[rbx-open](../tools/rbx-open/README.md)__
+
+    Open a place in Studio, or join it in the client, by name, id, file or template.
+
+-   :material-account-switch-outline:{ .kj-tools__icon .kj-tools__icon--teal }
+
+    __[rbx-account](../tools/rbx-account/README.md)__
+
+    Switch the account Studio, or the Player, is signed in as, without opening either.
+
+-   :material-flag-outline:{ .kj-tools__icon .kj-tools__icon--teal }
+
+    __[rbx-flags](../tools/rbx-flags/README.md)__
+
+    Set Roblox Studio's local fast flags and beta features from a file the project commits.
+
+</div>
+
+The library the tools share is [rbx-core](../tools/rbx-core/README.md). Not a tool: nothing to install.
+{: .kj-library }
+
+## Install
+
+Each tool installs on its own, with [mise](https://mise.jdx.dev): pick a tool's tab for its command.
+
+The tools released from this repository, under tags `<tool>-vX.Y.Z`, are installed through an alias that names the repository; `version_prefix` picks the tool's tags. The other tools are still released from their own repositories until their first release from here, so their command names those.
+
+=== "rbx-deploy"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-deploy
+    ```
+
+    The command is `rbx`.
+
+=== "rbx-apikey"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-apikey
+    ```
+
+=== "rbx-questionnaire"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-questionnaire
+    ```
+
+=== "rbx-ops"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-ops
+    ```
+
+=== "rbx-observe"
+
+    Installed with Rokit for now: see [its install section](../tools/rbx-observe/README.md#install).
+
+=== "rbx-assets"
+
+    ```sh
+    mise config set tool_alias.rbx-assets "github:rbx-forge/kaji"
+    mise use --pin "rbx-assets[version_prefix=rbx-assets-v]"
+    ```
+
+=== "rbx-download"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-download
+    ```
+
+=== "rbx-grant"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-grant
+    ```
+
+=== "rbx-open"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-open
+    ```
+
+=== "rbx-account"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-account
+    ```
+
+=== "rbx-flags"
+
+    ```sh
+    mise config set tool_alias.rbx-flags "github:rbx-forge/kaji"
+    mise use --pin "rbx-flags[version_prefix=rbx-flags-v]"
+    ```
+
+Each tool's page has the other ways to install it: a binary from its releases, or a build from source.
 
 Source, issues and releases: [rbx-forge/kaji](https://github.com/rbx-forge/kaji).
