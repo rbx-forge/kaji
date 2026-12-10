@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- The audio quota warning quotes Roblox's current limit, 2,000 uploads over 30 days for an ID-verified account and 100 otherwise, instead of the older 100 a month and 10.
+- The `--only-from` error for a list with no path no longer prints a run of spaces in the middle of its sentence.
+
 ## [0.2.0] - 2026-12-10
 
 - A `model` kind: `.rbxm`, `.rbxmx`, `.fbx`, `.gltf` and `.glb` files upload as `Model` assets (`model/x-rbxm` for both Roblox formats, `model/fbx`, `model/gltf+json`, `model/gltf-binary`), once per content, through the same plan, batches, moderation wait, lock, modules, `check`, `whois`, `rename` and `forget` as images and sounds. No preparation step, and `bleed` is refused on a model input as on audio. `init` writes a `[naming.model]` table. A configuration written before this version has none: its first model input is refused with an error naming the table, and you add it.

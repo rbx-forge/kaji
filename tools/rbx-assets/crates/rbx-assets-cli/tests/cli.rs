@@ -290,7 +290,9 @@ fn a_web_key_shadowed_by_a_file_is_skipped_at_import() {
     );
     let config = std::fs::read_to_string(dir.path().join("rbxassets.toml")).unwrap();
     assert!(config.contains("\"sfx/click\" = 33"), "{config}");
-    assert!(!config.contains("55"), "{config}");
+    // `= 55`, not `55`: the project lives in a temporary folder whose
+    // random name `init` writes into the config, and may hold "55".
+    assert!(!config.contains("= 55"), "{config}");
     bin(dir.path()).arg("codegen").assert().success();
 }
 

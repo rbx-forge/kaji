@@ -163,4 +163,4 @@ An uploaded model is never updated in place: a changed file is a new content, so
 
 ## Audio quota
 
-Roblox allows 100 audio uploads a month to an ID-verified account, and 10 otherwise. The plan warns when it holds audio uploads; a refusal for the quota stops the run like any other.
+Roblox caps audio uploads per account over 30 days: 2,000 for an [ID-verified](https://create.roblox.com/docs/production/publishing/account-verification) account, 100 otherwise, according to its [audio guide](https://create.roblox.com/docs/audio/assets) (its [Open Cloud assets page](https://create.roblox.com/docs/cloud/guides/usage-assets) still lists the older 100 and 10). No API reports what is left. The plan warns when it holds audio uploads; a refusal for the quota stops the run like any other.

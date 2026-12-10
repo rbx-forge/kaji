@@ -491,8 +491,9 @@ pub fn build(
         .count();
     if audio > 0 {
         warnings.push(format!(
-            "{audio} audio upload(s): Roblox allows 100 audio uploads a month to an \
-             ID-verified account (10 otherwise), and a refusal for the quota stops the run"
+            "{audio} audio upload(s): Roblox caps audio uploads per account over 30 days \
+             (2,000 for an ID-verified account, 100 otherwise), and a refusal for the \
+             quota stops the run"
         ));
     }
     if !filter.unmatched.is_empty() {

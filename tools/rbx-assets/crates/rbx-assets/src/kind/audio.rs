@@ -2,8 +2,10 @@
 //!
 //! Two limits Roblox enforces are not checked here, and are left to Roblox's
 //! own refusal, which costs no moderation strike: the 7 minutes of length
-//! (reading it needs a decoder per format) and the monthly upload quota (100
-//! for an ID-verified account, 10 otherwise), which no API reports. The plan
+//! (reading it needs a decoder per format) and the upload quota over 30 days
+//! (2,000 for an ID-verified account, 100 otherwise, per Roblox's audio guide;
+//! its Open Cloud assets page still lists the older 100 and 10), which no API
+//! reports. The plan
 //! counts the audio uploads it holds so the quota can be weighed before
 //! sending.
 
