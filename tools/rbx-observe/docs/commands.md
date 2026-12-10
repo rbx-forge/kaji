@@ -13,6 +13,29 @@ rendering.
 
 Nothing here writes anything, and no command takes a credential.
 
+## At a glance
+
+| Command | Arguments | Flags |
+| --- | --- | --- |
+| [`game`](#game) | `<target>` | `--place` |
+| [`storefront`](#storefront) | `<target>` | `--place` |
+| [`badges`](#badges) | `<target>` | `--place` |
+| [`media`](#media) | `<target>` | `--place` |
+| [`charts`](#charts) | none | `--sort <id>`, `--category <name>`, `--limit <n>` (default 10) |
+| [`snapshot`](#snapshot) | `<target>` | `--place`, `--places`, `--summary` |
+| [`places`](#places) | `<target>` | `--place` |
+| [`group`](#group) | `<group-id>` | `--all` |
+| [`asset`](#asset) | `<asset-id>...` (one or more) | `--size <size>` (default `420x420`) |
+
+Every command also takes:
+
+| Flag | Meaning |
+| --- | --- |
+| `--json` | Print JSON instead of the human rendering (see [`--json`](#-json)). Accepted before or after the command name |
+| `-h, --help` | Print help |
+
+and `rbx-observe --version` (`-V`) prints the version.
+
 ## `game`
 
 Everything the experience's page says about itself.
@@ -117,11 +140,17 @@ are further in: **`top-earning` is a revenue proxy Roblox publishes for
 free**, and the fourteen `trending-in-<category>` sorts are its real genre
 taxonomy, which the `genre` field on a game does not give you.
 
-`--category` matches the suffix of those sort ids. Paid placements are marked
-`[sponsored]`: a sponsored row is an ad, not a measurement.
+`--sort` keeps one ranking, by its exact id. `--category` keeps the
+`trending-in-<category>` ranking whose suffix matches, exactly. Given both, a
+ranking has to match both. A name that matches nothing is refused with the way
+to list the ones Roblox is serving. Paid placements are marked `[sponsored]`: a
+sponsored row is an ad, not a measurement.
 
-`--limit` truncates the **rendering** only; `--json` always carries every game
-Roblox returned.
+The number on each row is the player count Roblox shows on its discovery page.
+
+`--limit` (default 10) truncates the **rendering** only, and says how many
+rows of each ranking it left out; `--json` always carries every game Roblox
+returned.
 
 A ranking read once is a snapshot. Tracking one over time is a different tool
 with a database, and this command deliberately is not that.
@@ -139,8 +168,8 @@ rbx-observe snapshot <universe-id> --places --json   # slower, see below
 carousel, the places when asked, and an "At a glance" block at the end. Around
 a hundred lines on a mid-sized experience, in one run instead of five.
 
-`--summary` reduces it to that final block alone. `--json` carries the whole
-thing as one document: the full game detail, every pass and product, every
+`--summary` reduces it to that final block alone, and has no effect with
+`--json`, which carries the whole thing as one document: the full game detail, every pass and product, every
 badge, the carousel entries, and a `captured_at_unix`.
 
 That timestamp is a number rather than a formatted date on purpose: the file
@@ -267,6 +296,10 @@ Each listing ends with the command that renders its icons:
 There is no drift code: nothing is being reconciled, so there is no other
 state to report.
 
+An error is printed on stderr as `Error: <message>`, and with `--json` no
+document is written. Each message, its cause and its fix are in
+[Troubleshooting](troubleshooting.md).
+
 ## `--json`
 
 The JSON is the internal report serialized as-is: field names match the Rust
@@ -277,3 +310,24 @@ and that is a statement of intent, not a contract yet.
 ```sh
 rbx-observe storefront <universe-id> --json | jq '.summary'
 ```
+
+Each command prints one pretty-printed document on stdout. The fields this
+tool adds are in `snake_case`; the records it passes on from Roblox (a game's
+detail, a pass, a badge, a carousel entry) keep Roblox's own `camelCase` names.
+Ids are numbers. A value Roblox did not give, or that could not be read, is
+`null`.
+
+| Command | Top-level fields |
+| --- | --- |
+| `game` | `detail`, `votes`, `images`, `maturity`, `places`, `icon_asset_id`, `media`, `has_preview_video` |
+| `storefront` | `universe_id`, `game_passes`, `developer_products`, `summary` (`passes_for_sale`, `products_for_sale`, `min_price`, `median_price`, `max_price`) |
+| `badges` | `universe_id`, `badges`, `summary` (`total`, `enabled`, `awarded_past_day`, `awarded_total`) |
+| `media` | `universe_id`, `entries`, `image_asset_ids`, `has_preview_video` |
+| `charts` | `sorts` (every ranking kept, with every game), `limit` |
+| `snapshot` | `universe_id`, `captured_at_unix`, `game`, `storefront`, `badges` (each the document of that command), `places` (`null` without `--places`) |
+| `places` | `universe_id`, `root_place_id`, `places`: one entry per place with `id`, `name`, `is_root`, `published` (the inference, `null` when it could not be made) and `servers` (`servers`, `playing`, `capacity`, `average_fps`, `average_ping`) |
+| `group` | `group`, `games` (each game with its live `playing`), `playing_now`, `unlisted_count`, `total_visits` |
+| `asset` | `size`, `resolved`: one entry per id asked for, with `asset_id`, `url` (`null` unless the render completed) and `state` (`Completed`, `Pending`, `Blocked`, `Error`, or `Unanswered` when Roblox left the id out) |
+
+The carousel of a snapshot is `game.media`. The `group` document carries no
+owner, shout or roster: those fields are not read at all.
