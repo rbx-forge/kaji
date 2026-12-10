@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- An empty or blank `RBX_API_KEY` (or `--api-key`) counts as no key, as it already did in the other tools. `RBX_API_KEY=` in a shell profile or a CI file used to be sent as an empty key, and the command failed on a 401 that named no cause instead of saying no key was set.
 - `rbx config sync` prints about a minute of propagation for the `Immediate` strategy instead of five: Roblox says an immediate publish reaches players in 15 seconds to a minute.
 - `rbx meta sync`'s warning on a non-square icon quotes Roblox's icon guide, which says such an icon is rejected, instead of promising that Roblox pads it.
 - The hints on a refused Beta mode or private server change no longer state figures Roblox does not document (a 10-minute or 60-day cooldown), and say that the ID verification or purchase rule is Roblox's condition for a public experience.

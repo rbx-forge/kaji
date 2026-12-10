@@ -144,7 +144,12 @@ async fn main() -> ExitCode {
 }
 
 async fn dispatch() -> Result<()> {
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    // `RBX_API_KEY=` sets the variable without giving a key, and clap reads it
+    // as `Some("")`. Filtered once here, so every tool below sees a blank key
+    // exactly as an unset one instead of sending it and failing on a 401.
+    cli.global.api_key =
+        rbx_core::api::present_api_key(cli.global.api_key.as_deref()).map(str::to_owned);
     match cli.tool {
         Tool::Init(c) => rbx_init::run(c, &cli.global).await,
         Tool::Import(c) => rbx_import::run(c, &cli.global).await,
