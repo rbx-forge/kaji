@@ -14,7 +14,7 @@ Every subcommand accepts these, before or after its name: `rbx --env prod shop s
 | `--universe-id <id>` | | Name a universe directly, skipping `rbxplace.toml`. Wins over `--env`. Accepted as `--universe` too |
 | `--place-id <id>` | | Name a place directly, skipping `rbxplace.toml`. Wins over `--env` and `--place` |
 
-**Prefer `RBX_API_KEY` to `--api-key`.** A flag lands in your shell history and in any process listing; the variable does not. [Scopes by command](scopes.md) lists what the key needs.
+**Prefer `RBX_API_KEY` to `--api-key`.** A flag lands in your shell history and in any process listing; the variable does not. An empty or blank value counts as no key. [Scopes by command](scopes.md) lists what the key needs.
 
 ## The cookie
 
