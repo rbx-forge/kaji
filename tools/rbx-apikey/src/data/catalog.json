@@ -1,6 +1,6 @@
 {
   "version": "2026-12-10",
-  "source_url": "https://github.com/Roblox/creator-docs/blob/a98a0b134b52249fe64ec156ec6fe849253f5fc7/content/en-us/reference/cloud/openapi.json",
+  "source_url": "https://github.com/Roblox/creator-docs/blob/8e4567e7c7d1905eb160a7b44ccfbe2fc87526fa/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
     "ad.billing": {
@@ -44,6 +44,12 @@
       ],
       "target_type": "universe"
     },
+    "creator-store": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "creator"
+    },
     "creator-store-product": {
       "operations": [
         "read",
@@ -76,6 +82,12 @@
       "operations": [
         "read",
         "write"
+      ],
+      "target_type": "creator"
+    },
+    "feedback.vote": {
+      "operations": [
+        "read"
       ],
       "target_type": "creator"
     },
