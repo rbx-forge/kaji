@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-10
+
 ### Changed
 
 - Built on rbx-core 0.5.2 (was 0.5.1), like the other rbx-forge tools. Nothing changes in what
