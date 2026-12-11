@@ -42,7 +42,9 @@ struct UniverseInfo {
 }
 
 impl RbxClient {
-    pub async fn create_universe(
+    /// `POST universes/create` with the session cookie. Through
+    /// [`RbxClient::create_universe`], which picks the credential.
+    pub(super) async fn create_universe_with_cookie(
         &self,
         template_place_id: Option<u64>,
         group_id: Option<u64>,

@@ -1,9 +1,13 @@
 //! Bootstrap Roblox resources from the CLI: groups, universes, places, and
-//! their listing/renaming. All operations are cookie-based (Open Cloud does
-//! not yet expose these endpoints).
+//! their listing/renaming.
 //!
-//! Cookie resolution lives on [`rbx_core::GlobalFlags`]; pass it through to
-//! every command handler.
+//! Creating and renaming universes and places takes an Open Cloud API key
+//! when the run has one, and the session cookie otherwise; a refused key falls
+//! back to a cookie the run can use without asking. Groups take the cookie
+//! only: Roblox offers no keyed route for them. See `api::keyed`.
+//!
+//! Credential resolution lives on [`rbx_core::GlobalFlags`]; pass it through
+//! to every command handler.
 
 mod api;
 mod commands;
@@ -30,7 +34,7 @@ pub struct InitCli {
 
 #[derive(Subcommand, Debug)]
 pub enum InitCommands {
-    /// Create a new Roblox group. Cookie required.
+    /// Create a new Roblox group. Cookie only: Roblox takes no API key for it.
     CreateGroup {
         /// Group name.
         #[arg(long)]
@@ -69,7 +73,10 @@ pub enum InitCommands {
         yes: bool,
     },
 
-    /// Create a new universe with a root place. Cookie required.
+    /// Create a new universe with a root place.
+    ///
+    /// Uses the API key when one is set (`universe:write` on all experiences,
+    /// plus `universe.place:write` to name it), the cookie otherwise.
     ///
     /// Owner is resolved in this priority order:
     ///   --group / --user (explicit) > `[owner]` in rbxplace.toml > your user account
@@ -109,7 +116,10 @@ pub enum InitCommands {
         yes: bool,
     },
 
-    /// Create a new place inside an existing universe. Cookie required.
+    /// Create a new place inside an existing universe.
+    ///
+    /// Uses the API key when one is set (`universe.place:write` on all
+    /// experiences), the cookie otherwise.
     ///
     /// The new place is recorded under the env whose `universe_id` matches
     /// `--universe-id`; pass the global `--place <name>` to name the key, or
@@ -137,7 +147,11 @@ pub enum InitCommands {
         yes: bool,
     },
 
-    /// Rename a place by id. Cookie required.
+    /// Rename a place by id.
+    ///
+    /// Uses the API key when one is set (`universe.place:write`), which also
+    /// needs the place's universe: `--universe-id`, or the env of
+    /// rbxplace.toml that lists the place. The cookie otherwise.
     RenamePlace {
         /// Place id to rename.
         #[arg(long)]
@@ -168,7 +182,8 @@ pub enum InitCommands {
         yes: bool,
     },
 
-    /// List the authenticated user's groups. Cookie required.
+    /// List the authenticated user's groups. Cookie only: Roblox takes no API
+    /// key for it.
     ListGroups,
 
     /// List the universes owned by a group, published or not. No credential needed.

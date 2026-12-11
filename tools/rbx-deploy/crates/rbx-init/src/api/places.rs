@@ -27,7 +27,9 @@ struct DevelopPlacesPage {
 }
 
 impl RbxClient {
-    pub async fn create_place(
+    /// `POST user/universes/{id}/places` with the session cookie. Through
+    /// [`RbxClient::create_place`], which picks the credential.
+    pub(super) async fn create_place_with_cookie(
         &self,
         universe_id: u64,
         template_place_id: Option<u64>,
@@ -42,10 +44,11 @@ impl RbxClient {
             .context("Failed to create place")
     }
 
-    /// PATCH the place's display name. Cookie + CSRF required.
+    /// PATCH the place's display name. Cookie + CSRF required. Through
+    /// [`RbxClient::rename_place`], which picks the credential.
     /// "Renaming a universe" really means renaming its root place, since the universe's
     /// public display name is derived from the root place.
-    pub async fn rename_place(&self, place_id: u64, name: &str) -> Result<()> {
+    pub(super) async fn rename_place_with_cookie(&self, place_id: u64, name: &str) -> Result<()> {
         let url = self.hosts().develop.join(&format!("/v2/places/{place_id}"));
         let body = serde_json::json!({ "name": name });
         let _: serde_json::Value = self

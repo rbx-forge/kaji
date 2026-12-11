@@ -2,26 +2,22 @@ use anyhow::Result;
 use colored::Colorize;
 
 use crate::api::RbxClient;
+use crate::commands;
 use rbx_core::confirm::confirm_always;
 use rbx_core::GlobalFlags;
 
 pub async fn run(global: &GlobalFlags, universe: u64, name: &str, yes: bool) -> Result<()> {
-    let client = RbxClient::for_flags(global);
+    let client = RbxClient::for_writes(global);
 
     // #63: the read below (root place) answers for any universe with no
     // session at all, so it is no proof the rename that follows will be
     // accepted. The session is checked before either, and before the prompt,
-    // so the question names the account doing the renaming.
+    // so the question names the account doing the renaming. A keyed client
+    // holds no cookie, and this sends nothing.
     client.require_valid_session().await?;
-    let account = client.known_account().await;
 
-    confirm_always(
-        &rbx_core::session::as_account(
-            account.as_ref(),
-            &format!("Rename universe {} to '{}'?", universe, name),
-        ),
-        yes,
-    )?;
+    let question = format!("Rename universe {} to '{}'?", universe, name);
+    confirm_always(&commands::confirm_question(&client, &question).await, yes)?;
 
     println!(
         "Resolving root place for universe {} ...",
@@ -34,7 +30,9 @@ pub async fn run(global: &GlobalFlags, universe: u64, name: &str, yes: bool) -> 
         root_place_id.to_string().cyan(),
         name.bold()
     );
-    client.rename_place(root_place_id, name).await?;
+    client
+        .rename_place(Some(universe), root_place_id, name)
+        .await?;
 
     println!(
         "{} universe {} renamed to {} (root place {})",
