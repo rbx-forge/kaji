@@ -4,21 +4,23 @@ The first task: make a project turn on one fast flag and one beta feature in Stu
 
 ## 1. Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-flags
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-flags
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-flags = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-flags = { version = "latest", version_prefix = "rbx-flags-v" }
-    ```
-
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-flags "github:rbx-forge/kaji"
-    mise use --pin "rbx-flags[version_prefix=rbx-flags-v]"
+    "github:rbx-forge/rbx-flags" = "0.2.0"
     ```
 
 ## 2. Write the project file

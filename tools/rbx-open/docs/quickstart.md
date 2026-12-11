@@ -4,21 +4,23 @@ The first task: open a project's place in Studio by its name, then join it in th
 
 ## 1. Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-open
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-open
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-open = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-open = { version = "latest", version_prefix = "rbx-open-v" }
-    ```
-
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-open "github:rbx-forge/kaji"
-    mise use --pin "rbx-open[version_prefix=rbx-open-v]"
+    "github:rbx-forge/rbx-open" = "0.3.2"
     ```
 
 ## 2. Name the places

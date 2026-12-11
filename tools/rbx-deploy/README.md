@@ -6,26 +6,21 @@ Declarative Roblox Open Cloud CLI. You write the desired state of an experience 
 
 ## Install
 
-With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z` (`rbx-vX.Y.Z` for this one, after its command), so the alias names the repository and `version_prefix` picks this tool's tags:
-
-```toml
-[tool_alias]
-rbx = "github:rbx-forge/kaji"
-
-[tools]
-rbx = { version = "latest", version_prefix = "rbx-v" }
-```
-
-Or from the command line, which writes the same two entries with the version pinned:
+With [Rokit](https://github.com/rojo-rbx/rokit):
 
 ```sh
-mise config set tool_alias.rbx "github:rbx-forge/kaji"
-mise use --pin "rbx[version_prefix=rbx-v]"
+rokit add rbx-forge/rbx-deploy rbx
 ```
 
-The command, the alias and the tag prefix are all `rbx`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
+Or with [mise](https://mise.jdx.dev):
 
-Neither? Every release publishes one archive per platform on the [releases page](https://github.com/rbx-forge/kaji/releases). `gh attestation verify <archive> --repo rbx-forge/kaji` proves an archive was built by this repository's release workflow; the `SHA256SUMS` beside them only catch a corrupt download. On Linux, take `x86_64-unknown-linux-musl` if the gnu build reports a missing `GLIBC_...` version.
+```sh
+mise use --pin github:rbx-forge/rbx-deploy
+```
+
+Either one pins the latest release in your project (`rokit.toml` or `mise.toml`), so every machine and CI runner gets the same version. The command is `rbx`. Both read `rbx-forge/rbx-deploy`, the release mirror of the archives built in `rbx-forge/kaji`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
+
+Neither? Every release publishes one archive per platform on the [releases page](https://github.com/rbx-forge/rbx-deploy/releases). `gh attestation verify <archive> --repo rbx-forge/kaji` proves an archive was built by this repository's release workflow; the `SHA256SUMS` beside them only catch a corrupt download. On Linux, take `x86_64-unknown-linux-musl` if the gnu build reports a missing `GLIBC_...` version.
 
 ## Usage
 

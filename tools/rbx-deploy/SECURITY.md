@@ -66,6 +66,8 @@ of which workflow run and commit produced it. Check one before you trust it:
 gh attestation verify rbx-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/kaji
 ```
 
+The same archives are copied to `rbx-forge/rbx-deploy`, so an archive downloaded from there verifies with `--repo rbx-forge/kaji` too.
+
 A release up to 0.22.2, published before the tool moved to this repository, verifies with `--repo rbx-forge/rbx-deploy`.
 
 `SHA256SUMS` is published beside the archives but is not a defence against a

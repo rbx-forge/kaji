@@ -29,24 +29,26 @@ rbx-account qa --player       # switch the Roblox Player instead
 
 ## Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-account
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-account
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-account = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-account = { version = "latest", version_prefix = "rbx-account-v" }
+    "github:rbx-forge/rbx-account" = "0.5.3"
     ```
 
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-account "github:rbx-forge/kaji"
-    mise use --pin "rbx-account[version_prefix=rbx-account-v]"
-    ```
-
-Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. The Windows zip, with a `SHA256SUMS`, is on the [releases page](https://github.com/rbx-forge/kaji/releases).
+Both read `rbx-forge/rbx-account`, the release mirror of the archives built in `rbx-forge/kaji`. The Windows zip, with a `SHA256SUMS`, is on the [releases page](https://github.com/rbx-forge/rbx-account/releases).
 
 ## Requirements
 

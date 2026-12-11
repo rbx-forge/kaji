@@ -6,13 +6,19 @@ Declare Roblox Open Cloud API keys in a file, and keep Roblox in step with it: c
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [Rokit](https://github.com/rojo-rbx/rokit):
 
-```bash
+```sh
+rokit add rbx-forge/rbx-apikey
+```
+
+Or with [mise](https://mise.jdx.dev):
+
+```sh
 mise use --pin github:rbx-forge/rbx-apikey
 ```
 
-It pins the latest release in your project's `mise.toml`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
+Either one pins the latest release in your project (`rokit.toml` or `mise.toml`), so every machine and CI runner gets the same version. Both read `rbx-forge/rbx-apikey`, the release mirror of the archives built in `rbx-forge/kaji`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
 
 Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-apikey/releases), which ships a `SHA256SUMS` alongside the archives, or build from source:
 

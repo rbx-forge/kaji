@@ -35,11 +35,26 @@ That line separates market research from surveillance. It is a design constraint
 
 ## Install
 
-With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
+=== "Rokit"
 
-```sh
-mise use --pin github:rbx-forge/rbx-observe
-```
+    ```sh
+    rokit add rbx-forge/rbx-observe
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-observe
+    ```
+
+=== "mise.toml"
+
+    ```toml
+    [tools]
+    "github:rbx-forge/rbx-observe" = "0.3.4"
+    ```
+
+Both read `rbx-forge/rbx-observe`, the release mirror of the archives built in `rbx-forge/kaji`. See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 Archives for Linux x86_64, Windows x86_64 and macOS Apple Silicon, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-observe/releases). To build from source instead, with Rust 1.88 or newer:
 

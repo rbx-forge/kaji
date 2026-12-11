@@ -21,24 +21,26 @@ rbx-assets check                # offline publish gate for CI: exit 2 if anythin
 
 ## Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-assets
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-assets
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-assets = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-assets = { version = "latest", version_prefix = "rbx-assets-v" }
+    "github:rbx-forge/rbx-assets" = "0.2.1"
     ```
 
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-assets "github:rbx-forge/kaji"
-    mise use --pin "rbx-assets[version_prefix=rbx-assets-v]"
-    ```
-
-Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. Archives for every platform, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/kaji/releases).
+Both read `rbx-forge/rbx-assets`, the release mirror of the archives built in `rbx-forge/kaji`. Archives for every platform, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-assets/releases).
 
 ## Quick start
 

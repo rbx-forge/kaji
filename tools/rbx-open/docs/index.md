@@ -27,24 +27,26 @@ rbx-open prod main --play     # join it in the Roblox client instead
 
 ## Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-open
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-open
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-open = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-open = { version = "latest", version_prefix = "rbx-open-v" }
+    "github:rbx-forge/rbx-open" = "0.3.2"
     ```
 
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-open "github:rbx-forge/kaji"
-    mise use --pin "rbx-open[version_prefix=rbx-open-v]"
-    ```
-
-Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. Archives for Windows, macOS (Apple silicon) and Linux, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/kaji/releases).
+Both read `rbx-forge/rbx-open`, the release mirror of the archives built in `rbx-forge/kaji`. Archives for Windows, macOS (Apple silicon) and Linux, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-open/releases).
 
 ## Requirements
 

@@ -249,7 +249,7 @@ Playtesters can join a switched-off universe, and the Creator Hub stores Limited
 
 Roblox has also answered `504` to an `activate` that worked, so `sync` reads the state back after every switch, whatever the call answered, and a state that does not match is an error rather than a success.
 
-The key route rests on a measurement on a test universe ([#89](https://github.com/rbx-forge/rbx-deploy/issues/89)): with its content questionnaire filed, `activate` took it from private to public and `deactivate` took it back. Without the questionnaire, `activate` answers `403` with a message that reads like a missing scope. Open Cloud's own `PATCH /cloud/v2/universes/<id>` accepts `visibility` in its specification, but answered `200` to `PUBLIC` and changed nothing when tried on 2026-11-30, so it is not used.
+The key route rests on a measurement on a test universe, made on 2026-11-05: with its content questionnaire filed, `activate` took it from private to public and `deactivate` took it back. Without the questionnaire, `activate` answers `403` with a message that reads like a missing scope. Open Cloud's own `PATCH /cloud/v2/universes/<id>` accepts `visibility` in its specification, but answered `200` to `PUBLIC` and changed nothing when tried on 2026-11-30, so it is not used.
 
 ## Write-only fields
 

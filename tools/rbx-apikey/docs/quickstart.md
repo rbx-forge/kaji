@@ -2,9 +2,24 @@
 
 ## 1. Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-apikey
-```
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-apikey
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-apikey
+    ```
+
+=== "mise.toml"
+
+    ```toml
+    [tools]
+    "github:rbx-forge/rbx-apikey" = "0.5.2"
+    ```
 
 New to mise? [Installation](../../../docs/installation.md) starts from nothing.
 

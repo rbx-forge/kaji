@@ -12,21 +12,23 @@ my-game/
 
 ## 1. Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-assets
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-assets
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-assets = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-assets = { version = "latest", version_prefix = "rbx-assets-v" }
-    ```
-
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-assets "github:rbx-forge/kaji"
-    mise use --pin "rbx-assets[version_prefix=rbx-assets-v]"
+    "github:rbx-forge/rbx-assets" = "0.2.1"
     ```
 
 ## 2. Write the config

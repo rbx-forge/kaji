@@ -82,13 +82,19 @@ What each error means, and what to do about it: [Troubleshooting](https://rbx-fo
 
 ## Install
 
-With [mise](https://mise.jdx.dev):
+With [Rokit](https://github.com/rojo-rbx/rokit):
 
-```bash
+```sh
+rokit add rbx-forge/rbx-questionnaire
+```
+
+Or with [mise](https://mise.jdx.dev):
+
+```sh
 mise use --pin github:rbx-forge/rbx-questionnaire
 ```
 
-This pins the latest release in your project's `mise.toml`.
+Either one pins the latest release in your project (`rokit.toml` or `mise.toml`), so every machine and CI runner gets the same version. Both read `rbx-forge/rbx-questionnaire`, the release mirror of the archives built in `rbx-forge/kaji`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
 
 Or take a binary from the [releases page](https://github.com/rbx-forge/rbx-questionnaire/releases), with a `SHA256SUMS` beside them, or build from source with `cargo install --git https://github.com/rbx-forge/kaji rbx-questionnaire --locked`.
 

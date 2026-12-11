@@ -29,7 +29,13 @@ These are the Creator Hub's own endpoints, authenticated with a `.ROBLOSECURITY`
 
 ## Install
 
-=== "mise commands"
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-questionnaire
+    ```
+
+=== "mise"
 
     ```sh
     mise use --pin github:rbx-forge/rbx-questionnaire
@@ -39,10 +45,10 @@ These are the Creator Hub's own endpoints, authenticated with a `.ROBLOSECURITY`
 
     ```toml
     [tools]
-    "github:rbx-forge/rbx-questionnaire" = "0.5.2"
+    "github:rbx-forge/rbx-questionnaire" = "0.5.3"
     ```
 
-Archives for every platform, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-questionnaire/releases).
+Both read `rbx-forge/rbx-questionnaire`, the release mirror of the archives built in `rbx-forge/kaji`. Archives for every platform, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-questionnaire/releases).
 
 ## In 30 seconds
 

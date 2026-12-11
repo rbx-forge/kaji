@@ -4,11 +4,19 @@ Download Roblox assets by id from the command line: images, audio, meshes, model
 
 ## Install
 
-With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
+With [Rokit](https://github.com/rojo-rbx/rokit):
 
-```bash
+```sh
+rokit add rbx-forge/rbx-download
+```
+
+Or with [mise](https://mise.jdx.dev):
+
+```sh
 mise use --pin github:rbx-forge/rbx-download
 ```
+
+Either one pins the latest release in your project (`rokit.toml` or `mise.toml`), so every machine and CI runner gets the same version. Both read `rbx-forge/rbx-download`, the release mirror of the archives built in `rbx-forge/kaji`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
 
 Or take a binary for your platform from the [releases page](https://github.com/rbx-forge/rbx-download/releases), which ships a `SHA256SUMS` alongside the archives, or build from source with Rust 1.88 or newer:
 

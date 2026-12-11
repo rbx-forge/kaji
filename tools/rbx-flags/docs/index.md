@@ -31,24 +31,26 @@ rbx-flags reset             # put back everything rbx-flags wrote
 
 ## Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-flags
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-flags
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-flags = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-flags = { version = "latest", version_prefix = "rbx-flags-v" }
+    "github:rbx-forge/rbx-flags" = "0.2.0"
     ```
 
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-flags "github:rbx-forge/kaji"
-    mise use --pin "rbx-flags[version_prefix=rbx-flags-v]"
-    ```
-
-Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`: the alias names the repository and `version_prefix` picks this tool's tags. The Windows zip, with a `SHA256SUMS`, is on the [releases page](https://github.com/rbx-forge/kaji/releases).
+Both read `rbx-forge/rbx-flags`, the release mirror of the archives built in `rbx-forge/kaji`. The Windows zip, with a `SHA256SUMS`, is on the [releases page](https://github.com/rbx-forge/rbx-flags/releases).
 
 ## Requirements
 

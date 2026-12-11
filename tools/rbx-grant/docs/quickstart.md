@@ -4,21 +4,23 @@ The task: a game's sounds were uploaded by the studio's audio group, and the gam
 
 ## 1. Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-grant
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-grant
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-grant = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-grant = { version = "latest", version_prefix = "rbx-grant-v" }
-    ```
-
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-grant "github:rbx-forge/kaji"
-    mise use --pin "rbx-grant[version_prefix=rbx-grant-v]"
+    "github:rbx-forge/rbx-grant" = "0.1.2"
     ```
 
 ## 2. Get the right key
