@@ -107,7 +107,7 @@ The cookie lives in memory for the run and goes only into the `Cookie` header of
 
 | Tool | Cookie | For |
 | --- | --- | --- |
-| rbx-deploy | some commands | Creating and renaming groups, universes and places with `rbx init`, and the `rbx meta` fields Open Cloud does not expose: [The Studio cookie](../tools/rbx-deploy/docs/cookie.md) |
+| rbx-deploy | some commands | Creating groups with `rbx init`, creating and renaming universes and places when no API key is set (or the key is refused), and the `rbx meta` fields Open Cloud does not expose: [The Studio cookie](../tools/rbx-deploy/docs/cookie.md) |
 | rbx-apikey | every command that manages keys | Roblox's API key administration is not on Open Cloud: [Authentication](../tools/rbx-apikey/docs/reference/authentication.md) |
 | rbx-ops | optional, one command | `group members` with a role lists that role's holders directly: [The Studio cookie](../tools/rbx-ops/docs/reference/configuration.md#the-studio-cookie) |
 | rbx-questionnaire | every command | The Creator Hub's own questionnaire endpoints: [its page](../tools/rbx-questionnaire/docs/index.md) |

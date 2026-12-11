@@ -6,7 +6,7 @@ What the Open Cloud API key needs for each command, gathered from the command pa
 
 | Command | Read | Write |
 | --- | --- | --- |
-| [`init`](../init.md) | no key: cookie only, Open Cloud has no creation endpoint | |
+| [`init`](../init.md) | none: the listings are public | `universe:write` (create-universe), `universe.place:write` (create-place, renames), both on **all experiences**; without a key, the cookie. Groups: cookie only |
 | [`import`](../import.md) | the read scopes of `shop`, `meta` and `config` below | |
 | [`env`](../env.md) | none: local file only | |
 | [`check`, `status`](../check.md) | the read scopes of each tool it finds configured; `--offline` needs none | |

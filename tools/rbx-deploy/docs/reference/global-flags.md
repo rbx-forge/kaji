@@ -18,7 +18,7 @@ Every subcommand accepts these, before or after its name: `rbx --env prod shop s
 
 ## The cookie
 
-For the handful of endpoints Open Cloud does not publish (`init`, some `meta` fields), `rbx` can use the `.ROBLOSECURITY` cookie of a signed-in local Roblox Studio when you set none. It is opt-in: an interactive run asks once, a run with nobody to ask (CI) refuses, and `--auto-cookie` is the standing yes. A session cookie is a full-account credential, strictly more powerful than any scoped key, so it gets its own page: [The Studio cookie](../cookie.md) covers which commands use it, which never will, how it is resolved, and why it is never written to disk.
+For the handful of endpoints Open Cloud does not publish (`init` groups, `init` without a key, some `meta` fields), `rbx` can use the `.ROBLOSECURITY` cookie of a signed-in local Roblox Studio when you set none. It is opt-in: an interactive run asks once, a run with nobody to ask (CI) refuses, and `--auto-cookie` is the standing yes. A session cookie is a full-account credential, strictly more powerful than any scoped key, so it gets its own page: [The Studio cookie](../cookie.md) covers which commands use it, which never will, how it is resolved, and why it is never written to disk.
 
 ## Without a config file
 

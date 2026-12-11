@@ -1,19 +1,20 @@
 # The Studio cookie
 
-`.ROBLOSECURITY` is the only credential `rbx` uses besides the API key. It is a full account session: not scoped, not limited to a universe, and revocable only by signing out everywhere. So `rbx` uses it only where Open Cloud has no endpoint, never as a fallback for a rejected key, and never writes it anywhere.
+`.ROBLOSECURITY` is the only credential `rbx` uses besides the API key. It is a full account session: not scoped, not limited to a universe, and revocable only by signing out everywhere. So `rbx` uses it only where Open Cloud has no endpoint, falls back to it from a refused key only in `rbx init` (see below), and never writes it anywhere.
 
 ## Which commands use it
 
 | Command | What for | Cookie |
 | --- | --- | --- |
-| `rbx init create-group`, `create-universe`, `create-place`, `rename-place`, `rename-universe` | Open Cloud cannot create or rename these | **required** |
+| `rbx init create-group` | Open Cloud cannot create a group | **required** |
+| `rbx init create-universe`, `create-place`, `rename-place`, `rename-universe` | Without an API key. With one, the key is used, and the cookie only if Roblox refuses the key ([details](init.md#credentials)) | **required** without a key, else not needed |
 | `rbx init list-groups` | "The groups you are in" needs a session | **required** |
 | `rbx init list-universes`, `list-places` | These listings are public | not needed |
 | `rbx meta init`, `rbx meta pull` | Reading `server_fill`, `allow_copying`, `studio_access_to_apis_allowed`, `mesh_and_image_apis_allowed`, `beta_mode`. Without a cookie they are skipped and reported | optional |
 | `rbx meta sync` | Reading those fields back before it plans, when the config declares one: without a cookie they are compared with the lockfile. Writing them, plus `visibility = "limited"` with its `audience`, and the audience for `public` or `private` when the key cannot change it | optional to read, **required to write those fields** |
 | `rbx import` | Its place listing is public; the `meta` step it runs resolves the cookie as usual | not needed for the listing |
 
-Everything else (`place`, `config`, `shop`, `rtbf`, `check`, `env`, `probe`) is key-only or offline. A `403` from Open Cloud is never retried with the cookie.
+Everything else (`place`, `config`, `shop`, `rtbf`, `check`, `env`, `probe`) is key-only or offline. A `403` from Open Cloud is never retried with the cookie, except on `rbx init`'s creation and rename routes, where a `401` or `403` means nothing was made and the run already has a cookie without asking (`--cookie`, `RBX_COOKIE` or `--auto-cookie`): [When the key is refused](init.md#when-the-key-is-refused).
 
 The [cookie-only fields](meta-config.md#cookie-only-fields) of `rbx meta` are listed with their Roblox feature requests: each one stops needing the cookie when Roblox ships a key route for it.
 
@@ -47,8 +48,8 @@ The commands that write with the cookie first check the session with one call to
 | --- | --- |
 | `rbx meta sync` with a cookie-only field in the plan | The Open Cloud half landing and the cookie half not |
 | `rbx init create-group` | Paying 100 Robux for a call about to be refused |
-| `rbx init create-universe`, `create-place` | A creation followed by a failed rename |
-| `rbx init rename-place`, `rename-universe` | A public read mistaken for permission |
+| `rbx init create-universe`, `create-place`, without a key | A creation followed by a failed rename |
+| `rbx init rename-place`, `rename-universe`, without a key | A public read mistaken for permission |
 
 The check runs once per process. A network failure or a 5xx is a warning, not "session expired". The confirmation then names the account:
 

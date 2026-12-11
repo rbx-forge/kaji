@@ -45,7 +45,7 @@ A .ROBLOSECURITY cookie is required for this command. Pass --cookie, set RBX_COO
 a Roblox Studio session is signed in on this machine and was not used: sending it needs --auto-cookie, or set RBX_COOKIE to a value you chose. Nothing was sent.
 ```
 
-**Fix.** On your machine, run the command from a terminal and answer `y`, or pass `--auto-cookie`. In CI, set `RBX_COOKIE` from a secret, or keep the command out of CI. Which commands need a cookie: [The Studio cookie](cookie.md#which-commands-use-it).
+**Fix.** On your machine, run the command from a terminal and answer `y`, or pass `--auto-cookie`. In CI, set `RBX_COOKIE` from a secret, or keep the command out of CI. `rbx init` creating or renaming a universe or a place needs no cookie when an API key is set ([Credentials](init.md#credentials)). Which commands need a cookie: [The Studio cookie](cookie.md#which-commands-use-it).
 
 ### The cookie is empty
 
