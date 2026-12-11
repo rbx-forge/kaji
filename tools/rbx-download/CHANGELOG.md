@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-11
+
+### Changed
+
+- First release built in rbx-forge/kaji; the same archives are published in rbx-forge/rbx-download as before, so `rokit add` and `mise use github:rbx-forge/rbx-download` keep working.
+
 ## [0.4.3] - 2026-12-07
 
 ### Security
