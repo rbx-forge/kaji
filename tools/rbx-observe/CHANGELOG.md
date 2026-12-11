@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-11
+
+### Changed
+
+- First release built in rbx-forge/kaji; the same archives are published in rbx-forge/rbx-observe as before, so `rokit add` and `mise use github:rbx-forge/rbx-observe` keep working.
+
 ## [0.3.3] - 2026-12-07
 
 ### Security
@@ -136,10 +142,11 @@ First release. Installable through Rokit.
   workflow on annotated tags, Dependabot for Actions, contribution and security
   files, issue and PR templates, DCO sign-off from the first commit.
 
-[Unreleased]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.3...HEAD
-[0.3.3]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/rbx-forge/rbx-observe/compare/v0.3.0...v0.3.1
-[0.3.0]: https://github.com/rbx-forge/rbx-observe/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/rbx-forge/rbx-observe/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/rbx-forge/rbx-observe/releases/tag/v0.1.0
+[Unreleased]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.3.4...HEAD
+[0.3.4]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.3.3...rbx-observe-v0.3.4
+[0.3.3]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.3.2...rbx-observe-v0.3.3
+[0.3.2]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.3.1...rbx-observe-v0.3.2
+[0.3.1]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.3.0...rbx-observe-v0.3.1
+[0.3.0]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.2.0...rbx-observe-v0.3.0
+[0.2.0]: https://github.com/rbx-forge/kaji/compare/rbx-observe-v0.1.0...rbx-observe-v0.2.0
+[0.1.0]: https://github.com/rbx-forge/kaji/releases/tag/rbx-observe-v0.1.0
