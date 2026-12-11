@@ -31,6 +31,12 @@ Each tool is released on its own, with its own changelog and binaries for Window
 
 One Cargo workspace covers every tool. Build and test one tool at a time with `-p <crate>`.
 
+## Releasing
+
+A release is cut by hand, per tool: date the `## [Unreleased]` section of its `CHANGELOG.md`, bump the version of the crate that ships the binary, and push an annotated `<binary>-vX.Y.Z` tag. Before releasing, run `scripts/release-plan.sh` or read the `Release plan` issue, which `release-plan.yml` refreshes on every push to `main` and every Monday. Both say, for each tool, which commits landed since its last tag in its own code, in a crate it depends on (`tools/rbx-core/` first of all) and in `Cargo.lock` for a package it links, and whether its Unreleased section has entries.
+
+A tool whose rbx-core changed needs a release even when its own code did not, because the binary people install is built from rbx-core's code. Give it a changelog line that says so, such as "Built on rbx-core with the fix for X." The plan reports it as `release due` until it is tagged.
+
 ## Licence
 
 [MPL-2.0](LICENSE), for every tool.
