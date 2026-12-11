@@ -1,6 +1,6 @@
 # rbx init
 
-Create a group, a universe and its places from the command line, and record them in `rbxplace.toml` as you go. Open Cloud cannot create these, so `rbx init` uses the [session cookie](cookie.md).
+Create a group, a universe and its places from the command line, and record them in `rbxplace.toml` as you go. Universes and places are created and renamed with your Open Cloud API key when one is set, and with the [session cookie](cookie.md) otherwise; groups take the cookie only. See [Credentials](#credentials).
 
 ```sh
 rbx init create-group --name "My Studio" --icon assets/group-icon.png --public --record
@@ -11,6 +11,42 @@ rbx init create-place --universe-id 987654321 --name "Lobby" --place lobby
 Each step writes what it created into `rbxplace.toml`, so no id is copied by hand. Missing names are asked for on a terminal. Every question comes before the creation, which cannot be undone.
 
 Already have a group and universes? `rbx init list-universes --group <id>` prints the ids; write the envs yourself ([the file](env.md#the-file)) and check with `rbx env list`.
+
+## Credentials
+
+| Command | With `RBX_API_KEY` / `--api-key` set | Without a key |
+| --- | --- | --- |
+| `create-universe` | the key, `universe:write` (plus `universe.place:write` for `--name`) | the cookie |
+| `create-place` | the key, `universe.place:write` | the cookie |
+| `rename-place`, `rename-universe` | the key, `universe.place:write` | the cookie |
+| `create-group`, `list-groups` | the cookie: Roblox takes no key for these | the cookie |
+| `list-universes`, `list-places` | nothing | nothing |
+
+Without a key, nothing changes: every command sends the requests it always did. A blank `RBX_API_KEY=` counts as no key.
+
+!!! warning "Both scopes on all experiences"
+    Roblox refuses these routes to a key whose scope is narrowed to some experiences, even to the very universe being written to. Measured on 2026-12-11:
+
+    - `universe:write` bound to one experience: `403 Scope must be configured to allow all resources.` on universe creation.
+    - `universe.place:write` bound to the universe in the path: `403 Resources not authorized.` on place creation.
+
+    Grant both on **all experiences**. With [rbx-apikey](../../rbx-apikey/docs/configuration.md), that is `all_universes = true` on the key's entry.
+
+Roblox documented the two creation routes for API keys on 2026-12-10, marked **Experimental**: their behaviour may change. What was measured with them:
+
+- A universe made with a key is private and inactive, named `<user>'s Place: <date>_1` until renamed. `--name` renames its root place through Open Cloud (`PATCH /cloud/v2/universes/{universe}/places/{place}`), and the universe follows.
+- `--group` works with a key whose owner holds the top role in the group. Without `--group`, the universe goes to the key's owner. `--user` or `[owner] type = "user"` cannot pick anyone else: Roblox creates under whoever owns the credential.
+- `rename-place` with a key needs the place's universe: `--universe-id`, or the env of `rbxplace.toml` that lists the place.
+- The confirmation names the credential (`With the API key from --api-key / RBX_API_KEY: ...`) rather than an account, since no Roblox route says who owns a key.
+
+### When the key is refused
+
+A `401` or a `403` on these routes means Roblox refused the key before doing anything, so nothing was created or renamed. `rbx init` then says which scope the key needs and that it has to cover all experiences, and:
+
+- falls back to the cookie with a warning, if the run already has one without asking anybody: `--cookie`, `RBX_COOKIE`, or `--auto-cookie`;
+- otherwise stops and gives both ways out: give the key the scope on all experiences, or unset `RBX_API_KEY` (and drop `--api-key`) to use the cookie.
+
+Any other failure never falls back. A `400` is the key accepted and the request refused (a bad `--template-place-id` answers `400 Invalid template place.`), which the cookie would not change. After a `5xx` or a network error the universe or place may exist, and sending the request again with the cookie could make a second one, which cannot be deleted.
 
 ## Commands
 
@@ -82,6 +118,7 @@ If several envs use the universe, pass `--env`.
 | --- | --- |
 | `--place` | The place **id** (required) |
 | `--name` | New name (required) |
+| `--universe-id` | The place's universe. Only with an API key, and only when no env of `rbxplace.toml` lists the place |
 | `--yes` / `-y` | Skip the confirmation |
 
 !!! warning "`--place` is an id here"
