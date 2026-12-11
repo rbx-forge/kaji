@@ -4,9 +4,24 @@ The task: pull a handful of public assets (a few decals and a sound for the lobb
 
 ## 1. Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-download
-```
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-download
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-download
+    ```
+
+=== "mise.toml"
+
+    ```toml
+    [tools]
+    "github:rbx-forge/rbx-download" = "0.4.4"
+    ```
 
 Check it is on your `PATH`:
 

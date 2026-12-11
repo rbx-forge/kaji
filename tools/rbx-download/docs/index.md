@@ -28,11 +28,26 @@ It downloads and nothing else: no upload, no listing of an account's assets, no 
 
 ## Install
 
-With [mise](https://mise.jdx.dev), which pins the latest release in your project's config:
+=== "Rokit"
 
-```sh
-mise use --pin github:rbx-forge/rbx-download
-```
+    ```sh
+    rokit add rbx-forge/rbx-download
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-download
+    ```
+
+=== "mise.toml"
+
+    ```toml
+    [tools]
+    "github:rbx-forge/rbx-download" = "0.4.4"
+    ```
+
+Both read `rbx-forge/rbx-download`, the release mirror of the archives built in `rbx-forge/kaji`. See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 Archives for Linux x86_64, Windows x86_64 and macOS Apple Silicon, with a `SHA256SUMS`, are on the [releases page](https://github.com/rbx-forge/rbx-download/releases). To build from source instead, with Rust 1.88 or newer:
 

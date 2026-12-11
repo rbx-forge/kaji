@@ -4,21 +4,23 @@ The first task: give a project's QA account an alias, switch Studio to it, and s
 
 ## 1. Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-account
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-account
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx-account = "github:rbx-forge/kaji"
-
     [tools]
-    rbx-account = { version = "latest", version_prefix = "rbx-account-v" }
-    ```
-
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx-account "github:rbx-forge/kaji"
-    mise use --pin "rbx-account[version_prefix=rbx-account-v]"
+    "github:rbx-forge/rbx-account" = "0.5.3"
     ```
 
 Windows only: see [the platform note](index.md).

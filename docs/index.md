@@ -117,22 +117,37 @@ The library the tools share is [rbx-core](../tools/rbx-core/README.md). Not a to
 
 ## Install
 
-Each tool installs on its own, with [mise](https://mise.jdx.dev): pick a tool's tab for its command.
+Each tool installs on its own, with [Rokit](https://github.com/rojo-rbx/rokit) or [mise](https://mise.jdx.dev): pick a tool's tab for its commands.
 
 New to mise, or setting up a game's CI? See [Installation](installation.md), then [Authentication](authentication.md).
 
-The tools released from this repository, under tags `<tool>-vX.Y.Z`, are installed through an alias that names the repository; `version_prefix` picks the tool's tags. The other tools are still released from their own repositories until their first release from here, so their command names those.
+Every tool is built and released in this repository. Each release is also published in the tool's own repository, `rbx-forge/<tool>`, with the same archives: that is what both commands read.
 
 === "rbx-deploy"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx "github:rbx-forge/kaji"
-    mise use --pin "rbx[version_prefix=rbx-v]"
+    rokit add rbx-forge/rbx-deploy rbx
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-deploy
     ```
 
     The command is `rbx`.
 
 === "rbx-apikey"
+
+    With Rokit:
+
+    ```sh
+    rokit add rbx-forge/rbx-apikey
+    ```
+
+    With mise:
 
     ```sh
     mise use --pin github:rbx-forge/rbx-apikey
@@ -140,18 +155,41 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 
 === "rbx-questionnaire"
 
+    With Rokit:
+
+    ```sh
+    rokit add rbx-forge/rbx-questionnaire
+    ```
+
+    With mise:
+
     ```sh
     mise use --pin github:rbx-forge/rbx-questionnaire
     ```
 
 === "rbx-ops"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx-ops "github:rbx-forge/kaji"
-    mise use --pin "rbx-ops[version_prefix=rbx-ops-v]"
+    rokit add rbx-forge/rbx-ops
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-ops
     ```
 
 === "rbx-observe"
+
+    With Rokit:
+
+    ```sh
+    rokit add rbx-forge/rbx-observe
+    ```
+
+    With mise:
 
     ```sh
     mise use --pin github:rbx-forge/rbx-observe
@@ -159,12 +197,27 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 
 === "rbx-assets"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx-assets "github:rbx-forge/kaji"
-    mise use --pin "rbx-assets[version_prefix=rbx-assets-v]"
+    rokit add rbx-forge/rbx-assets
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-assets
     ```
 
 === "rbx-download"
+
+    With Rokit:
+
+    ```sh
+    rokit add rbx-forge/rbx-download
+    ```
+
+    With mise:
 
     ```sh
     mise use --pin github:rbx-forge/rbx-download
@@ -172,30 +225,58 @@ The tools released from this repository, under tags `<tool>-vX.Y.Z`, are install
 
 === "rbx-grant"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx-grant "github:rbx-forge/kaji"
-    mise use --pin "rbx-grant[version_prefix=rbx-grant-v]"
+    rokit add rbx-forge/rbx-grant
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-grant
     ```
 
 === "rbx-open"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx-open "github:rbx-forge/kaji"
-    mise use --pin "rbx-open[version_prefix=rbx-open-v]"
+    rokit add rbx-forge/rbx-open
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-open
     ```
 
 === "rbx-account"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx-account "github:rbx-forge/kaji"
-    mise use --pin "rbx-account[version_prefix=rbx-account-v]"
+    rokit add rbx-forge/rbx-account
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-account
     ```
 
 === "rbx-flags"
 
+    With Rokit:
+
     ```sh
-    mise config set tool_alias.rbx-flags "github:rbx-forge/kaji"
-    mise use --pin "rbx-flags[version_prefix=rbx-flags-v]"
+    rokit add rbx-forge/rbx-flags
+    ```
+
+    With mise:
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-flags
     ```
 
 Each tool's page has the other ways to install it: a binary from its releases, or a build from source.

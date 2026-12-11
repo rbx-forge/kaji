@@ -6,9 +6,24 @@ No key, no cookie, no sign-in: every step reads what a logged-out visitor sees.
 
 ## 1. Install
 
-```sh
-mise use --pin github:rbx-forge/rbx-observe
-```
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-observe
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-observe
+    ```
+
+=== "mise.toml"
+
+    ```toml
+    [tools]
+    "github:rbx-forge/rbx-observe" = "0.3.4"
+    ```
 
 ## 2. Find the experiences
 

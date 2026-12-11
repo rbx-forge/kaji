@@ -4,7 +4,13 @@ From nothing to a filed declaration: write the questions into a file, answer the
 
 ## 1. Install
 
-=== "mise commands"
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-questionnaire
+    ```
+
+=== "mise"
 
     ```sh
     mise use --pin github:rbx-forge/rbx-questionnaire
@@ -14,7 +20,7 @@ From nothing to a filed declaration: write the questions into a file, answer the
 
     ```toml
     [tools]
-    "github:rbx-forge/rbx-questionnaire" = "0.5.2"
+    "github:rbx-forge/rbx-questionnaire" = "0.5.3"
     ```
 
 ## 2. Name the universe

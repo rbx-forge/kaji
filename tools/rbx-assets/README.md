@@ -13,24 +13,21 @@ Full documentation: <https://rbx-forge.github.io/kaji/rbx-assets/>, or [docs/](d
 
 ## Install
 
-With [mise](https://mise.jdx.dev), in the project's `mise.toml`. Every tool of the repository is released from `rbx-forge/kaji` under tags `<tool>-vX.Y.Z`, so the alias names the repository and `version_prefix` picks this tool's tags:
+With [Rokit](https://github.com/rojo-rbx/rokit):
 
-```toml
-[tool_alias]
-rbx-assets = "github:rbx-forge/kaji"
-
-[tools]
-rbx-assets = { version = "latest", version_prefix = "rbx-assets-v" }
+```sh
+rokit add rbx-forge/rbx-assets
 ```
 
-Or from the command line, which writes the same two entries with the version pinned:
+Or with [mise](https://mise.jdx.dev):
 
-```bash
-mise config set tool_alias.rbx-assets "github:rbx-forge/kaji"
-mise use --pin "rbx-assets[version_prefix=rbx-assets-v]"
+```sh
+mise use --pin github:rbx-forge/rbx-assets
 ```
 
-Or take a binary from the [releases page](https://github.com/rbx-forge/kaji/releases), which ships a zip per platform and a `SHA256SUMS`, or build from source:
+Either one pins the latest release in your project (`rokit.toml` or `mise.toml`), so every machine and CI runner gets the same version. Both read `rbx-forge/rbx-assets`, the release mirror of the archives built in `rbx-forge/kaji`. Global pins, upgrades and CI: [Installation](https://rbx-forge.github.io/kaji/installation/).
+
+Or take a binary from the [releases page](https://github.com/rbx-forge/rbx-assets/releases), which ships a zip per platform and a `SHA256SUMS`, or build from source:
 
 ```bash
 cargo install --git https://github.com/rbx-forge/kaji rbx-assets-cli --locked

@@ -57,5 +57,9 @@ Each release archive carries a build provenance attestation, a signed
 statement of which workflow run and commit produced it:
 
 ```sh
-gh attestation verify rbx-apikey-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/rbx-apikey
+gh attestation verify rbx-apikey-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/kaji
 ```
+
+The same archives are copied to `rbx-forge/rbx-apikey`, so an archive downloaded from there verifies with `--repo rbx-forge/kaji` too.
+
+A release up to 0.5.1, published before the tool moved to this repository, verifies with `--repo rbx-forge/rbx-apikey`.

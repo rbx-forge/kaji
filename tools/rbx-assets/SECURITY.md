@@ -58,3 +58,5 @@ statement of which workflow run and commit produced it:
 ```sh
 gh attestation verify rbx-assets-v0.0.0-x86_64-unknown-linux-gnu.zip --repo rbx-forge/kaji
 ```
+
+The same archives are copied to `rbx-forge/rbx-assets`, so an archive downloaded from there verifies with `--repo rbx-forge/kaji` too.

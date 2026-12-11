@@ -2,4 +2,4 @@
 
 Top-level binary that dispatches subcommands to the rbx-* domain crates. See [the workspace README](../../README.md) for usage.
 
-Part of [`rbx-forge/rbx-deploy`](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy). Not published as a standalone crate.
+Part of [`rbx-deploy`](https://github.com/rbx-forge/kaji/tree/main/tools/rbx-deploy). Not published as a standalone crate.

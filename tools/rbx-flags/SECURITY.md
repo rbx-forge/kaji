@@ -55,3 +55,5 @@ statement of which workflow run and commit produced it:
 ```sh
 gh attestation verify rbx-flags-v0.0.0-x86_64-pc-windows-msvc.zip --repo rbx-forge/kaji
 ```
+
+The same archives are copied to `rbx-forge/rbx-flags`, so an archive downloaded from there verifies with `--repo rbx-forge/kaji` too.

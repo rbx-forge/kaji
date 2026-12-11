@@ -18,24 +18,26 @@ rbx check --env all                                # exit 2 on drift, for CI
 
 ## Install
 
+=== "Rokit"
+
+    ```sh
+    rokit add rbx-forge/rbx-deploy rbx
+    ```
+
+=== "mise"
+
+    ```sh
+    mise use --pin github:rbx-forge/rbx-deploy
+    ```
+
 === "mise.toml"
 
     ```toml
-    [tool_alias]
-    rbx = "github:rbx-forge/kaji"
-
     [tools]
-    rbx = { version = "latest", version_prefix = "rbx-v" }
+    "github:rbx-forge/rbx-deploy" = "0.22.3"
     ```
 
-=== "mise commands"
-
-    ```sh
-    mise config set tool_alias.rbx "github:rbx-forge/kaji"
-    mise use --pin "rbx[version_prefix=rbx-v]"
-    ```
-
-Every tool of the repository is released from `rbx-forge/kaji`, rbx-deploy under tags `rbx-vX.Y.Z`, after its command: the alias names the repository and `version_prefix` picks this tool's tags. The command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/kaji/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
+Both read `rbx-forge/rbx-deploy`, the release mirror of the archives built in `rbx-forge/kaji`. The command is `rbx`. Archives for every platform are on the [releases page](https://github.com/rbx-forge/rbx-deploy/releases). See [Installation](../../../docs/installation.md) for global pins, upgrades and CI.
 
 ## Commands
 
