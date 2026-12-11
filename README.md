@@ -21,7 +21,19 @@ Documentation for every tool: <https://rbx-forge.github.io/kaji/>.
 
 ## Install
 
-Each tool is released on its own, with its own changelog and binaries for Windows, macOS and Linux. Its README gives the install command.
+Each tool is released on its own, with its own changelog and binaries for Windows, macOS and Linux, from its own repository `rbx-forge/<tool>`. With [Rokit](https://github.com/rojo-rbx/rokit):
+
+```sh
+rokit add rbx-forge/rbx-ops
+```
+
+With [mise](https://mise.jdx.dev):
+
+```sh
+mise use --pin github:rbx-forge/rbx-ops
+```
+
+Replace `rbx-ops` with the tool you want. rbx-deploy's command is `rbx`, which Rokit needs to be told: `rokit add rbx-forge/rbx-deploy rbx`. rbx-account and rbx-flags are Windows only. More in [Installation](https://rbx-forge.github.io/kaji/installation/).
 
 ## Layout
 
