@@ -5,7 +5,7 @@
 //!
 //! `apis.roblox.com/legacy-develop/v1/universes/{id}/activate|deactivate`,
 //! with a key holding `legacy-universe:manage`. Measured on a test universe on
-//! 2026-11-05 (rbx-forge/rbx-deploy#89), once its content questionnaire was
+//! 2026-11-05, once its content questionnaire was
 //! filed: `activate` took an inactive private universe to active and public,
 //! `deactivate` took it back to inactive and private. `activate` answered
 //! **504** on the call that worked, so the status is not the result: the state

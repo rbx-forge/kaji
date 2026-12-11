@@ -126,7 +126,8 @@ pub async fn regenerate(url: Option<&str>) -> Result<()> {
 /// Refuse unless the output directory is already there.
 ///
 /// `OUTPUT_FILE` is relative to the working directory, so it only names
-/// anything from a checkout of this repository. Creating the parents instead
+/// anything from a checkout of this tool (`tools/rbx-apikey` of the kaji
+/// repository). Creating the parents instead
 /// (what this used to do) turned running the command from anywhere else into a
 /// junk `./src/data/catalog.json` and a success message, which is the one
 /// outcome nobody wants: the catalog is embedded with `include_str!`, so a
@@ -135,7 +136,7 @@ fn ensure_writable_from_here(path: &Path) -> Result<()> {
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty());
     match dir {
         Some(dir) if !dir.is_dir() => bail!(
-            "no {} directory here, so this is not a checkout of rbx-forge/rbx-apikey.\n\
+            "no {} directory here, so this is not a checkout of rbx-forge/kaji (tools/rbx-apikey).\n\
              \n\
              `catalog regenerate` rewrites the catalog in the source tree, and the catalog is \
              compiled into the binary, so a rebuild is what applies it. Either:\n  \
@@ -935,7 +936,7 @@ mod tests {
 
         let err = ensure_writable_from_here(&path).unwrap_err().to_string();
 
-        assert!(err.contains("rbx-forge/rbx-apikey"), "{err}");
+        assert!(err.contains("rbx-forge/kaji (tools/rbx-apikey)"), "{err}");
         assert!(
             !dir.path().join("src").exists(),
             "created the parents anyway"
