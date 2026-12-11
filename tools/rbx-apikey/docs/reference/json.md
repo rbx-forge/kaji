@@ -33,7 +33,7 @@ Optional fields are absent rather than `null`. `schema_version` is `1`.
 }
 ```
 
-`secret_backend` is `lockfile`, `file`, or `external` for a key printed with `--stdout` (then `secret_present` is `false`: the secret is not held here). `secret_readable` is `false` when the secret's file is there and could not be read; `secret_present` is then `false` too, and the error, which names the file, is in the human form only. `declared` without `created` is pending; `created` without `declared` is an orphan. Lockfile fields are absent for a key never created. `days_until_expiry` is the whole days left, `0` being under a day. From the second of expiry it is negative: `-1` within the first day after, then `-1` minus the whole days since. It is absent without expiry. Not combinable with `--expiry-only`.
+`all_universes` is present, and `true`, for a key declared with `all_universes = true`: its universe-target scopes cover every experience, and `universe_ids` stays empty. `secret_backend` is `lockfile`, `file`, or `external` for a key printed with `--stdout` (then `secret_present` is `false`: the secret is not held here). `secret_readable` is `false` when the secret's file is there and could not be read; `secret_present` is then `false` too, and the error, which names the file, is in the human form only. `declared` without `created` is pending; `created` without `declared` is an orphan. Lockfile fields are absent for a key never created. `days_until_expiry` is the whole days left, `0` being under a day. From the second of expiry it is negative: `-1` within the first day after, then `-1` minus the whole days since. It is absent without expiry. Not combinable with `--expiry-only`.
 
 ## rbx-apikey list --remote --json
 

@@ -68,8 +68,9 @@ pub fn run(expiry_only: bool, sort: Option<&str>, format: OutputFormat) -> Resul
         });
         for name in &names {
             let key_cfg = config::get(&cfg, name);
+            let all_universes = key_cfg.is_some_and(|k| k.all_universes);
             document.push(match lock::get(&lk, name) {
-                None => KeyEntry::pending(name),
+                None => KeyEntry::pending(name).with_all_universes(all_universes),
                 Some(entry) => {
                     let resolved = secret_store::stored_backend(&cfg, key_cfg, name, Some(entry));
                     let state = secret_state(&resolved, entry);
@@ -83,6 +84,7 @@ pub fn run(expiry_only: bool, sort: Option<&str>, format: OutputFormat) -> Resul
                         state.present,
                         &resolved.backend,
                     );
+                    let key = key.with_all_universes(all_universes);
                     if state.readable {
                         key
                     } else {
@@ -174,7 +176,9 @@ pub fn run(expiry_only: bool, sort: Option<&str>, format: OutputFormat) -> Resul
             }
             println!("    id:        {}", entry.cloud_auth_id);
             println!("    creator:   user_id={}", entry.creator_id);
-            if !universe_ids.is_empty() {
+            if key_cfg.is_some_and(|k| k.all_universes) {
+                println!("    universes: all experiences");
+            } else if !universe_ids.is_empty() {
                 println!("    universes: {}", universe_ids.join(", "));
             }
             println!("    expires:   {}", expiry_str);

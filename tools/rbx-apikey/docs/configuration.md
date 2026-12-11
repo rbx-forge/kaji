@@ -41,6 +41,7 @@ expiration_days = 30
 | `envs` | Env names from `rbxplace.toml`, or a table of groups: see [One key per environment](#one-key-per-environment) |
 | `universe_ids` | Universes by id, used as written |
 | `place_ids` | Places by id, each resolved once to its universe and cached |
+| `all_universes` | `true` scopes the key's universe-target scopes to **every** experience the owner has (`*`). Does not combine with `envs`, `universe_ids` or `place_ids`, and `default_envs` is not applied to it. Default `false`. See [Targets](#targets) |
 | `group_ids`, `user_ids` | Targets for group and user scopes. One or the other on a key with a creator scope (`asset`, ...): Roblox keeps only the group targets of a key that names both, so the file is refused. Declare two keys |
 | `datastores` | Restrict data store scopes to named stores. See [below](#data-store-restrictions) |
 | `name` | Display name on Roblox (default: the key) |
@@ -58,8 +59,25 @@ expiration_days = 30
 
 Targets live in the file only. `--env`, `--place`, `--universe-id` and `--place-id` are refused on key subcommands (except [`can-manage`](commands.md#rbx-apikey-can-manage) and [`doctor`](doctor.md)): a universe given on `create` would be forgotten by the next `update`.
 
-- `envs`, `universe_ids` and `place_ids` combine. `default_envs` applies only to a key naming none of them.
+- `envs`, `universe_ids` and `place_ids` combine. `default_envs` applies only to a key naming none of them, and not to one with `all_universes = true`.
+- A key that resolves to no universe is scoped to all of them, which is what `all_universes = true` says on purpose. It is the only way to get that in a project with `default_envs`, and it is refused beside `envs`, `universe_ids` or `place_ids`, which name the opposite. Scopes that target a creator or nothing (`asset`, `thumbnail`, ...) are the same with or without it.
+- `status --remote` reports `UNIVERSE_DRIFT` for a key Roblox stores on all experiences while the file names some, or the reverse.
 - The universes resolved from envs are recorded in the lockfile, under `[envs.<name>]`. If `rbxplace.toml` later points an env elsewhere, `create`, `update`, `regenerate`, `delete` and `status` refuse and show the change. To accept it, delete that `[envs.<name>]` section of the lockfile, not a key's entry, then `rbx-apikey update` the keys on that env so their scopes follow. A key's entry is the only record of a live key: without it, `create` would make a second one.
+
+### A key on all experiences
+
+Some Roblox routes refuse a key narrowed to one experience. The experience and place creation routes (the ones `rbx init` uses) answer `403` ("Scope must be configured to allow all resources." or "Resources not authorized.") to `universe:write` and `universe.place:write` on a named universe. Such a key has no experience to name yet, so it is declared on all of them:
+
+```toml
+[keys.creator]
+scopes = ["universe:write", "universe.place:write"]
+all_universes = true
+expiration_days = 7
+allowed_cidrs = ["203.0.113.7/32"]
+```
+
+!!! warning "This key can change every experience the owner has"
+    `all_universes = true` is not a convenience for a key that merely lacks a universe: it gives the key its scopes on every experience of the account or group that created it, including ones made later. Keep it short-lived with `expiration_days`, restrict it with `allowed_cidrs` (or `default_allowed_cidrs`), and delete it once the experiences exist, then use a key narrowed with `envs` or `universe_ids` for day-to-day work.
 
 ## One key per environment
 

@@ -381,7 +381,7 @@ fn refuse_targeting_flags(command: &ApikeyCommands, global: &GlobalFlags) -> Res
     }
     anyhow::bail!(
         "{} not read by this command: a key targets what {} declares for it. Name the \
-         targets there, with envs, universe_ids or place_ids under [keys.<name>].",
+         targets there, with envs, universe_ids, place_ids or all_universes under [keys.<name>].",
         given.join(", "),
         config::FILE
     )

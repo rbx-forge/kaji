@@ -13,6 +13,7 @@ fn key_with_scopes(scope_specs: Vec<ScopeSpec>) -> KeyConfig {
         env_group: None,
         universe_ids: Vec::new(),
         place_ids: Vec::new(),
+        all_universes: false,
         group_ids: vec![],
         user_ids: vec![],
         scopes: scope_specs,

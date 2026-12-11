@@ -56,6 +56,11 @@ pub struct KeyConfig {
     /// Places this key targets, each standing for the universe it belongs to,
     /// resolved when the key is built and cached in the lockfile.
     pub place_ids: Vec<u64>,
+    /// The key's universe-target scopes cover every experience the owner has
+    /// (`targetParts: ["*"]`), instead of the universes named above. Mutually
+    /// exclusive with `envs`, `universe_ids` and `place_ids`, and the only way
+    /// to opt out of `settings.default_envs` for a key that names no target.
+    pub all_universes: bool,
     pub group_ids: Vec<u64>,
     pub user_ids: Vec<u64>,
     pub scopes: Vec<ScopeSpec>,
@@ -243,6 +248,15 @@ pub struct RawKey {
     /// `universe_ids`.
     #[serde(default)]
     place_ids: Option<Vec<u64>>,
+    /// Scope this key's universe-target scopes to every experience the owner
+    /// has (`targetParts: ["*"]`) instead of naming any. Roblox's experience
+    /// and place creation routes refuse `universe:write` and
+    /// `universe.place:write` narrowed to one experience, so a key that
+    /// creates experiences needs this. Does not combine with `envs`,
+    /// `universe_ids` or `place_ids`, and `settings.default_envs` is not
+    /// applied to it. Defaults to false.
+    #[serde(default)]
+    all_universes: Option<bool>,
     /// Group ids this key acts on behalf of, for scopes that take a group
     /// target rather than a universe.
     #[serde(default)]
@@ -541,12 +555,35 @@ fn parse_key(
         }
     }
 
+    let all_universes = raw.all_universes.unwrap_or(false);
+    if all_universes {
+        let mut clashing = Vec::new();
+        if raw.envs.is_some() {
+            clashing.push("envs");
+        }
+        if raw.universe_ids.as_ref().is_some_and(|v| !v.is_empty()) {
+            clashing.push("universe_ids");
+        }
+        if raw.place_ids.as_ref().is_some_and(|v| !v.is_empty()) {
+            clashing.push("place_ids");
+        }
+        if !clashing.is_empty() {
+            bail!(
+                "[keys.{name}]: all_universes = true targets every experience, so it does not \
+                 combine with {}. Remove {} or set all_universes = false.",
+                clashing.join(", "),
+                if clashing.len() == 1 { "it" } else { "them" }
+            );
+        }
+    }
+
     let base = KeyConfig {
         readonly: raw.readonly.unwrap_or(false),
         envs: Vec::new(),
         env_group: None,
         universe_ids: raw.universe_ids.unwrap_or_default(),
         place_ids: raw.place_ids.unwrap_or_default(),
+        all_universes,
         group_ids: raw.group_ids.unwrap_or_default(),
         user_ids: raw.user_ids.unwrap_or_default(),
         scopes,
@@ -867,9 +904,13 @@ pub fn get_allowed_cidrs(cfg: &Config, key_cfg: &KeyConfig) -> Vec<String> {
 /// `settings.default_envs`, but only for a key that targets no universe at all.
 ///
 /// A key that names `universe_ids` or `place_ids` has said what it targets, and
-/// adding the default envs on top would widen it past what was written.
+/// adding the default envs on top would widen it past what was written. A key
+/// with `all_universes` has said it too, in the other direction: it targets
+/// every experience, so no env is added to it.
 pub fn effective_envs(cfg: &Config, key_cfg: &KeyConfig) -> Vec<String> {
-    if !key_cfg.envs.is_empty() {
+    if key_cfg.all_universes {
+        Vec::new()
+    } else if !key_cfg.envs.is_empty() {
         key_cfg.envs.clone()
     } else if key_cfg.universe_ids.is_empty() && key_cfg.place_ids.is_empty() {
         cfg.settings.default_envs.clone()
@@ -999,6 +1040,7 @@ mod tests {
             env_group: None,
             universe_ids: Vec::new(),
             place_ids: Vec::new(),
+            all_universes: false,
             group_ids: vec![],
             user_ids: vec![],
             scopes: vec![spec],
@@ -1386,6 +1428,87 @@ mod tests {
         // Named envs beside ids are kept: both are targets.
         k.envs = vec!["dev".into()];
         assert_eq!(effective_envs(&cfg, &k), vec!["dev".to_string()]);
+    }
+
+    // ------------------------------------------------------------------
+    // all_universes
+    // ------------------------------------------------------------------
+
+    #[test]
+    fn all_universes_is_read_from_the_key_and_defaults_to_false() {
+        let cfg = load_text(
+            "all-universes",
+            "[keys.creator]\nscopes = [\"universe:write\", \"universe.place:write\"]\n\
+             all_universes = true\n\n\
+             [keys.plain]\nscopes = [\"universe:read\"]\n\n\
+             [keys.off]\nscopes = [\"universe:read\"]\nall_universes = false\nenvs = [\"dev\"]\n",
+        )
+        .unwrap();
+        assert!(cfg.keys["creator"].all_universes);
+        assert!(!cfg.keys["plain"].all_universes);
+        assert!(!cfg.keys["off"].all_universes);
+    }
+
+    /// The point of the option: a project with `default_envs` has no other way
+    /// to declare a key on all experiences.
+    #[test]
+    fn all_universes_turns_the_default_envs_off() {
+        let cfg = cfg_with_settings(Settings {
+            default_enabled: true,
+            default_envs: vec!["fallback".into()],
+            ..Default::default()
+        });
+        let mut k = key_with("universe:write");
+        assert_eq!(effective_envs(&cfg, &k), vec!["fallback".to_string()]);
+
+        k.all_universes = true;
+        assert!(effective_envs(&cfg, &k).is_empty());
+    }
+
+    #[test]
+    fn all_universes_beside_a_target_is_refused_naming_the_key() {
+        for (label, extra, named) in [
+            ("au-envs", "envs = [\"dev\"]", "envs"),
+            (
+                "au-universes",
+                "universe_ids = [1234567890]",
+                "universe_ids",
+            ),
+            ("au-places", "place_ids = [109876543210987]", "place_ids"),
+        ] {
+            let text = format!(
+                "[keys.creator]\nscopes = [\"universe:write\"]\nall_universes = true\n{extra}\n"
+            );
+            let error = format!("{:#}", load_text(label, &text).unwrap_err());
+            assert!(error.contains("[keys.creator]"), "{label}: {error}");
+            assert!(error.contains("all_universes"), "{label}: {error}");
+            assert!(error.contains(named), "{label}: {error}");
+        }
+    }
+
+    #[test]
+    fn all_universes_beside_a_table_of_env_groups_is_refused() {
+        let error = load_text(
+            "au-groups",
+            "[keys.creator]\nscopes = [\"universe:write\"]\nall_universes = true\n\n\
+             [keys.creator.envs]\nci = [\"dev\"]\n",
+        )
+        .unwrap_err();
+        let error = format!("{error:#}");
+        assert!(error.contains("[keys.creator]"), "{error}");
+        assert!(error.contains("envs"), "{error}");
+    }
+
+    /// Empty lists name nothing, so they say nothing against the flag.
+    #[test]
+    fn all_universes_beside_empty_id_lists_loads() {
+        let cfg = load_text(
+            "au-empty",
+            "[keys.creator]\nscopes = [\"universe:write\"]\nall_universes = true\n\
+             universe_ids = []\nplace_ids = []\n",
+        )
+        .unwrap();
+        assert!(cfg.keys["creator"].all_universes);
     }
 
     #[test]

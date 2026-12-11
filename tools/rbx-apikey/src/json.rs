@@ -118,6 +118,11 @@ pub struct KeyEntry {
     /// `[envs.<name>]` table. Empty when none of them are synced yet, which is
     /// the case the human listing prints no `universes:` line for.
     pub universe_ids: Vec<String>,
+    /// `all_universes = true` in the key's declaration: its universe-target
+    /// scopes cover every experience, which `universe_ids` cannot say.
+    /// **Absent** unless true.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub all_universes: bool,
     /// As Roblox stored it, full precision. The human listing shortens it to
     /// the date. **Absent** for a key that never expires, and for one that was
     /// never created.
@@ -174,12 +179,19 @@ impl KeyEntry {
             id: None,
             creator_id: None,
             universe_ids: Vec::new(),
+            all_universes: false,
             expires_at: None,
             days_until_expiry: None,
             secret_present: None,
             secret_backend: None,
             secret_readable: None,
         }
+    }
+
+    /// The same entry, marked as declared with `all_universes`.
+    pub(crate) fn with_all_universes(mut self, all_universes: bool) -> Self {
+        self.all_universes = all_universes;
+        self
     }
 
     /// The same entry, for a key whose secret file is there and could not be
@@ -211,6 +223,7 @@ impl KeyEntry {
             id: Some(entry.cloud_auth_id.clone()),
             creator_id: Some(entry.creator_id.to_string()),
             universe_ids: universe_ids.iter().map(u64::to_string).collect(),
+            all_universes: false,
             expires_at: expiry(entry.expires_at.as_deref()).map(str::to_string),
             days_until_expiry: days_until(entry.expires_at.as_deref()),
             secret_present: Some(secret_present),
@@ -371,7 +384,7 @@ pub struct StatusEntry {
     pub name: String,
     /// `HEALTHY`, `PENDING`, `EXPIRED`, `EXPIRING_SOON`, `ORPHAN_LOCK`,
     /// `ORPHAN_REMOTE`, `SECRET_MISSING`, `SECRET_UNREADABLE`, `DISABLED`,
-    /// `CREATOR_DRIFT` or `CHECK_FAILED`: the
+    /// `CREATOR_DRIFT`, `UNIVERSE_DRIFT` or `CHECK_FAILED`: the
     /// same word the human form prints beside the glyph.
     pub status: String,
     /// True only for `HEALTHY`, so a consumer can gate on one field without
