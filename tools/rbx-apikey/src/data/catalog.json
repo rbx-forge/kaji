@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-10",
-  "source_url": "https://github.com/Roblox/creator-docs/blob/8e4567e7c7d1905eb160a7b44ccfbe2fc87526fa/content/en-us/reference/cloud/openapi.json",
+  "version": "2026-12-11",
+  "source_url": "https://github.com/Roblox/creator-docs/blob/06a91e64e134a0927703e2248da057b08030642d/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
     "ad.billing": {
@@ -44,6 +44,19 @@
       ],
       "target_type": "universe"
     },
+    "business-account": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "creator"
+    },
+    "creator-hub": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
     "creator-store": {
       "operations": [
         "read"
@@ -70,6 +83,12 @@
         "write"
       ],
       "target_type": "universe"
+    },
+    "devex": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
     },
     "extended-services": {
       "operations": [
@@ -375,7 +394,27 @@
       ],
       "target_type": "universe"
     },
+    "universe.commerce-product": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
+    },
+    "universe.content-quality": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
+    },
     "universe.event": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
+    },
+    "universe.fee-deposit": {
       "operations": [
         "read",
         "write"
@@ -481,6 +520,13 @@
       "operations": [
         "delete",
         "read"
+      ],
+      "target_type": "none"
+    },
+    "user.profile": {
+      "operations": [
+        "read",
+        "write"
       ],
       "target_type": "none"
     },
