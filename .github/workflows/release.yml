@@ -382,3 +382,14 @@ jobs:
           files: |
             ${{ needs.resolve.outputs.binary }}-v${{ needs.resolve.outputs.version }}-*.zip
             SHA256SUMS
+
+  # The same archives, copied to the tool's own repository as `vX.Y.Z`, which
+  # is where Rokit and `mise use github:rbx-forge/<tool>` install from. See
+  # mirror.yml.
+  mirror:
+    name: Mirror
+    needs: publish
+    uses: ./.github/workflows/mirror.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

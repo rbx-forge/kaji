@@ -1,0 +1,129 @@
+name: Mirror a release
+
+# Copies the kaji release `<binary>-vX.Y.Z` to the tool's own repository,
+# rbx-forge/<tool>, as `vX.Y.Z`, with the same archives and SHA256SUMS.
+#
+# Rokit installs only from a repository whose tags are `vX.Y.Z` or `X.Y.Z` and
+# whose "Latest" release belongs to the tool, which a repository of eleven
+# tools cannot offer: `rokit add rbx-forge/kaji` fails on the `rbx-` of
+# `rbx-v0.22.3`. The mirror gives Rokit that shape, and lets
+# `mise use github:rbx-forge/<tool>` work without an alias. The mirrors hold
+# no source: a README that points here, and the releases.
+#
+# release.yml calls this once a release is published. Run it by hand to copy a
+# release that already exists:
+#   gh workflow run mirror.yml -f tag=rbx-ops-v0.5.1
+# Running it twice is safe: a mirror release that already exists gets its
+# archives replaced, not duplicated.
+#
+# The token comes from the repository's GitHub App (the one the spec bots
+# use), which must be installed on every mirror repository with contents
+# write. A new tool needs its mirror repository, that installation, and one
+# entry in the list below.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The kaji tag to copy, for example rbx-ops-v0.5.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Mirror repository and version
+        id: target
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^(rbx(-[a-z]+)*)-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; then
+            echo "::error::Tag '$TAG' is not of the form <binary>-vX.Y.Z."
+            exit 1
+          fi
+          binary="${BASH_REMATCH[1]}"
+          version="${BASH_REMATCH[3]}"
+          # Keyed by binary, as release.yml's allow-list. rbx-deploy ships the
+          # `rbx` binary and kept its repository name.
+          case "$binary" in
+            rbx) repo=rbx-deploy ;;
+            rbx-account|rbx-apikey|rbx-assets|rbx-download|rbx-flags|rbx-grant|rbx-observe|rbx-open|rbx-ops|rbx-questionnaire)
+              repo="$binary" ;;
+            *)
+              echo "::error::'$binary' has no mirror repository (see the list in mirror.yml)."
+              exit 1 ;;
+          esac
+          {
+            echo "repo=$repo"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Token for the mirror repository
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.SPEC_BOT_APP_ID }}
+          private-key: ${{ secrets.SPEC_BOT_PRIVATE_KEY }}
+          owner: rbx-forge
+          repositories: ${{ steps.target.outputs.repo }}
+
+      # Taken from the published kaji release rather than from the build
+      # artifacts, so the mirror carries exactly the bytes that were attested
+      # and published here, and a hand run can copy any past release.
+      - name: Download the kaji release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets
+          ls -l assets
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > notes.md
+          {
+            echo
+            echo "---"
+            echo
+            echo "Built and published in rbx-forge/kaji as [\`$TAG\`](https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG); the archives here are the same files. Check one with \`gh attestation verify <zip> --repo $GITHUB_REPOSITORY\`."
+          } >> notes.md
+
+      - name: Publish in the mirror
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          MIRROR: rbx-forge/${{ steps.target.outputs.repo }}
+          VERSION: ${{ steps.target.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$MIRROR" >/dev/null 2>&1; then
+            echo "$MIRROR already has $tag: replacing its archives."
+            gh release upload "$tag" assets/* --repo "$MIRROR" --clobber
+            exit 0
+          fi
+          # "Latest" is what Rokit installs when no version is given: it goes
+          # to this release unless it is a pre-release, or an older version
+          # copied after a newer one.
+          if [[ "$VERSION" == *-* ]]; then
+            flags=(--prerelease --latest=false)
+          else
+            newest="$( { gh release list --repo "$MIRROR" --exclude-pre-releases --limit 100 --json tagName -q '.[].tagName' | sed 's/^v//'; echo "$VERSION"; } | sort -V | tail -n 1)"
+            if [ "$newest" = "$VERSION" ]; then
+              flags=(--latest)
+            else
+              flags=(--latest=false)
+            fi
+          fi
+          gh release create "$tag" assets/* --repo "$MIRROR" --target main \
+            --title "$tag" --notes-file notes.md "${flags[@]}"
+          echo "Published https://github.com/$MIRROR/releases/tag/$tag"
