@@ -138,16 +138,6 @@ const SKIPPED_CRATES: &[(&str, &str)] = &[
 const KNOWN_UNDOCUMENTED: &[(&str, &str, &str)] = &[
     (
         "https://apis.roblox.com",
-        "/universes/v1/universes/create",
-        "legacy universe creation, used by `rbx init`; undocumented",
-    ),
-    (
-        "https://apis.roblox.com",
-        "/universes/v1/user/universes/{}/places",
-        "legacy place creation, used by `rbx init`; undocumented",
-    ),
-    (
-        "https://apis.roblox.com",
         "/experience-releases/v1beta1/experience_releases_api/release_status",
         "v1beta1 release-status API behind the creator dashboard; undocumented",
     ),
@@ -274,6 +264,14 @@ const NOT_CALLED_ON_PURPOSE: &[(&str, &str, &str)] = &[
          sibling path and fetches the bytes of a chosen one through \
          `asset-delivery-api`, so the middle step has nothing to add: nothing \
          here asks a question that the listing has not already answered.",
+    ),
+    (
+        "https://apis.roblox.com",
+        "/assets/v1/assets/{assetId}/versions/{versionNumber}:changeState",
+        "Changes the state of an asset version, such as publishing it, as a \
+         long-running operation. Nothing here makes a version that waits to be \
+         published: `rbx meta` uploads each image as a new asset, and `rbx place` \
+         publishes with the place upload itself.",
     ),
     (
         "https://apis.roblox.com",
