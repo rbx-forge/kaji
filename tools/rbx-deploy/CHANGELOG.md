@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-12
+
 ### Added
 
 - `rbx init create-universe`, `create-place`, `rename-place` and `rename-universe` use the API key when `RBX_API_KEY` or `--api-key` is set, through the creation routes Roblox documented for keys on 2026-12-10 (Experimental) and the Open Cloud place `PATCH` for names. The key needs `universe:write` and `universe.place:write` granted on all experiences: Roblox refuses a key narrowed to some of them. When Roblox refuses the key (a `401` or a `403`, so nothing was made), the command says which scope is missing and falls back to a cookie the run already has without asking (`--cookie`, `RBX_COOKIE` or `--auto-cookie`), or stops with both ways out. Without a key, nothing changes. `create-group` and `list-groups` stay cookie-only and say so when only a key is set.
