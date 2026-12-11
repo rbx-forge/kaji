@@ -4,6 +4,7 @@ use anyhow::Result;
 use colored::Colorize;
 
 use crate::api::RbxClient;
+use crate::commands;
 use crate::record::{self, NewPlace};
 use rbx_core::confirm::confirm_always;
 use rbx_core::GlobalFlags;
@@ -35,21 +36,18 @@ pub async fn run(
         yes,
     )?;
 
-    let client = RbxClient::for_flags(global);
+    // The API key when the run has one, the cookie otherwise, as in
+    // create-universe.
+    let client = RbxClient::for_writes(global);
 
     // #63: this run creates a place and may then rename it. A session that
     // dies between the two leaves a place named after nothing. Checked ahead
-    // of the prompt so the question can name the account, too.
+    // of the prompt so the question can name the account, too. A keyed
+    // client holds no cookie, and this sends nothing.
     client.require_valid_session().await?;
-    let account = client.known_account().await;
 
-    confirm_always(
-        &rbx_core::session::as_account(
-            account.as_ref(),
-            &build_prompt(universe, name, new_place.as_ref()),
-        ),
-        yes,
-    )?;
+    let question = build_prompt(universe, name, new_place.as_ref());
+    confirm_always(&commands::confirm_question(&client, &question).await, yes)?;
 
     println!(
         "Creating place inside universe {} ...",
@@ -103,14 +101,19 @@ async fn finish(
             place_id.to_string().cyan(),
             new_name.bold()
         );
-        client.rename_place(place_id, new_name).await.map_err(|e| {
-            record::name_not_applied(
-                e,
-                "place",
-                new_place.is_some(),
-                &format!("rbx init rename-place --place {place_id} --name \"<name>\""),
+        // With a key, the rename that follows needs the universe as well, so
+        // the command it suggests carries it. Without one, the old line.
+        let retry = if client.uses_api_key() {
+            format!(
+                "rbx init rename-place --place {place_id} --universe-id {universe} --name \"<name>\""
             )
-        })?;
+        } else {
+            format!("rbx init rename-place --place {place_id} --name \"<name>\"")
+        };
+        client
+            .rename_place(Some(universe), place_id, new_name)
+            .await
+            .map_err(|e| record::name_not_applied(e, "place", new_place.is_some(), &retry))?;
         println!("  name: {}", new_name.bold());
     }
 

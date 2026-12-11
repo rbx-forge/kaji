@@ -5,6 +5,7 @@ use colored::Colorize;
 
 use crate::api::universes::CreateUniverseResponse;
 use crate::api::RbxClient;
+use crate::commands;
 use crate::record::{self, NewEnv};
 use rbx_core::confirm::confirm_always;
 use rbx_core::owner::{Owner, OwnerType};
@@ -18,11 +19,12 @@ use rbx_core::GlobalFlags;
 enum ResolvedOwner {
     /// Roblox `groupId=` query param.
     Group(u64),
-    /// Roblox-side default: the cookie's user.
+    /// Roblox-side default: the cookie's user, or the API key's owner.
     SelfUser,
     /// `[owner]` from rbxplace.toml told us "user X", so we explicitly target
     /// that user. Today Roblox only differentiates "no groupId" (== self) from
-    /// "groupId=X". We accept the override but warn if it doesn't match self.
+    /// "groupId=X", with the cookie and with a key alike: the id is never
+    /// sent, and the universe goes to whoever the credential belongs to.
     User(u64),
 }
 
@@ -57,33 +59,41 @@ pub async fn run(
         yes,
     )?;
 
-    let client = RbxClient::for_flags(global);
+    // The API key when the run has one, the cookie otherwise. A refused key
+    // falls back to the cookie only when that asks nobody anything: see
+    // `api::keyed`.
+    let client = RbxClient::for_writes(global);
+    let keyed = client.uses_api_key();
 
     // #63: creating a universe is irreversible, and this run goes on to rename
     // it and record it in rbxplace.toml. The session is checked before any of
-    // that, so a dead cookie costs a re-run rather than a stray universe.
+    // that, so a dead cookie costs a re-run rather than a stray universe. A
+    // keyed client holds no cookie, and this sends nothing.
     //
     // Ahead of the prompt, so the question can name the account it resolved:
     // auto-detection follows whichever account Studio is signed into, and an
     // owner id in the question does not tell you which session is about to
     // create under it.
     client.require_valid_session().await?;
-    let account = client.known_account().await;
 
-    confirm_always(
-        &rbx_core::session::as_account(
-            account.as_ref(),
-            &build_prompt(resolved, name, new_env.as_ref()),
-        ),
-        yes,
-    )?;
+    let question = build_prompt(resolved, name, new_env.as_ref(), keyed);
+    confirm_always(&commands::confirm_question(&client, &question).await, yes)?;
 
     match resolved {
         ResolvedOwner::Group(gid) => println!(
             "Creating universe under group {} ...",
             gid.to_string().bold()
         ),
+        ResolvedOwner::SelfUser if keyed => {
+            println!("Creating universe under the API key owner's account ...")
+        }
         ResolvedOwner::SelfUser => println!("Creating universe under your user ..."),
+        // The id is not sent: Roblox creates under the key's owner, and
+        // `[owner]` naming a user is a hope that it is this one.
+        ResolvedOwner::User(uid) if keyed => println!(
+            "Creating universe under user {} (Roblox uses the API key's owner) ...",
+            uid.to_string().bold()
+        ),
         ResolvedOwner::User(uid) => println!(
             "Creating universe under user {} (your account) ...",
             uid.to_string().bold()
@@ -142,7 +152,7 @@ async fn finish(
             new_name.bold()
         );
         client
-            .rename_place(response.root_place_id, new_name)
+            .rename_place(Some(response.universe_id), response.root_place_id, new_name)
             .await
             .map_err(|e| {
                 record::name_not_applied(
@@ -286,7 +296,12 @@ fn from_owner(owner: Owner) -> ResolvedOwner {
 
 /// The confirmation is the last gate before the irreversible call, so it
 /// summarizes every decision made above, including the rbxplace.toml entry.
-fn build_prompt(resolved: ResolvedOwner, name: Option<&str>, new_env: Option<&NewEnv>) -> String {
+fn build_prompt(
+    resolved: ResolvedOwner,
+    name: Option<&str>,
+    new_env: Option<&NewEnv>,
+    keyed: bool,
+) -> String {
     let subject = match name {
         Some(n) => format!("Create universe '{n}'"),
         None => "Create a new universe".to_string(),
@@ -294,6 +309,7 @@ fn build_prompt(resolved: ResolvedOwner, name: Option<&str>, new_env: Option<&Ne
     let target = match resolved {
         ResolvedOwner::Group(gid) => format!(" under group {gid}"),
         ResolvedOwner::User(uid) => format!(" under user {uid}"),
+        ResolvedOwner::SelfUser if keyed => " on the API key owner's account".to_string(),
         ResolvedOwner::SelfUser => " on your account".to_string(),
     };
     let recorded = match new_env {
@@ -331,7 +347,12 @@ mod tests {
             env: "test".to_string(),
             place: "main".to_string(),
         };
-        let prompt = build_prompt(ResolvedOwner::Group(42), Some("My Game"), Some(&target));
+        let prompt = build_prompt(
+            ResolvedOwner::Group(42),
+            Some("My Game"),
+            Some(&target),
+            false,
+        );
         assert_eq!(
             prompt,
             "Create universe 'My Game' under group 42 and record it as [test]?"
@@ -340,13 +361,24 @@ mod tests {
 
     #[test]
     fn prompt_without_recording_keeps_the_original_wording() {
-        let prompt = build_prompt(ResolvedOwner::Group(42), None, None);
+        let prompt = build_prompt(ResolvedOwner::Group(42), None, None, false);
         assert_eq!(prompt, "Create a new universe under group 42?");
     }
 
     #[test]
     fn prompt_covers_self_owned_universes() {
-        let prompt = build_prompt(ResolvedOwner::SelfUser, Some("Solo"), None);
+        let prompt = build_prompt(ResolvedOwner::SelfUser, Some("Solo"), None, false);
         assert_eq!(prompt, "Create universe 'Solo' on your account?");
+    }
+
+    /// With a key, "your account" would be the wrong words: the universe goes
+    /// to the key's owner, who need not be whoever runs the command.
+    #[test]
+    fn a_keyed_prompt_names_the_key_owner_rather_than_you() {
+        let prompt = build_prompt(ResolvedOwner::SelfUser, Some("Solo"), None, true);
+        assert_eq!(
+            prompt,
+            "Create universe 'Solo' on the API key owner's account?"
+        );
     }
 }

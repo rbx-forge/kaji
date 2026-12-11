@@ -1,6 +1,9 @@
 pub mod groups;
+mod keyed;
 pub mod places;
 pub mod universes;
+
+pub(crate) use keyed::QuietCookie;
 
 use anyhow::Result;
 use rbx_core::api::{execute_with_retry, ApiBase, CsrfToken};
@@ -15,6 +18,14 @@ const DEVELOP_HOST: &str = "https://develop.roblox.com";
 const GROUPS_HOST: &str = "https://groups.roblox.com";
 const USERS_HOST: &str = "https://users.roblox.com";
 const GAMES_HOST: &str = "https://games.roblox.com";
+
+/// What a cookie-only command says when the run has a key and no cookie.
+///
+/// Measured on 2026-12-11: Roblox offers no route that takes an API key for
+/// creating a group, listing the groups and roles of an account, or saying who
+/// the caller is. Without this, the key a user set reads as ignored.
+const COOKIE_ONLY: &str = "An API key is set, but this command takes the session cookie only: \
+     Roblox accepts no Open Cloud API key for creating a group or listing an account's groups.";
 
 const DEFAULT_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
     (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -37,9 +48,21 @@ pub struct RbxClient {
     /// different auth and different shapes; collapsing them would hide which
     /// call goes where, which is most of what this module has to get right.
     hosts: Hosts,
+    /// The Open Cloud key the creating and renaming calls write with, when
+    /// the run has one. Set, it replaces the cookie for those calls: no
+    /// session check, no CSRF dance. See `keyed`.
+    api_key: Option<String>,
+    /// The cookie a refused key may fall back to, present only when using it
+    /// asks nobody anything. See [`QuietCookie`].
+    fallback: Option<QuietCookie>,
+    /// A key was set on a client built for the cookie, which is what a
+    /// cookie-only command (`create-group`, `list-groups`) says when there is
+    /// no cookie: the key is not ignored by mistake, Roblox takes none there.
+    key_set: bool,
 }
 
 /// Every host `rbx-init` reaches, so a test can move them together.
+#[derive(Clone)]
 pub(crate) struct Hosts {
     /// `apis.roblox.com`: universe and place creation.
     pub(crate) apis: ApiBase,
@@ -74,16 +97,56 @@ impl RbxClient {
             cookie_refused: false,
             csrf_token: CsrfToken::new(),
             hosts: Hosts::default(),
+            api_key: None,
+            fallback: None,
+            key_set: false,
         }
     }
 
     /// The client for a command's flags: the cookie they resolve to, and
     /// whether `RBX_COOKIE=` refused one, so a command that needs it says
     /// that rather than suggest Studio, which the empty value keeps out.
+    ///
+    /// For the commands that take the cookie only, whatever else is set:
+    /// `create-group`, `list-groups` and the two listings. The creating and
+    /// renaming commands call [`Self::for_writes`].
     pub fn for_flags(global: &rbx_core::GlobalFlags) -> Self {
         let mut client = Self::new(global.resolve_cookie());
         client.cookie_refused = global.cookie_refused();
+        client.key_set = rbx_core::api::present_api_key(global.api_key.as_deref()).is_some();
         client
+    }
+
+    /// The client for `create-universe`, `create-place`, `rename-place` and
+    /// `rename-universe`: the API key when the run has one, the cookie
+    /// otherwise.
+    ///
+    /// With a key, the cookie is not resolved at all, so a run that has one
+    /// is never asked about a Studio session it is not going to use. What a
+    /// refused key may fall back to is decided here, from the flags alone,
+    /// and resolved only if the key is refused. See [`QuietCookie`].
+    ///
+    /// Without a key, this is [`Self::for_flags`], and every request is the
+    /// one these commands always sent.
+    pub fn for_writes(global: &rbx_core::GlobalFlags) -> Self {
+        match rbx_core::api::present_api_key(global.api_key.as_deref()) {
+            Some(key) => Self::with_api_key(key, QuietCookie::from_flags(global)),
+            None => Self::for_flags(global),
+        }
+    }
+
+    /// A client that writes with `key`, and falls back to `fallback` when
+    /// Roblox refuses it.
+    pub(crate) fn with_api_key(key: &str, fallback: Option<QuietCookie>) -> Self {
+        let mut client = Self::new(None);
+        client.api_key = Some(key.to_string());
+        client.fallback = fallback;
+        client
+    }
+
+    /// Whether the creating and renaming calls go through the API key.
+    pub(crate) fn uses_api_key(&self) -> bool {
+        self.api_key.is_some()
     }
 
     /// Point every host at one server. Tests only.
@@ -120,13 +183,18 @@ impl RbxClient {
     /// rotated during the run (`rbx_core::cookie`) is the one a retry sends.
     pub(crate) fn cookie(&self) -> Result<&str> {
         self.cookie.as_deref().ok_or_else(|| {
-            if self.cookie_refused {
-                return anyhow::anyhow!(rbx_core::session::EMPTY_COOKIE);
+            let error = if self.cookie_refused {
+                anyhow::anyhow!(rbx_core::session::EMPTY_COOKIE)
+            } else {
+                anyhow::anyhow!(
+                    "A .ROBLOSECURITY cookie is required for this command. Pass --cookie, set \
+                     RBX_COOKIE, or sign in to Roblox Studio locally."
+                )
+            };
+            if self.key_set {
+                return error.context(COOKIE_ONLY);
             }
-            anyhow::anyhow!(
-                "A .ROBLOSECURITY cookie is required for this command. Pass --cookie, set \
-                 RBX_COOKIE, or sign in to Roblox Studio locally."
-            )
+            error
         })
     }
 
