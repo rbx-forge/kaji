@@ -1,8 +1,9 @@
 //! Turn parsed `KeyConfig` + cached owners into the `ScopeDef[]` payload Roblox expects.
 //!
 //! Catalog `target_type` drives the shape of `targetParts`:
-//!   - "universe"           → one entry per universe_id
-//!   - "universe-datastore" → one entry per universe_id; per-datastore entries are appended separately
+//!   - "universe"           → one entry per universe_id, or ["*"] for a key with
+//!     `all_universes` (and for one that resolves to no universe)
+//!   - "universe-datastore" → as "universe"; per-datastore entries are appended separately
 //!   - "creator"            → one entry per group/user (`G<id>` / `U<id>`) or per universe owner
 //!   - "none"               → single entry with ["*"]
 
@@ -94,7 +95,12 @@ fn emit_for_scope(
     }
 
     // "universe" or "universe-datastore" → one entry per universe_id (or "*" if none).
-    let uids = universe_ids_as_strings(universe_ids);
+    // `all_universes` asks for the "*" outright, so a stray id never narrows it.
+    let uids = if key_cfg.all_universes {
+        Vec::new()
+    } else {
+        universe_ids_as_strings(universe_ids)
+    };
     if uids.is_empty() {
         out.push(ScopeDef {
             scope_type: spec.scope_type.clone(),
@@ -259,6 +265,7 @@ mod tests {
             env_group: None,
             universe_ids: Vec::new(),
             place_ids: Vec::new(),
+            all_universes: false,
             group_ids: vec![],
             user_ids: vec![],
             scopes: vec![ScopeSpec {
@@ -533,6 +540,57 @@ mod tests {
             r.scopes[0].operations,
             vec!["read".to_string(), "write".to_string()]
         );
+    }
+
+    /// `universe` and `universe.place` on all experiences: what the experience
+    /// creation routes accept, and what `universe_ids` cannot say.
+    #[test]
+    fn all_universes_emits_the_wildcard_for_universe_target_scopes() {
+        let mut key = k("universe", &["write"]);
+        key.scopes.push(ScopeSpec {
+            scope_type: "universe.place".to_string(),
+            operations: vec!["write".to_string()],
+        });
+        key.scopes.push(ScopeSpec {
+            scope_type: "universe-datastores.control".to_string(),
+            operations: vec!["list".to_string()],
+        });
+        key.all_universes = true;
+
+        let r = build(&key, &[], &[]);
+
+        assert_eq!(r.scopes.len(), 3, "{:?}", r.scopes);
+        for scope in &r.scopes {
+            assert_eq!(scope.target_parts, vec!["*".to_string()], "{scope:?}");
+        }
+        assert!(r.warnings.is_empty());
+    }
+
+    /// A universe id handed in beside the flag does not narrow it.
+    #[test]
+    fn all_universes_is_not_narrowed_by_a_stray_universe_id() {
+        let mut key = k("universe", &["write"]);
+        key.all_universes = true;
+
+        let r = build(&key, &[111], &[]);
+
+        assert_eq!(r.scopes.len(), 1);
+        assert_eq!(r.scopes[0].target_parts, vec!["*".to_string()]);
+    }
+
+    /// Creator and none targets are the same with and without the flag.
+    #[test]
+    fn all_universes_leaves_creator_and_none_targets_alone() {
+        let mut creator = k("asset", &["read"]);
+        creator.group_ids = vec![99];
+        creator.all_universes = true;
+        let r = build(&creator, &[], &[]);
+        assert_eq!(r.scopes[0].target_parts, vec!["G99".to_string()]);
+
+        let mut none = k("thumbnail", &["read"]);
+        none.all_universes = true;
+        let r = build(&none, &[], &[]);
+        assert_eq!(r.scopes[0].target_parts, vec!["*".to_string()]);
     }
 
     #[test]

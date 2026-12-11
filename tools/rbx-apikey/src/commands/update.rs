@@ -327,6 +327,9 @@ pub(crate) fn build_description(
     if let Some(d) = &key_cfg.description {
         return d.clone();
     }
+    if key_cfg.all_universes {
+        return format!("Managed declaratively ({}). All experiences.", name);
+    }
     if !universe_ids.is_empty() {
         let ids: Vec<String> = universe_ids.iter().map(|u| u.to_string()).collect();
         return format!(

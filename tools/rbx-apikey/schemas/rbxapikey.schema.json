@@ -77,6 +77,14 @@
       "description": "One `[keys.<name>]` table: a single API key's declaration.",
       "type": "object",
       "properties": {
+        "all_universes": {
+          "description": "Scope this key's universe-target scopes to every experience the owner has (`targetParts: [\"*\"]`) instead of naming any. Roblox's experience and place creation routes refuse `universe:write` and `universe.place:write` narrowed to one experience, so a key that creates experiences needs this. Does not combine with `envs`, `universe_ids` or `place_ids`, and `settings.default_envs` is not applied to it. Defaults to false.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
         "allowed_cidrs": {
           "description": "IP allowlist for this key, overriding `default_allowed_cidrs`.",
           "type": [

@@ -25,6 +25,7 @@ enum Status {
     SecretUnreadable,
     Disabled,
     CreatorDrift,
+    UniverseDrift,
     CheckFailed,
 }
 
@@ -41,6 +42,7 @@ impl Status {
             Status::SecretUnreadable => "SECRET_UNREADABLE",
             Status::Disabled => "DISABLED",
             Status::CreatorDrift => "CREATOR_DRIFT",
+            Status::UniverseDrift => "UNIVERSE_DRIFT",
             Status::CheckFailed => "CHECK_FAILED",
         }
     }
@@ -220,22 +222,37 @@ async fn remote_verdict(
     let expiry = days
         .map(|d| format!("expires in {}", time_iso::span(d)))
         .unwrap_or_else(|| "no expiry".to_string());
-    match creator_drift(cfg, key_cfg, cached, &answer) {
-        CreatorCheck::Same => (Status::Healthy, expiry),
-        CreatorCheck::NotCompared(why) => (
-            Status::Healthy,
-            format!("{expiry}; creator targets not compared: {why}"),
-        ),
-        CreatorCheck::Drift(differences) => (
-            Status::CreatorDrift,
+    let note = match creator_drift(cfg, key_cfg, cached, &answer) {
+        CreatorCheck::Same => None,
+        CreatorCheck::NotCompared(why) => Some(format!("creator targets not compared: {why}")),
+        CreatorCheck::Drift(differences) => {
+            return (
+                Status::CreatorDrift,
+                format!(
+                    "Roblox stores other creator targets than {} asks for: {} - \
+                     `rbx-apikey update {}` sends them again",
+                    config::FILE,
+                    differences.join("; "),
+                    name
+                ),
+            )
+        }
+    };
+    if let CreatorCheck::Drift(differences) = universe_drift(cfg, key_cfg, &answer) {
+        return (
+            Status::UniverseDrift,
             format!(
-                "Roblox stores other creator targets than {} asks for: {} - \
+                "Roblox stores other universe targets than {} asks for: {} - \
                  `rbx-apikey update {}` sends them again",
                 config::FILE,
                 differences.join("; "),
                 name
             ),
-        ),
+        );
+    }
+    match note {
+        None => (Status::Healthy, expiry),
+        Some(note) => (Status::Healthy, format!("{expiry}; {note}")),
     }
 }
 
@@ -324,6 +341,68 @@ fn creator_drift(
             line.push_str(&format!(" has {} unasked", extra.join(", ")));
         }
         differences.push(line);
+    }
+    if differences.is_empty() {
+        CreatorCheck::Same
+    } else {
+        CreatorCheck::Drift(differences)
+    }
+}
+
+/// Compare, for each universe-targeted scope, whether Roblox stores it on all
+/// experiences (`*`) where the file asks for named ones, or the reverse.
+///
+/// Only that distinction, not which universes: the ids a narrowed key names are
+/// spelled differently from one route to the next and are left to `create`'s
+/// introspect check. The wildcard is the one difference that needs no lockfile
+/// and no owner, and the one `all_universes` makes a declaration of its own,
+/// so a key edited from one to the other is not `HEALTHY` until `update` runs.
+///
+/// A scope type the answer does not list is not compared: that is a missing
+/// scope, which is not this check's to name. Returns `Same` when the answer
+/// cannot be read, since the creator check has already said so.
+fn universe_drift(
+    cfg: &config::Config,
+    key_cfg: &config::KeyConfig,
+    answer: &serde_json::Value,
+) -> CreatorCheck {
+    // What the key asks for: `*` unless it resolves to at least one universe.
+    let asks_all = crate::owner_resolver::targets(cfg, key_cfg).is_empty();
+    let Ok(stored) = stored_scopes(answer) else {
+        return CreatorCheck::Same;
+    };
+
+    let scope_types: BTreeSet<&str> = key_cfg
+        .scopes
+        .iter()
+        .map(|s| s.scope_type.as_str())
+        .filter(|t| {
+            matches!(
+                crate::scope_catalog::lookup(t).target_type.as_deref(),
+                None | Some("universe") | Some("universe-datastore")
+            )
+        })
+        .collect();
+
+    let mut differences = Vec::new();
+    for scope_type in scope_types {
+        let mut listed = stored
+            .iter()
+            .filter(|s| s.scope_type == scope_type)
+            .peekable();
+        if listed.peek().is_none() {
+            continue;
+        }
+        let holds_all = listed.any(|s| s.target_parts.iter().any(|t| t == "*"));
+        if holds_all && !asks_all {
+            differences.push(format!(
+                "{scope_type} is stored on all experiences, the file names some"
+            ));
+        } else if !holds_all && asks_all {
+            differences.push(format!(
+                "{scope_type} is stored on named experiences, the file asks for all"
+            ));
+        }
     }
     if differences.is_empty() {
         CreatorCheck::Same
@@ -671,6 +750,93 @@ mod tests {
 
         assert_eq!(
             creator_drift(&cfg, key, &BTreeMap::new(), &bare),
+            CreatorCheck::Same
+        );
+    }
+
+    fn universe_answer(target: &str) -> serde_json::Value {
+        serde_json::json!({
+            "cloudAuthInfo": { "cloudAuthUserConfiguredProperties": { "scopes": [
+                { "scopeType": "universe", "targetParts": [target], "operations": ["write"] },
+                { "scopeType": "universe.place", "targetParts": [target], "operations": ["write"] }
+            ] } }
+        })
+    }
+
+    const ALL_UNIVERSES_KEY: &str = "[settings]\ndefault_envs = [\"dev\"]\n\n\
+         [keys.creator]\nall_universes = true\n\
+         scopes = [\"universe:write\", \"universe.place:write\"]\n";
+
+    /// A key on all experiences is not drift against itself, `default_envs`
+    /// notwithstanding.
+    #[test]
+    fn an_all_universes_key_stored_on_the_wildcard_is_not_a_drift() {
+        let (_dir, cfg) = load(ALL_UNIVERSES_KEY);
+        let key = config::get(&cfg, "creator").expect("the key");
+
+        assert_eq!(
+            universe_drift(&cfg, key, &universe_answer("*")),
+            CreatorCheck::Same
+        );
+    }
+
+    /// The reading of introspect's spelling, where the wildcard may arrive as
+    /// a scope with no target field at all.
+    #[test]
+    fn an_all_universes_key_matches_a_scope_with_no_target_field() {
+        let (_dir, cfg) = load(ALL_UNIVERSES_KEY);
+        let key = config::get(&cfg, "creator").expect("the key");
+        let answer = serde_json::json!({
+            "cloudAuthInfo": { "cloudAuthUserConfiguredProperties": { "scopes": [
+                { "name": "universe", "operations": ["write"] },
+                { "name": "universe.place", "operations": ["write"] }
+            ] } }
+        });
+
+        assert_eq!(universe_drift(&cfg, key, &answer), CreatorCheck::Same);
+    }
+
+    #[test]
+    fn a_key_roblox_narrowed_while_the_file_asks_for_all_is_a_drift() {
+        let (_dir, cfg) = load(ALL_UNIVERSES_KEY);
+        let key = config::get(&cfg, "creator").expect("the key");
+
+        assert_eq!(
+            universe_drift(&cfg, key, &universe_answer("109876543210987")),
+            CreatorCheck::Drift(vec![
+                "universe is stored on named experiences, the file asks for all".to_string(),
+                "universe.place is stored on named experiences, the file asks for all".to_string(),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_key_roblox_holds_on_all_while_the_file_narrows_it_is_a_drift() {
+        let (_dir, cfg) = load(&format!(
+            "[keys.creator]\nuniverse_ids = [{GROUP_UNIVERSE}]\nscopes = [\"universe:write\"]\n"
+        ));
+        let key = config::get(&cfg, "creator").expect("the key");
+
+        assert_eq!(
+            universe_drift(&cfg, key, &universe_answer("*")),
+            CreatorCheck::Drift(vec![
+                "universe is stored on all experiences, the file names some".to_string()
+            ])
+        );
+    }
+
+    /// A narrowed key stored on its universes, and a scope of another target
+    /// type (a creator scope, a scope the answer lacks), have nothing to say.
+    #[test]
+    fn matching_narrowed_keys_and_other_target_types_are_not_a_drift() {
+        let (_dir, cfg) = load(&format!(
+            "[keys.creator]\nuniverse_ids = [{GROUP_UNIVERSE}]\n\
+             scopes = [\"universe:write\", \"asset:read\", \"universe-places:write\"]\n"
+        ));
+        let key = config::get(&cfg, "creator").expect("the key");
+
+        assert_eq!(
+            universe_drift(&cfg, key, &universe_answer(&GROUP_UNIVERSE.to_string())),
             CreatorCheck::Same
         );
     }

@@ -100,6 +100,7 @@ Compare the file, the lockfile and, with `--remote`, Roblox. Changes nothing.
 | `SECRET_UNREADABLE` | The secret's file is there and could not be read; the error follows. The other keys are still checked |
 | `DISABLED` | |
 | `CREATOR_DRIFT` | Roblox stores other creator targets (`G<id>`, `U<id>`) than the file asks for (`--remote` only). Compared when the lockfile knows the owners the targets come from |
+| `UNIVERSE_DRIFT` | Roblox stores a universe-target scope on all experiences (`*`) while the file names some, or on named ones while the file has `all_universes = true` (`--remote` only). Only that difference is compared, not which universes |
 | `CHECK_FAILED` | Roblox could not be asked |
 
 `--json` gives one verdict per key ([fields](reference/json.md#rbx-apikey-status-json)).
