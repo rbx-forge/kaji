@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
 ### Added
 
 - **`all_universes = true` on a key** scopes its universe-target scopes (`universe`, `universe.place`, data stores, ...) to every experience the owner has (`targetParts: ["*"]`), and `settings.default_envs` is not applied to it. Until now a key got `*` only by naming no target, which in a project with `default_envs` was not possible. Roblox's experience and place creation routes (the ones `rbx init` uses) refuse `universe:write` and `universe.place:write` narrowed to one experience, so a key for them needs this. Declaring it beside `envs`, `universe_ids` or `place_ids` is an error naming the key. `list` prints `universes: all experiences` for it, `list --json` carries `all_universes: true`, and `status --remote` reports the new `UNIVERSE_DRIFT` when Roblox stores a key on all experiences while the file names some, or the reverse. The key can change every experience the owner has: keep it short-lived and IP-restricted (see Configuration).
