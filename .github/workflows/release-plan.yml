@@ -1,0 +1,83 @@
+name: Release plan
+
+# Keeps one issue, "Release plan", up to date with which tools have something
+# to release: commits since their last tag in their own code, in rbx-core or in
+# another crate they build with, and the state of their `## [Unreleased]`
+# changelog section. The report is scripts/release-plan.sh; read its header for
+# the rules.
+#
+# This only reports. Releases stay manual (date the changelog, bump the
+# binary crate, tag), see the README.
+#
+# Runs on every push to main, because that is when the answer changes, and
+# weekly, so the issue is never more than a week old. One issue, edited in
+# place: a report that opened a new issue per run would be ignored.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+# Two runs editing the same issue at once would race on its body. The newest
+# run's report is the one worth keeping, but a run that is already writing is
+# left to finish.
+concurrency:
+  group: release-plan
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Update the release plan issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Full history and every tag: the report counts commits since each tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      # For `cargo metadata` only: no build, so no cache.
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Compute the plan
+        run: |
+          set -euo pipefail
+          bash scripts/release-plan.sh > "$RUNNER_TEMP/plan.md"
+          cat "$RUNNER_TEMP/plan.md"
+      - name: Create or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          title="Release plan"
+          label="release-plan"
+          {
+            cat "$RUNNER_TEMP/plan.md"
+            echo
+            echo "Updated by release-plan.yml on $(date -u +%Y-%m-%d), do not edit by hand."
+          } > "$RUNNER_TEMP/body.md"
+
+          # `gh label create` fails when the label exists; `--force` updates it
+          # instead, so this is safe on every run.
+          gh label create "$label" --repo "$REPO" --force \
+            --color 0E8A16 --description "Which tools need a release (generated)"
+
+          # Compared as data by awk, like scheduled-failure.yml, so nothing in
+          # a title can change what runs. Open issues only: a closed one is not
+          # revived, a new one is opened instead.
+          existing=$(gh issue list --repo "$REPO" --state open --label "$label" --limit 100 \
+            --json number,title --jq '.[] | "\(.number)\t\(.title)"' \
+            | awk -F'\t' -v want="$title" '$2 == want { print $1; exit }')
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --repo "$REPO" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated #${existing}."
+          else
+            gh issue create --repo "$REPO" --label "$label" --title "$title" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
