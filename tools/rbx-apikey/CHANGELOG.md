@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-11
+
+### Changed
+
+- First release built in rbx-forge/kaji; the same archives are published in rbx-forge/rbx-apikey as before, so `rokit add` and `mise use github:rbx-forge/rbx-apikey` keep working.
+
 ## [0.5.1] - 2026-12-07
 
 ### Changed
