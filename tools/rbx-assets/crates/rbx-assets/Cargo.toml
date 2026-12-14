@@ -27,7 +27,7 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 toml.workspace = true
-walkdir = "2"
+walkdir = "3"
 
 rbx-core.workspace = true
 
