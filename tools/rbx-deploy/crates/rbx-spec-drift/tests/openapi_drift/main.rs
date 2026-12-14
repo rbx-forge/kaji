@@ -267,14 +267,6 @@ const NOT_CALLED_ON_PURPOSE: &[(&str, &str, &str)] = &[
     ),
     (
         "https://apis.roblox.com",
-        "/assets/v1/assets/{assetId}/versions/{versionNumber}:changeState",
-        "Changes the state of an asset version, such as publishing it, as a \
-         long-running operation. Nothing here makes a version that waits to be \
-         published: `rbx meta` uploads each image as a new asset, and `rbx place` \
-         publishes with the place upload itself.",
-    ),
-    (
-        "https://apis.roblox.com",
         "/cloud/v2/universes/{universe_id}:generateSpeechAsset",
         "Text to speech. Content creation, not deployment, and nothing else in \
          this tool generates assets.",
