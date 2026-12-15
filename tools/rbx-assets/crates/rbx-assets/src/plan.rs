@@ -667,6 +667,7 @@ pub(crate) mod tests {
             ("image".to_string(), Names::new("Image", "Image")),
             ("audio".to_string(), Names::new("Sound", "Sound")),
             ("model".to_string(), Names::new("Model", "Model")),
+            ("mesh".to_string(), Names::new("Mesh", "Mesh")),
         ]))
         .unwrap()
     }
@@ -1083,6 +1084,53 @@ pub(crate) mod tests {
                 assert!(!why.contains("--"), "a CLI option in the library: {why}");
                 assert!(!why.contains("  "), "a lost line continuation: {why}");
             }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A mesh the lock holds keeps its id, a new one is an upload under the
+    /// mesh names, and a file that is not a Roblox mesh is blocked. The
+    /// first case is a lock moved over from model uploads: its ids were
+    /// never sent as `Mesh`, and must not be sent again.
+    #[test]
+    fn a_locked_mesh_keeps_its_id_and_a_new_one_is_an_upload() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("meshes")).unwrap();
+        let known = b"version 2.00\n\x0c\x00\x28\x0c\x00\x00\x00\x00\x00\x00\x00\x00".to_vec();
+        std::fs::write(dir.path().join("meshes/known.mesh"), &known).unwrap();
+        std::fs::write(dir.path().join("meshes/new.mesh"), b"version 2.00\n\x0c").unwrap();
+        std::fs::write(dir.path().join("meshes/fake.mesh"), b"glTF").unwrap();
+        let mut lock = Lock::new();
+        lock.section_mut("owner")
+            .insert(rbx_core::image::hash_bytes(&known), model_entry(77, "mesh"));
+        let mut project = model_project(dir.path());
+        project.inputs[0].kind = "mesh".into();
+        project.inputs[0].pattern = Pattern::new("meshes/*").unwrap();
+
+        let p = build(
+            &project,
+            &lock,
+            &Kinds::builtin(),
+            &naming(),
+            &FixedBatches,
+            &options(10),
+        )
+        .unwrap();
+        let item = |path: &str| p.items.iter().find(|i| i.path() == path).unwrap();
+        assert!(
+            matches!(
+                item("meshes/known.mesh").action,
+                Action::Unchanged { id: 77, .. }
+            ),
+            "{:?}",
+            item("meshes/known.mesh")
+        );
+        let new = item("meshes/new.mesh");
+        assert!(new.is_upload(), "{new:?}");
+        assert_eq!(new.kind, "mesh");
+        assert_eq!(new.names.as_ref().unwrap().display_name, "Mesh");
+        match &item("meshes/fake.mesh").action {
+            Action::Blocked { why } => assert!(why.contains("not a Roblox mesh file"), "{why}"),
             other => panic!("{other:?}"),
         }
     }

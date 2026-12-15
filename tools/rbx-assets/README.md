@@ -46,7 +46,7 @@ cargo install --git https://github.com/rbx-forge/kaji rbx-assets-cli --locked
 
 ## The library
 
-The upload engine is the `rbx-assets` crate beside the command line, with no knowledge of the config file or the terminal: another tool builds a `Project` in code and gets the same plan, batches and lock. Each asset kind (image, audio, model) is one module behind the `AssetKind` trait; naming, batching, the lock store and code generation are traits with the defaults the command line uses.
+The upload engine is the `rbx-assets` crate beside the command line, with no knowledge of the config file or the terminal: another tool builds a `Project` in code and gets the same plan, batches and lock. Each asset kind (image, audio, model, mesh) is one module behind the `AssetKind` trait; naming, batching, the lock store and code generation are traits with the defaults the command line uses.
 
 ## Licence and reuse
 

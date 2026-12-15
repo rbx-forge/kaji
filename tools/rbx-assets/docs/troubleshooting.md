@@ -30,7 +30,7 @@ An error is printed on stderr as `Error: <message>`, followed by a `Caused by:` 
 
 ### `[inputs.<name>] holds model files, and no [naming.model] table names them`
 
-**Cause:** a config written before rbx-assets 0.2.0 has no `[naming.model]`, and its first model input needs one. The same holds for any kind without a `[naming]` table.
+**Cause:** a config written before rbx-assets 0.2.0 has no `[naming.model]`, and its first model input needs one. The same holds for any kind without a `[naming]` table, such as `[naming.mesh]` in a config written before 0.3.0.
 
 **Fix:** add the table:
 
@@ -46,11 +46,11 @@ description = "Asset"
 
 **Fix:** give the input a `codegen` table, or remove `existing`.
 
-### `` [inputs.<name>] `` caused by `` unknown asset kind `<kind>`; known kinds: audio, image, model ``
+### `` [inputs.<name>] `` caused by `` unknown asset kind `<kind>`; known kinds: audio, image, mesh, model ``
 
 **Cause:** `kind` is not one of the kinds this tool uploads.
 
-**Fix:** use `image`, `audio` or `model`. Animations and videos are not uploaded.
+**Fix:** use `image`, `audio`, `model` or `mesh`. Animations and videos are not uploaded.
 
 ### `` input `<name>` `` caused by `` image inputs must set the `bleed` option, to true or false ``
 
@@ -58,7 +58,7 @@ description = "Asset"
 
 **Fix:** add `bleed = false` (the file as it is) or `bleed = true` (transparent pixels filled from their neighbours, re-encoded as PNG).
 
-### `` input `<name>` `` caused by `` `bleed` does not apply to audio files `` (or `model files`)
+### `` input `<name>` `` caused by `` `bleed` does not apply to audio files `` (or `model files`, `mesh files`)
 
 **Cause:** `bleed` is an image option, refused on the other kinds.
 

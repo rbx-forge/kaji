@@ -10,7 +10,7 @@ display_name = "Asset"
 description = "Asset"
 ```
 
-`init` writes one table for each kind (`image`, `audio`, `model`). A configuration written before a kind existed gets an error naming the table to add when an input of that kind appears.
+`init` writes one table for each kind (`image`, `audio`, `model`, `mesh`). A configuration written before a kind existed gets an error naming the table to add when an input of that kind appears.
 
 The display name and description of every asset of that kind. One neutral text for all: a moderation notice cites the asset, and a file name would say which pack the art came from. `roblox` and `rbx` are refused in these fields, because Roblox refuses its own brand in API key names (measured) and asset names were not tried, and so is a description over 1000 characters, a limit of this tool (Roblox's asset API documents none); both are checked before anything is sent. A kind with no table cannot be uploaded.
 
@@ -109,10 +109,10 @@ codegen = { output = "src/shared/ImageIds.luau", style = "nested", strip_extensi
 
 One input per folder of files.
 
-- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels, and 20 MB to upload, after `bleed` re-encodes it), `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB to upload) or `model` (`.rbxm`, `.rbxmx`, `.fbx`, `.gltf`, `.glb`; at most 20 MB to upload; see [Models](#models)). The size limit is Roblox's, so `--target local` copies larger files.
+- `kind`: `image` (`.png`, `.jpg`, `.jpeg`; at most 8000 by 8000 pixels, and 20 MB to upload, after `bleed` re-encodes it), `audio` (`.mp3`, `.ogg`, `.wav`, `.flac`; at most 20 MB to upload), `model` (`.rbxm`, `.rbxmx`, `.fbx`, `.gltf`, `.glb`; at most 20 MB to upload; see [Models](#models)) or `mesh` (`.mesh`; at most 20 MB to upload; see [Meshes](#meshes)). The size limit is Roblox's, so `--target local` copies larger files.
 - `path`: a glob. `*` stops at `/`, `**` crosses it. A matching file the kind cannot take (another extension, too large) is blocked in the plan, not skipped.
-- `bleed`: images only, and required for them; on an audio or model input it is refused. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
-- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you. Roblox's Asset Privacy setting covers images, not audio or models, which keep their own defaults; whether `privacy` changes an audio or model upload has not been measured.
+- `bleed`: images only, and required for them; on an audio, model or mesh input it is refused. `true` fills the colour of transparent pixels from their neighbours, so a scaled image has no dark fringe; the file is re-encoded as PNG. A changed `bleed` uploads the file again.
+- `privacy`: `Default`, `OpenUse` or `Restricted`, required. An image uploaded under a user and used in a group's game (or the reverse) does not load without a grant or `OpenUse`; the tool does not decide this for you. Roblox's Asset Privacy setting covers images, not audio or models, which keep their own defaults; whether it covers meshes, and whether `privacy` changes an audio, model or mesh upload, has not been measured.
 - `source`: the id of a `[sources]` table, required.
 - `batch_size`: replaces `[batching] size` for this input.
 - `codegen`: writes a Luau module of the input's ids. `output` is the module's path; `style` is `nested` (one table per folder) or `flat` (one table, keys are paths); `strip_extensions` drops the extension from keys. Keys are relative to the folder before the first wildcard of `path`.
@@ -160,6 +160,27 @@ The content is read only for a file the run sends: a model the lock already hold
 An uploaded model is never updated in place: a changed file is a new content, so a new asset, like an image.
 
 `--target local` copies no model: Studio loads a model by asset id, not from its content folder. A model uploaded before keeps its cloud id in the module, and one never uploaded is blocked, so the local run stops until a cloud `sync` has uploaded it.
+
+## Meshes
+
+```toml
+[inputs.meshes]
+kind = "mesh"
+path = "assets/meshes/**/*.mesh"
+privacy = "Default"
+source = "my-pack"
+codegen = { output = "src/shared/MeshIds.luau", style = "nested", strip_extensions = true }
+```
+
+Each file is one new `Mesh` asset, sent as it is as `model/x-file-mesh-data`: Roblox's own mesh file, with no `Model` around it. The asset id is the `MeshId`, so a `MeshPart` takes the module's string directly, with no `InsertService` step.
+
+Open Cloud's guide says a `Mesh` upload takes only content downloaded from Roblox's Asset Delivery API. A `version 2.00` file written by another tool was accepted and Approved (measured, 15/12/2026); other versions were not tried. Roblox does not document this format, so a mesh written by your own tool relies on Roblox continuing to accept it: keep a way to upload the same shapes as models.
+
+Before anything is sent, the plan blocks a file whose first line is not `version N.00` for N from 1 to 7, the versions the community documents. Nothing past that line is read: Roblox's importer is the only check that counts.
+
+An uploaded mesh is never updated in place: a changed file is a new content, so a new asset.
+
+`--target local` copies meshes into Studio's content folder, like images and sounds: Studio loads a `.mesh` from there through its `rbxasset://` id.
 
 ## Audio quota
 
