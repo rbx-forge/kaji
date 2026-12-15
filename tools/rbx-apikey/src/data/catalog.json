@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-12",
+  "version": "2026-12-15",
   "source_url": "https://github.com/Roblox/creator-docs/blob/f1ece7cb80df667ec3578df1f85fd4581a167278/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
@@ -61,7 +61,7 @@
       "operations": [
         "read"
       ],
-      "target_type": "creator"
+      "target_type": "none"
     },
     "creator-store-product": {
       "operations": [
@@ -108,7 +108,7 @@
       "operations": [
         "read"
       ],
-      "target_type": "creator"
+      "target_type": "universe"
     },
     "game-pass": {
       "operations": [
