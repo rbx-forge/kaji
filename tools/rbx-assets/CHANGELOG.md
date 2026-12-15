@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+- A `mesh` kind: `.mesh` files (Roblox's own mesh format) upload as `Mesh` assets, as `model/x-file-mesh-data`, with no `Model` around them, so the asset id is the `MeshId`. Same plan, batches, moderation wait, lock, modules, `check`, `whois`, `rename` and `forget` as the other kinds; `bleed` is refused. `init` writes a `[naming.mesh]` table, and a configuration written before this version gets an error naming the table to add when its first mesh input appears.
+- The plan blocks a `.mesh` file whose first line is not `version N.00` for N from 1 to 7. Open Cloud's guide says a `Mesh` upload takes only content downloaded from Asset Delivery; a `version 2.00` file written by another tool was accepted and Approved, and other versions were not tried.
+- `sync --target local` copies meshes into Studio's content folder, like images and sounds.
+- A lock entry of kind `mesh` written by hand (ids moved over from model uploads, say) is read like any other: its content is not uploaded again.
+
 ## [0.2.1] - 2026-12-10
 
 - The audio quota warning quotes Roblox's current limit, 2,000 uploads over 30 days for an ID-verified account and 100 otherwise, instead of the older 100 a month and 10.
