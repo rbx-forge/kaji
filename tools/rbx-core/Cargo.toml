@@ -39,6 +39,12 @@ toml = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 # `std` for the `HashMap` and `PathBuf` impls, which schemars 1 puts behind it.
 schemars = { version = "1", default-features = false, features = ["derive", "std"], optional = true }
+# Unmaintained since 2025-03 and pins cookie 0.15, which GHSA-8wcq-xq25-7fhm
+# flags. Not reachable here: the advisory is about private (encrypted) cookie
+# nonces in processes that fork, and this crate only calls `get_value()`, which
+# reads the raw value and never builds a cookie. Replace it with an in-crate
+# lookup (Windows Credential Manager, macOS binarycookies) the next time the
+# Studio lookup changes, rather than for this alone.
 rbx_cookie = { version = "0.1", default-features = false }
 blake3 = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
