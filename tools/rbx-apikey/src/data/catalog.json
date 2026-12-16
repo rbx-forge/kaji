@@ -1,6 +1,6 @@
 {
   "version": "2026-12-16",
-  "source_url": "https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/cloud/openapi.json",
+  "source_url": "https://github.com/Roblox/creator-docs/blob/84ac14c1fd079053abef91d87f83041c509e2bfa/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
     "ad.billing": {
@@ -23,6 +23,13 @@
       ],
       "target_type": "creator",
       "description": "Asset operations (upload, modify, delete). Derived from universe owner if not explicit."
+    },
+    "asset-generation": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "creator"
     },
     "asset-permissions": {
       "operations": [
