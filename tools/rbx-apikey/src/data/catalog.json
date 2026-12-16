@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-15",
-  "source_url": "https://github.com/Roblox/creator-docs/blob/f1ece7cb80df667ec3578df1f85fd4581a167278/content/en-us/reference/cloud/openapi.json",
+  "version": "2026-12-16",
+  "source_url": "https://github.com/Roblox/creator-docs/blob/922ac3d7c12ab39fddc98867221b3c7ee9c71b8b/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
     "ad.billing": {
@@ -77,6 +77,18 @@
       ],
       "target_type": "none"
     },
+    "creator-store.payout": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
+    "creator-store.purchase": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
     "developer-product": {
       "operations": [
         "read",
@@ -110,6 +122,18 @@
       ],
       "target_type": "universe"
     },
+    "following": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
+    "friend": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
     "game-pass": {
       "operations": [
         "read",
@@ -133,6 +157,25 @@
       "target_type": "none",
       "description": "Group forum categories, posts, comments."
     },
+    "group.announcement": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
+    "group.audit-log": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
+    "group.membership": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
     "group.payout": {
       "operations": [
         "read"
@@ -142,6 +185,31 @@
     "group.permission": {
       "operations": [
         "read"
+      ],
+      "target_type": "none"
+    },
+    "group.profile": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
+    "group.role": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
+    "group.setting": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
+    "group.social-link": {
+      "operations": [
+        "write"
       ],
       "target_type": "none"
     },
@@ -315,9 +383,24 @@
       ],
       "target_type": "none"
     },
+    "studio.beta-feature": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
     "studio.plugin": {
       "operations": [
-        "read"
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
+    "studio.plugin-permission": {
+      "operations": [
+        "read",
+        "write"
       ],
       "target_type": "none"
     },
@@ -407,6 +490,12 @@
       ],
       "target_type": "universe"
     },
+    "universe.crash-dump": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
+    },
     "universe.event": {
       "operations": [
         "read",
@@ -476,6 +565,13 @@
       ],
       "target_type": "universe"
     },
+    "universe.preset-chat": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
+    },
     "universe.secret": {
       "operations": [
         "read",
@@ -524,6 +620,13 @@
       "target_type": "none"
     },
     "user.profile": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
+    "user.settings": {
       "operations": [
         "read",
         "write"
