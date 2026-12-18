@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-16",
-  "source_url": "https://github.com/Roblox/creator-docs/blob/84ac14c1fd079053abef91d87f83041c509e2bfa/content/en-us/reference/cloud/openapi.json",
+  "version": "2026-12-18",
+  "source_url": "https://github.com/Roblox/creator-docs/blob/e41b664146e83b096baa73e93625817208c64295/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
     "ad.billing": {
@@ -40,6 +40,13 @@
     "asset.audio": {
       "operations": [
         "read"
+      ],
+      "target_type": "none"
+    },
+    "asset.package": {
+      "operations": [
+        "read",
+        "write"
       ],
       "target_type": "none"
     },
@@ -179,7 +186,8 @@
     },
     "group.membership": {
       "operations": [
-        "read"
+        "read",
+        "write"
       ],
       "target_type": "none"
     },
@@ -204,7 +212,8 @@
     },
     "group.role": {
       "operations": [
-        "read"
+        "read",
+        "write"
       ],
       "target_type": "none"
     },
@@ -216,6 +225,7 @@
     },
     "group.social-link": {
       "operations": [
+        "read",
         "write"
       ],
       "target_type": "none"
@@ -383,6 +393,13 @@
         "read"
       ],
       "target_type": "none"
+    },
+    "share-link": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
     },
     "studio-evaluations": {
       "operations": [
@@ -579,6 +596,12 @@
       ],
       "target_type": "universe"
     },
+    "universe.publish-eligibility": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
+    },
     "universe.secret": {
       "operations": [
         "read",
@@ -630,6 +653,12 @@
       "operations": [
         "read",
         "write"
+      ],
+      "target_type": "none"
+    },
+    "user.publish-eligibility": {
+      "operations": [
+        "read"
       ],
       "target_type": "none"
     },
