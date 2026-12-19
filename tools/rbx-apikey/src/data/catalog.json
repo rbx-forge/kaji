@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-18",
-  "source_url": "https://github.com/Roblox/creator-docs/blob/e41b664146e83b096baa73e93625817208c64295/content/en-us/reference/cloud/openapi.json",
+  "version": "2026-12-19",
+  "source_url": "https://github.com/Roblox/creator-docs/blob/ee698cc691486d4f20a726559c1bcf5b1940e3ef/content/en-us/reference/cloud/openapi.json",
   "authority_url": "https://apis.roblox.com/cloud-authentication/v1/scopes",
   "scopes": {
     "ad.billing": {
@@ -29,7 +29,7 @@
         "read",
         "write"
       ],
-      "target_type": "creator"
+      "target_type": "none"
     },
     "asset-permissions": {
       "operations": [
@@ -297,7 +297,7 @@
         "read",
         "write"
       ],
-      "target_type": "creator"
+      "target_type": "none"
     },
     "marketplace.favorite": {
       "operations": [
@@ -401,6 +401,12 @@
       ],
       "target_type": "universe"
     },
+    "studio": {
+      "operations": [
+        "write"
+      ],
+      "target_type": "none"
+    },
     "studio-evaluations": {
       "operations": [
         "create"
@@ -480,6 +486,12 @@
       ],
       "target_type": "universe"
     },
+    "universe.access-restriction": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
+    },
     "universe.analytics": {
       "operations": [
         "read",
@@ -501,10 +513,23 @@
       ],
       "target_type": "universe"
     },
+    "universe.audience-restriction": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
+    },
     "universe.commerce-product": {
       "operations": [
         "read",
         "write"
+      ],
+      "target_type": "universe"
+    },
+    "universe.content-maturity": {
+      "operations": [
+        "read"
       ],
       "target_type": "universe"
     },
@@ -534,6 +559,12 @@
       ],
       "target_type": "universe"
     },
+    "universe.fiat-paid-access": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
+    },
     "universe.following": {
       "operations": [
         "write"
@@ -541,6 +572,13 @@
       "target_type": "none"
     },
     "universe.localization": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
+    },
+    "universe.managed-pricing": {
       "operations": [
         "read",
         "write"
@@ -609,11 +647,30 @@
       ],
       "target_type": "universe"
     },
+    "universe.shop": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
+    },
+    "universe.subscription-product": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "universe"
+    },
     "universe.subscription-product.subscription": {
       "operations": [
         "read"
       ],
       "target_type": "none"
+    },
+    "universe.team-create": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "universe"
     },
     "universe.thumbnail": {
       "operations": [
@@ -649,10 +706,23 @@
       ],
       "target_type": "none"
     },
+    "user.notification-preference": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
     "user.profile": {
       "operations": [
         "read",
         "write"
+      ],
+      "target_type": "none"
+    },
+    "user.profile-insight": {
+      "operations": [
+        "read"
       ],
       "target_type": "none"
     },
@@ -681,6 +751,12 @@
       ],
       "target_type": "none"
     },
+    "user.two-step-verification": {
+      "operations": [
+        "read"
+      ],
+      "target_type": "none"
+    },
     "user.user-notification": {
       "operations": [
         "read",
@@ -688,6 +764,19 @@
       ],
       "target_type": "universe",
       "description": "Send user notifications."
+    },
+    "webhook": {
+      "operations": [
+        "read",
+        "write"
+      ],
+      "target_type": "none"
+    },
+    "webhook.sample-notification": {
+      "operations": [
+        "write"
+      ],
+      "target_type": "none"
     }
   }
 }
