@@ -373,7 +373,7 @@ jobs:
       # as no release for every install command in the READMEs. The tag is the
       # deliberate act; this step just finishes it.
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           body_path: release-notes.md
           prerelease: ${{ needs.resolve.outputs.prerelease }}
